@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# spyrig: live terminal dashboard of a Claude Code session (the spyrig plugin's launcher).
+#
+#   spyrig                       this folder's latest session (spyrig --help lists every option)
+#   spyrig --list                recent sessions; spyrig 2 opens the second one
+#   spyrig --install-launcher [DIR] [--force]
+#                                 put a `spyrig` command on your terminal's PATH (DIR defaults to ~/.local/bin)
+#   spyrig --statusline          the optional status-line script (reads Claude Code's status-line JSON on stdin)
+#
+# Linux and WSL only (the dashboard reads /proc). Needs Python 3.10+ and the `rich` package (13+); it checks
+# both and says how to install what is missing. It never installs anything by itself.
+set -euo pipefail
+
+# The plugin's root, from this script's real location (symlinks followed), so nothing is hard-coded.
+src=${BASH_SOURCE[0]}
+while [[ -L $src ]]; do
+  dir=$(cd -P "$(dirname "$src")" && pwd)
+  src=$(readlink "$src")
+  [[ $src == /* ]] || src=$dir/$src
+done
+root=$(cd -P "$(dirname "$src")/.." && pwd)
+py=${SPYRIG_PYTHON:-python3}
+MARKER="# spyrig plugin launcher shim"
+
+need_python() {
+  if ! command -v "$py" >/dev/null 2>&1; then
+    echo "spyrig needs Python 3.10 or newer, and '$py' was not found." >&2
+    echo "  Debian/Ubuntu/WSL: sudo apt install python3     (or set SPYRIG_PYTHON to a python3.10+ binary)" >&2
+    exit 1
+  fi
+  if ! "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+    echo "spyrig needs Python 3.10 or newer; '$py' is $("$py" -c 'import platform; print(platform.python_version())' 2>/dev/null || echo unknown)." >&2
+    echo "  Install a newer python3, or set SPYRIG_PYTHON to a python3.10+ binary." >&2
+    exit 1
+  fi
+}
+
+install_launcher() {
+  local dest=$HOME/.local/bin force=0 arg
+  for arg in "$@"; do
+    case $arg in
+      --force) force=1 ;;
+      -*) echo "spyrig --install-launcher: unknown option $arg" >&2; exit 2 ;;
+      *) dest=$arg ;;
+    esac
+  done
+  local target=$dest/spyrig
+  if [[ -e $target ]] && ! grep -qF "$MARKER" "$target" 2>/dev/null && (( ! force )); then
+    echo "spyrig: $target already exists and was not written by --install-launcher; left it alone." >&2
+    echo "  Remove it (or run again with --force to replace it), then rerun spyrig --install-launcher." >&2
+    exit 1
+  fi
+  mkdir -p "$dest"
+  cat > "$target.tmp.$$" <<'SHIM'
+#!/usr/bin/env bash
+# spyrig plugin launcher shim (written by `spyrig --install-launcher`; safe to delete).
+# It looks up the installed spyrig plugin every time it runs, so plugin updates need no reinstall.
+set -euo pipefail
+cfg=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+root=""
+for reg in "${CLAUDE_CODE_PLUGIN_CACHE_DIR:-}/installed_plugins.json" "$cfg/plugins/installed_plugins.json"; do
+  [[ -f $reg ]] || continue
+  root=$(python3 - "$reg" <<'PY' 2>/dev/null || true
+import json, os, sys
+entries = json.load(open(sys.argv[1])).get("plugins", {}).get("spyrig@spyrig", [])
+paths = [e.get("installPath") for e in entries if isinstance(e, dict)]
+paths = [p for p in paths if p and os.path.isfile(os.path.join(p, "bin", "spyrig"))]
+print(max(paths, key=os.path.getmtime) if paths else "")
+PY
+)
+  [[ -n $root ]] && break
+done
+if [[ -z $root ]]; then
+  echo "spyrig: the spyrig plugin is not installed for this user (looked in $cfg/plugins)." >&2
+  echo "  In Claude Code: /plugin marketplace add <your copy of the spyrig repo>, then /plugin install spyrig@spyrig" >&2
+  exit 1
+fi
+exec bash "$root/bin/spyrig" "$@"
+SHIM
+  chmod +x "$target.tmp.$$"
+  mv -f "$target.tmp.$$" "$target"
+  echo "installed $target"
+  case ":$PATH:" in
+    *":$dest:"*) ;;
+    *) echo "note: $dest is not on your PATH; add it, e.g.  echo 'export PATH=\"$dest:\$PATH\"' >> ~/.bashrc" ;;
+  esac
+}
+
+case ${1:-} in
+  --install-launcher)
+    shift
+    install_launcher "$@"
+    exit 0
+    ;;
+  --statusline)
+    shift
+    need_python
+    exec "$py" "$root/scripts/spyrig/statusline.py" "$@"
+    ;;
+esac
+
+# SPYRIG_UV=1: run through uv, which reads the script's inline requirements (Python 3.10+, rich 13+).
+if [[ ${SPYRIG_UV:-} == 1 ]]; then
+  if command -v uv >/dev/null 2>&1; then
+    exec uv run --quiet --script "$root/scripts/dashboard.py" "$@"
+  fi
+  echo "spyrig: SPYRIG_UV=1 is set but uv was not found on PATH; trying $py instead." >&2
+fi
+
+need_python
+if ! "$py" - <<'PY' 2>/dev/null
+import sys
+from importlib.metadata import version
+import rich  # noqa: F401
+sys.exit(int(version("rich").split(".")[0]) < 13)
+PY
+then
+  have=$("$py" -c 'from importlib.metadata import version; print(version("rich"))' 2>/dev/null || echo "not installed")
+  cat >&2 <<EOF
+spyrig needs the Python package 'rich' version 13 or newer for $py (found: $have).
+Install it one of these ways, then run spyrig again:
+  sudo apt install python3-rich               # Debian/Ubuntu 24.04+ (older releases ship rich < 13: use pip or uv)
+  $py -m pip install --user 'rich>=13'     # pip (distros that block this print "externally-managed-environment")
+  pipx: pipx is for applications, not libraries, so it cannot provide rich here; use uv instead:
+  uv: install uv (https://docs.astral.sh/uv/), then  export SPYRIG_UV=1  in your shell profile;
+      spyrig then runs through 'uv run', which keeps rich in uv's own cache and leaves your Python alone.
+EOF
+  exit 1
+fi
+exec "$py" "$root/scripts/dashboard.py" "$@"

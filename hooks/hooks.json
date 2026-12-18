@@ -1,0 +1,19 @@
+{
+  "description": "spyrig attention signals: record permission prompts and denials, turn ends and failures, subagent starts and reports, new prompts, session start and end, compactions and MCP input requests for the dashboard.",
+  "hooks": {
+    "Notification": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "SubagentStop": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "PermissionRequest": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "PermissionDenied": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "StopFailure": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "SubagentStart": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5}]}],
+    "PreCompact": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "PostCompact": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "Elicitation": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}],
+    "ElicitationResult": [{"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/spyrig_hook.py\"", "timeout": 5, "async": true}]}]
+  }
+}

@@ -1,0 +1,42 @@
+TERM=xterm-256color TERM_PROGRAM=vscode size=os.terminal_size(columns=145, lines=53)
+   0.012 b'\x1b[I'  focus_in
+   1.813 b'\x1b[<0;61;19M'  press(b=0,col=61,row=19,M)
+   1.863 b'\x1b[<32;61;19M'  motion(b=32,col=61,row=19,M)
+   2.094 b'\x1b[<32;62;19M'  motion(b=32,col=62,row=19,M)
+   2.425 b'\x1b[<32;63;19M'  motion(b=32,col=63,row=19,M)
+   2.451 b'\x1b[<32;64;19M'  motion(b=32,col=64,row=19,M)
+   2.465 b'\x1b[<32;66;19M'  motion(b=32,col=66,row=19,M)
+   2.478 b'\x1b[<32;68;19M'  motion(b=32,col=68,row=19,M)
+   2.492 b'\x1b[<32;72;19M'  motion(b=32,col=72,row=19,M)
+   2.505 b'\x1b[<32;76;19M'  motion(b=32,col=76,row=19,M)
+   2.519 b'\x1b[<32;81;19M'  motion(b=32,col=81,row=19,M)
+   2.532 b'\x1b[<32;85;19M'  motion(b=32,col=85,row=19,M)
+   2.545 b'\x1b[<32;90;19M'  motion(b=32,col=90,row=19,M)
+   2.558 b'\x1b[<32;93;19M'  motion(b=32,col=93,row=19,M)
+   2.571 b'\x1b[<32;97;19M'  motion(b=32,col=97,row=19,M)
+   2.585 b'\x1b[<32;100;19M'  motion(b=32,col=100,row=19,M)
+   2.634 b'\x1b[<32;105;19M'  motion(b=32,col=105,row=19,M)
+   2.634 b'\x1b[<32;110;19M\x1b[<32;115;19M'  motion(b=32,col=110,row=19,M) motion(b=32,col=115,row=19,M)
+   2.639 b'\x1b[<32;120;19M'  motion(b=32,col=120,row=19,M)
+   2.653 b'\x1b[<32;124;19M'  motion(b=32,col=124,row=19,M)
+   2.665 b'\x1b[<32;127;20M'  motion(b=32,col=127,row=20,M)
+   2.679 b'\x1b[<32;131;20M'  motion(b=32,col=131,row=20,M)
+   2.693 b'\x1b[<32;134;20M'  motion(b=32,col=134,row=20,M)
+   2.706 b'\x1b[<32;138;20M'  motion(b=32,col=138,row=20,M)
+   2.719 b'\x1b[<32;142;20M'  motion(b=32,col=142,row=20,M)
+   2.733 b'\x1b[<32;145;20M'  motion(b=32,col=145,row=20,M)
+   5.910 b'\x1b[<0;46;18M'  press(b=0,col=46,row=18,M)
+   5.910 LOST RELEASE: mouse modes re-sent
+   7.236 b'\x1b[<0;56;19M'  press(b=0,col=56,row=19,M)
+   7.236 LOST RELEASE: mouse modes re-sent
+   9.771 b'\x1b[<0;78;22M'  press(b=0,col=78,row=22,M)
+   9.771 LOST RELEASE: mouse modes re-sent
+  10.564 b'\x1b[<0;71;23M'  press(b=0,col=71,row=23,M)
+  10.564 LOST RELEASE: mouse modes re-sent
+  12.646 b'\x1b[<0;85;27M'  press(b=0,col=85,row=27,M)
+  12.646 LOST RELEASE: mouse modes re-sent
+  13.590 b'\x1b[<0;85;27M'  press(b=0,col=85,row=27,M)
+  13.590 LOST RELEASE: mouse modes re-sent
+  16.217 b'\x1b[<0;65;17M'  press(b=0,col=65,row=17,M)
+  16.217 LOST RELEASE: mouse modes re-sent
+  17.371 b'q'  

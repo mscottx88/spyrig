@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<style>
+/* drawn one cell wide by the dashboard (Unicode 11 widths) but two cells wide in the color font: shrunk to their cell */
+@font-face{font-family:OneCell;src:local("Noto Color Emoji");unicode-range:U+2139,U+23F2,U+1F5DC;size-adjust:52%}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#070a07;font-family:"DejaVu Sans",sans-serif;color:#d9ffe4}
+#term{position:absolute;left:50%;top:24px;transform:translateX(-50%);border-radius:10px;box-shadow:0 0 44px #33ff6626;overflow:hidden}
+.xterm .xterm-viewport{overflow:hidden!important}
+#bar{position:absolute;left:0;right:0;bottom:14px;height:64px;display:flex;align-items:center;justify-content:center;gap:22px;font-size:29px}
+#key{padding:6px 18px;border:2px solid #66ff99;border-bottom-width:5px;border-radius:9px;color:#66ff99;background:#102010;
+     font-family:"DejaVu Sans Mono",monospace;font-size:27px;min-width:26px;text-align:center}
+#ptr{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid #fff;margin:-19px 0 0 -19px;box-shadow:0 0 12px #000}
+#card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:radial-gradient(ellipse 46% 44% at 50% 50%,#050805f2 35%,#05080540 100%);text-shadow:0 0 14px #000,0 0 6px #000}
+#card h1{font:700 120px "DejaVu Sans Mono",monospace;color:#66ff99;margin:0;text-shadow:0 0 40px #33ff6680}
+#card p{font-size:36px;margin:0} #card code{font:30px "DejaVu Sans Mono",monospace;color:#99ffbb}
+</style></head><body><div id="term"></div><div id="bar"><span id="key"></span><span id="cap"></span></div>
+<div id="ptr"></div><div id="card"></div>
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+<script>
+const $ = id => document.getElementById(id), fade = (t, a, b, d = 0.5) => Math.max(0, Math.min(1, (t - a) / d, (b - t) / d))
+let film, term, cell
+const CARDS = { intro: '<h1>spyrig</h1><p>a live view of your Claude Code session</p>',
+  outro: '<h1>spyrig</h1><code>/plugin marketplace add ~/spyrig</code><code>/plugin install spyrig@spyrig</code><code>spyrig --install-launcher</code>' }
+async function setup(f) {
+  film = f
+  await document.fonts.ready
+  term = new Terminal({ cols: f.width, rows: f.height, fontFamily: '"DejaVu Sans Mono",OneCell,"IPAGothic","Noto Color Emoji",monospace',
+    fontSize: 18, lineHeight: 1, allowProposedApi: true, cursorBlink: false, scrollback: 0, theme: { background: '#000000' } })
+  term.loadAddon(new Unicode11Addon.Unicode11Addon()); term.unicode.activeVersion = '11'
+  term.open($('term'))
+  const r = document.querySelector('.xterm-screen').getBoundingClientRect()
+  cell = { w: r.width / f.width, h: r.height / f.height, x: r.left, y: r.top }
+  return { w: r.width, h: r.height, rows: term.rows, cols: term.cols }
+}
+const write = s => new Promise(r => s ? term.write(s, r) : r())
+// the overlays at film time t, then two animation frames so xterm has painted
+async function show(t, out) {
+  await write(out)
+  const s = [...film.scenes].reverse().find(s => t >= s.at - 1e-6) || film.scenes[0]
+  $('cap').textContent = s.caption
+  const k = [...film.keys].reverse().find(k => t >= k[0] && t < k[0] + 1.3 && k[0] >= s.at)
+  $('key').textContent = k ? k[1] : ''; $('key').style.display = k ? '' : 'none'
+  const c = film.clicks.find(c => t >= c[0] - 0.35 && t < c[0] + 0.5)
+  $('ptr').style.display = c ? '' : 'none'
+  if (c) { $('ptr').style.left = cell.x + (c[1] + .5) * cell.w + 'px'; $('ptr').style.top = cell.y + (c[2] + .5) * cell.h + 'px' }
+  const o = s.id === 'intro' ? Math.min(1, fade(t, -1, s.at + s.secs - 0.9)) : s.id === 'outro' ? fade(t, s.at + 1.2, 1e9) : 0
+  $('card').style.opacity = o; $('card').style.display = o ? '' : 'none'
+  if (o && $('card').dataset.id !== s.id) { $('card').innerHTML = CARDS[s.id]; $('card').dataset.id = s.id }
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+}
+</script></body></html>

@@ -1,0 +1,28 @@
+name: test
+
+# Manual-only for now: GitHub Actions hosted runners are disabled for this repository by enterprise policy,
+# so every push showed a red X without running anything. Restore `push:` and `pull_request:` once runners are
+# allowed (or the repo moves to an org that has them). Run the tests locally:
+#   cd scripts && python3 -m unittest discover -s tests
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install rich
+        run: python -m pip install 'rich>=13'
+      - name: Run the unittest suite
+        run: python -m unittest discover -s scripts/tests -v

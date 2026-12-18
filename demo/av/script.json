@@ -1,0 +1,30 @@
+{
+  "voice": "en-US-AndrewNeural",
+  "rate": "+0%",
+  "pause": 0.6,
+  "beats": {
+    "intro": "This is spyrig: a live view of everything your Claude Code session is doing.",
+    "grid": "Every agent, every command, every workflow run, and every monitor gets its own box. You see its latest steps, its model, its cost, and how full its context is.",
+    "select": "Move between boxes with the arrow keys, the Tab key, or the mouse.",
+    "zoom": "Press Enter to zoom in on one process: it opens in a window of its own, filling the screen. | Its figures sit on top, every line it wrote is under them, and the one you select shows in full below. | Long lines wrap, or press U, and scroll them sideways.",
+    "tree": "Press V, and the whole session shows as a tree, docked beside the boxes. | Each agent sits under the session, with its own commands beneath it, | and each workflow run with its agents and their commands. | Tab goes round the tree and the boxes, in the order you see them.",
+    "tree-drill": "Press Enter on a process in the tree, | and it opens right beside it, in place of the boxes. | Press Escape, | and the boxes come back.",
+    "tree-window": "The tree is a window too. | Pull it out on its own, | minimize it, | bring it back, | and dock it beside the boxes again.",
+    "finish": "When a run finishes, the dashboard tells you right away, even when it failed.",
+    "waiting": "It also tells you when another session needs you. | One list gathers every question, every prompt, and every unread report.",
+    "sessions": "Your recent sessions are one key away. | Move down the list, and the dashboard behind it becomes that session, live.",
+    "overview": "The overview shows every live session on your machine, one row each.",
+    "history": "And the history shows what happened in this one, newest first.",
+    "search": "Search works on nearly every screen. | Press the slash key, | and the boxes filter as you type.",
+    "find": "In a transcript, matches light up with every letter, | and you can step from one match to the next.",
+    "info": "The info screen lists background tasks, workflow runs and monitors, with the output of the one you select.",
+    "settings": "Settings are searchable too. | Change a value, and the dashboard behind it changes as you watch.",
+    "themes": "There are thirteen themes, | from retro terminals to modern palettes, | and even a light one for bright rooms.",
+    "windows": "Every box is a pane of one window, | and that window is a window like any other: restore it, dock it at a side, maximize it. | Drag the line between two panes to resize them, or a pane's name to dock it at a side. | And the menus hold every command.",
+    "messages": "When a key does something, | a short message rises above the window list, | and fades away. | In settings, it can be a toast or a marquee instead.",
+    "help": "If you forget a key, press the question mark. | Help opens on any screen.",
+    "record": "You can record the screen, too, | and the play option shows it again. | This film was made from a recording of the dashboard itself.",
+    "saver": "And when everything goes quiet, | there's a screensaver.",
+    "outro": "That's spyrig. | Install the plugin, | and watch your session come alive."
+  }
+}

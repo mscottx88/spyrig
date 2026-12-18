@@ -1,0 +1,401 @@
+"""The Desk's layouts bar, fill offer and mouse (split out of windows.py, redesign phase 2.0): a title or border
+pressed, pulled and dropped; snapping to an edge, a layout or into a window; Esc taking a drag back. Pure."""
+from __future__ import annotations
+
+from spyrig.windows_base import MIN_W, MIN_H, EPS, BAR_W, BAR_H, SLIP, LEFT, RIGHT, TOP, BOTTOM, TR, BR, LAYOUTS, \
+    over, Win
+
+
+class DeskDragMixin:
+    """Part of windows.Desk: methods only; the state is the Desk's own (Desk.__init__)."""
+
+    # ---------- the layouts bar and the fill offer ----------
+    def _others(self, w: Win) -> list[Win]:
+        """The other windows on screen, dialogs too (they act like all windows): the moved ones from
+        the top, then the auto ones in order."""
+        rest = [v for v in self.view if v is not w]
+        return [v for v in reversed(rest) if not v.flows or v.max] + [v for v in rest if v.flows and not v.max]
+
+    def layouts(self, w: Win) -> list:
+        """The layouts bar: [(docks, {zone number: the Win that will fill it})], suggestions first; those that fit."""
+        others = self._others(w)
+
+        def ok(zones):
+            return all(self.place(z)[2] >= MIN_W and self.place(z)[3] >= MIN_H for z in zones)
+        base = [(z, {}) for z in LAYOUTS if ok(z)]
+        more = [(z, dict(enumerate(others[:len(z) - 1], 1))) for z in ([LEFT, RIGHT], [TOP, BOTTOM], [LEFT, TR, BR])
+                if len(others) >= len(z) - 1 and ok(z)]
+        room = (self.W - 2) // BAR_W if self.H >= 14 else 0
+        return (more[:max(0, room - len(base))] + base)[:room]
+
+    def bar(self, w: Win | None = None) -> tuple[int, int, int, int] | None:
+        """The layouts bar's rect for a window (default: the one it is open for); None: too small an area."""
+        w = w or (self.fly["win"] if self.fly else None)
+        n = len(self.layouts(w)) if w is not None else 0
+        return ((self.W - BAR_W * n - 2) // 2, 1, BAR_W * n + 2, BAR_H) if n else None
+
+    def bar_cells(self, w: Win | None = None) -> list:
+        """The bar's zones to draw: (layout, zone, (x, y, w, h), the Win that will fill it or None)."""
+        w = w or (self.fly["win"] if self.fly else None)
+        box, out = self.bar(w), []
+        for i, (zones, fill) in enumerate(self.layouts(w) if box else ()):
+            for z, (x0, y0, x1, y1) in enumerate(zones):
+                a, b, c, d = round(x0 * 12), round(x1 * 12) - 1, round(y0 * 6), round(y1 * 6) - 1
+                out.append((i, z, (box[0] + 2 + BAR_W * i + a, box[1] + 1 + c, b - a, d - c), fill.get(z)))
+        return out
+
+    def bar_zone(self, w: Win, x: int, y: int) -> tuple | None:
+        return next((("lay", i, z) for i, z, (a, b, ww, hh), _ in self.bar_cells(w)
+                     if a <= x < a + ww + 1 and b <= y < b + hh + 1), None)      # the gap right of and below it counts
+
+    def _zones(self, w: Win, i: int, z: int) -> list | None:
+        """Layout i's zones and filling windows when it (still) has a zone z."""
+        lays = self.layouts(w)
+        return lays[i] if i < len(lays) and z < len(lays[i][0]) else None
+
+    def apply(self, w: Win, i: int, z: int) -> bool:
+        """Snap a window into zone z of layout i, and the windows the layout suggests into theirs; offer the rest."""
+        lay = self._zones(w, i, z)
+        if lay is None:
+            return False
+        zones, fill = lay[0], dict(lay[1])
+        if z in fill:                                              # on a filled zone: that window takes the empty one
+            fill[next(j for j in range(len(zones)) if j not in fill)] = fill.pop(z)
+        for j, v in fill.items():
+            self.snap(v, zones[j])
+            self.raise_(v)
+        self.snap(w, zones[z])
+        self.raise_(w)
+        sit = [v for v in self.seated(w) if v.dock in zones]
+        taken = {v.dock for v in sit}
+        self._offer(w, [q for j, q in enumerate(zones) if j != z and q not in taken], sit)
+        return True
+
+    def _beside(self, w: Win, zones) -> None:
+        """After an edge snap: offer what is still empty of `zones`."""
+        sit = [v for v in self.seated(w) if not over(v.dock, w.dock)]
+        slots = []
+        for q in zones:
+            x0, y0, x1, y1 = q
+            mid = (y0 + y1) / 2
+            for part in [q] if not any(over(q, v.dock) for v in sit) else [(x0, y0, x1, mid), (x0, mid, x1, y1)]:
+                if not any(over(part, v.dock) for v in sit):
+                    slots.append(part)
+        self._offer(w, slots, sit)
+
+    def _offer(self, w: Win, slots, sit) -> None:
+        wins = [v for v in self._others(w) if v not in sit] + list(self.minimized)
+        self.assist = {"slots": slots, "wins": wins} if slots and wins else None
+
+    def offer_rows(self) -> list[tuple[int, int, int, int]]:
+        """The fill offer's clickable rows, in the first empty slot: (first cell, end, row, number)."""
+        if not self.assist:
+            return []
+        l, t, ww, hh = self.place(self.assist["slots"][0])
+        return [(l + 2, l + ww - 2, t + 2 + i, i) for i in range(min(9, max(0, hh - 3), len(self.assist["wins"])))]
+
+    def choose(self, n: int) -> bool:
+        """Fill the first empty slot with the offer's window n."""
+        a = self.assist
+        if not a or not 0 <= n < len(a["wins"]):
+            return False
+        self.remember()
+        w = a["wins"].pop(n)
+        self.snap(w, a["slots"].pop(0))
+        self.raise_(w)
+        if not (a["slots"] and a["wins"]):
+            self.assist = None
+        return True
+
+    def digit(self, n: int) -> bool:
+        """A digit key (1-9): a window of the fill offer, else a layout and then a zone of the open layouts bar."""
+        if self.drag or n < 1:
+            return False
+        if self.assist:
+            return self.choose(n - 1)
+        if self.fly:
+            w, pick = self.fly["win"], self.fly["pick"]
+            if pick is None:
+                if n <= len(self.layouts(w)):
+                    self.fly["pick"] = n - 1
+            elif self._zones(w, pick, n - 1):
+                self.fly = None
+                self.remember()
+                self.apply(w, pick, n - 1)
+            return True
+        return False
+
+    def open_layouts(self, w: Win) -> bool:
+        self.assist = None
+        self.fly = {"win": w, "pick": None} if self.bar(w) else None
+        return self.fly is not None
+
+    # ---------- the mouse ----------
+    def press(self, x: int, y: int) -> str:
+        """A left press: "done" (the layouts bar, the fill offer, - or + took it), "close" (an X: `last_closed` is the
+        pane), "grab" (a title or border: a drag may follow; nothing has changed yet, and drop() says "click" if none
+        did) or "" (not the desk's: content, or nothing). A press elsewhere closes the bar and the offer; on an open bar
+        that is all it does."""
+        self.drag = self.hover = None                              # a lost release: start over
+        fly, assist, self.fly, self.assist = self.fly, self.assist, None, None
+        if fly:
+            hit = self.bar_zone(fly["win"], x, y)
+            if hit and fly["win"] in self.view:
+                self.remember()
+                self.apply(fly["win"], *hit[1:])
+            return "done"
+        if assist:
+            self.assist = assist
+            n = next((n for a, b, row, n in self.offer_rows() if row == y and a <= x < b), None)
+            if n is not None:
+                self.choose(n)
+                return "done"
+            self.assist = None
+        at = self.hit(x, y)
+        if at is None or at[1] == "in":
+            return ""
+        w, g = at
+        if g == "close":
+            self.close(w.on)
+            return "close"
+        if g in ("min", "max"):
+            self.command("m" if g == "min" else "x", w.on)
+            return "done"
+        tab = self.tab_at(w, x) if g == "tab" else None
+        self.drag = {"win": w, "grip": "move" if g == "tab" else g, "x": x, "y": y, "rect": list(w.base), "tab": tab,
+                     "moved": False, "before": self._snapshot()}
+        return "grab"
+
+    def right(self, x: int, y: int) -> bool:
+        """A right press: on a window's top border or + it opens the layouts for that window."""
+        at = self.hit(x, y)
+        if at is None or at[1] not in ("max", "move", "tab"):
+            return False
+        self.cancel()
+        return self.open_layouts(at[0])
+
+    def _adopt(self) -> None:
+        """Dock every window that is not floating where it is (before it shares a line), so the borders between them
+        can be moved."""
+        for w in list(self.view):
+            if not w.max and (w.flows or w.dock):
+                x, y, ww, hh = w.base
+                self._keep(w)
+                w.dock = (x / self.W, y / self.H, (x + ww) / self.W, (y + hh) / self.H)
+
+    def _start(self, d: dict) -> None:
+        """The drag's first motion: what was grabbed leaves its stack, its dock or the view's layout."""
+        w = d["win"]
+        d["moved"] = True
+        if d["grip"] == "move":
+            if d["tab"] is not None and len(w.tabs) > 1:           # a tab pulled out of its stack
+                _, _, ww, hh = w.free or self._loose(w)
+                y = w.rect[1]
+                w.panes.remove(d["tab"])
+                if w.on == d["tab"]:
+                    w.on = next(p for p in w.tabs if p != d["tab"])
+                d["win"] = w = Win([d["tab"]], free=[max(0, d["x"] - 4), y, ww, hh])
+                self._settle()
+            elif w.dock or w.max or (w.flows and w.base[2] >= self.W and w.base[3] >= self.H):
+                # a docked one comes off at its old size, one filling the area (maximized, or alone in the view's
+                # layout) at a loose one: else it could not move at all
+                ww, hh = (w.free or self._loose(w))[2:]
+                ww, hh = min(self.W, max(MIN_W, ww)), min(self.H, max(MIN_H, hh))
+                w.dock, w.max, w.free = None, False, [max(0, d["x"] - ww // 2), d["y"], ww, hh]
+            else:
+                w.free = list(w.base)
+            self._keep(w)
+            self.raise_(w)
+            d["rect"] = list(w.base)
+            return
+        if w.max:                                                  # resized: no longer maximized
+            w.max, w.dock, w.free = False, None, list(w.base)
+        elif w.dock or w.flows:
+            edges = {"L": w.base[0], "T": w.base[1], "R": w.base[0] + w.base[2], "B": w.base[1] + w.base[3]}
+            if all(0 < edges[g] < (self.W if g in "LR" else self.H) for g in d["grip"]):   # a border between windows
+                self._adopt()
+                self.raise_(w)
+                d["docks"] = [(v, v.dock) for v in self.view if v.dock and not v.max]
+                d["lines"] = [(j % 2, w.dock[j], j) for j in ("LTRB".index(g) for g in d["grip"])]
+                d["rect"] = list(w.base)
+                return
+            w.dock, w.free = None, list(w.base)                    # the area's edge: no longer docked
+        else:
+            w.free = list(w.base)
+        self._keep(w)
+        self.raise_(w)
+
+    def _loose(self, w: Win) -> list:
+        """The rect a window with no place of its own floats at: as it is, at most three fifths of the area."""
+        x, y, ww, hh = w.base
+        return [x, y, max(MIN_W, min(ww, self.W * 3 // 5)), max(MIN_H, min(hh, self.H * 3 // 5))]
+
+    def pull(self, x: int, y: int) -> bool:
+        """The grabbed window follows the mouse; True when anything changed."""
+        d = self.drag
+        if not d:
+            return False
+        if not any(p in self.panes for p in d["win"].tabs):        # its pane went away meanwhile
+            self.cancel()
+            return True
+        x, y = max(0, min(self.W - 1, x)), max(0, min(self.H - 1, y))
+        dx, dy = x - d["x"], y - d["y"]
+        if not d["moved"]:
+            if abs(dx) < (SLIP if d["grip"] == "move" else 1) and not dy:   # a hand's slip during a click moves nothing
+                return False
+            self._start(d)
+        w = d["win"]
+        l, t, ww, hh = d["rect"]
+        if d["grip"] == "move":
+            w.free = [max(0, min(self.W - ww, l + dx)), max(0, min(self.H - hh, t + dy)), ww, hh]
+            self._touch()
+            self._aim(w, x, y)
+            return True
+        if "lines" in d:
+            self._shift(d, dx, dy)
+            return True
+        r, b = l + ww, t + hh
+        if "L" in d["grip"]:
+            l = max(0, min(r - MIN_W, l + dx))
+        if "R" in d["grip"]:
+            r = min(self.W, max(l + MIN_W, r + dx))
+        if "T" in d["grip"]:
+            t = max(0, min(b - MIN_H, t + dy))
+        if "B" in d["grip"]:
+            b = min(self.H, max(t + MIN_H, b + dy))
+        w.free = [l, t, r - l, b - t]
+        self._touch()
+        return True
+
+    def _aim(self, w: Win, x: int, y: int) -> None:
+        """What a drop here would do: `hover`, and whether the layouts bar is open. A dialog aims as any window does;
+a group is never stacked and nothing stacks onto one."""
+        onto = None
+        for v in reversed(self.view):
+            if v is not w and v.rect[0] <= x < v.rect[0] + v.rect[2] and v.rect[1] <= y < v.rect[1] + v.rect[3]:
+                title = self.grip(v, x, y) in ("move", "tab") and not v.members and not w.members
+                if title and (y > 0 or self.tab_at(v, x) is not None):   # at the very top only a label: the rest maximizes
+                    onto = v
+                break
+        zone, box = self.zone(x, y), self.bar(w)
+        side = zone is not None and zone != "max"
+        inside = box is not None and box[0] <= x < box[0] + box[2] and not side and \
+            (y == 0 or (y == 1 and onto is None) or (self.fly is not None and y <= box[1] + box[3]))
+        self.fly = {"win": w, "pick": None} if inside else None
+        self.hover = self.bar_zone(w, x, y) if inside and y > 0 else onto if onto is not None and not side else zone
+        if self.hover is None and not inside:                      # another window's edge band: docks into it
+            dz = self.dock_zone(x, y, exclude=w)
+            if dz is not None and self.preview_dock(w.on, *dz) is not None:
+                self.hover = ("dock", *dz)
+
+    def _shift(self, d: dict, dx: int, dy: int) -> None:
+        """Move a border between docked windows: every one on that line moves with it."""
+        docks, rect = {id(v): list(dock) for v, dock in d["docks"]}, d["rect"]
+        for axis, was, j in d["lines"]:
+            off, size = self._base[axis], self._base[axis + 2]
+            least = ((MIN_W, MIN_H)[axis] + 1) / size
+            edge = (rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3])[j]
+            at = (edge + (dx, dy)[axis] - off) / size
+            low = [dock[axis] for _, dock in d["docks"] if abs(dock[axis + 2] - was) < EPS]
+            high = [dock[axis + 2] for _, dock in d["docks"] if abs(dock[axis] - was) < EPS]
+            lo, hi = max(low + [0]) + least, min(high + [1]) - least
+            if lo > hi:
+                continue
+            at = max(lo, min(hi, at))
+            for v, dock in d["docks"]:
+                for e in (axis, axis + 2):
+                    if abs(dock[e] - was) < EPS:
+                        docks[id(v)][e] = at
+        for v, _ in d["docks"]:
+            v.dock = tuple(docks[id(v)])
+        self._touch()
+
+    def preview(self) -> list | None:
+        """The rect a drop would snap the dragged window to (None: it would stay or stack)."""
+        w = self.drag["win"] if self.drag else None
+        if w is None or self.hover is None or isinstance(self.hover, Win):
+            return None
+        if self.hover[0] == "dock":
+            return self.preview_dock(w.on, *self.hover[1:])
+        if self.hover == "max":
+            return [0, 0, self.W, self.H]
+        if isinstance(self.hover, str):
+            return self.place(self.edge(self.hover, w)[0])
+        lay = self._zones(w, *self.hover[1:])
+        return self.place(lay[0][self.hover[2]]) if lay else None
+
+    def drop(self) -> str:
+        """The button went up: "" (no drag), "click" (it never moved), "moved", "resized", "docked" or "stacked"."""
+        d, hover = self.drag, self.hover
+        self.drag = self.hover = None
+        if not d:
+            return ""
+        self.fly = None
+        if not d["moved"]:
+            w, tab = d["win"], d["tab"]
+            if tab is not None and tab in w.tabs and w.on != tab:      # a click on a tab shows it
+                w.on, self.active, self.dirty = tab, tab, True
+                self._touch()
+            return "click"
+        w, what = d["win"], "moved" if d["grip"] == "move" else "resized"
+        if isinstance(hover, tuple) and hover[0] == "dock":       # into another window: one border, one title line
+            was = next((v for v in d["before"][0] if v.panes == w.panes), None)   # its place before the drag, kept
+            w.dock, w.free, w.max = (was.dock, was.free, was.max) if was is not None else (None, None, False)
+            self._settle()                                         # (when it hosts: the session's window stays put)
+            self._touch()
+            if self.dock(w.on, *hover[1:], before=d["before"]):
+                return "docked"
+            self._restore(d["before"])                             # refused after all: everything as it was
+            self._touch()
+            return "moved"
+        if isinstance(hover, (str, tuple)):
+            if self.snap_to(w, hover, self._returns(d)):
+                what = "docked"
+        elif isinstance(hover, Win) and hover is not w and hover.tabs and not hover.min and not (hover.members or w.members):
+            self._keep(hover)
+            hover.panes += [p for p in w.panes if p not in hover.panes]
+            hover.on = w.on
+            self.wins = [v for v in self.wins if v is not w]
+            self.raise_(hover)
+            what = "stacked"
+        self._touch()
+        self.remember(d["before"], hover if what == "stacked" else w)    # a dialog stacked is placed: undone too
+        return what
+
+    def snap_to(self, w: Win, hover, back=None) -> bool:
+        """Snap a window where a drop on `hover` puts it: "max", a frame edge or corner (beside what is docked there,
+        offering the rest), or a ("lay", layout, zone) of the layouts bar; `back`: where it floats when it comes off.
+        Whether it was placed."""
+        if hover == "max":
+            self._keep(w)
+            w.max, w.free = True, back
+            return True
+        if isinstance(hover, str):
+            parts = self.edge(hover, w)
+            self.snap(w, parts[0])
+            w.free = back
+            self._touch()
+            self._beside(w, parts[1:])
+            return True
+        if self.apply(w, *hover[1:]):
+            w.free = back
+            return True
+        return False
+
+    def _returns(self, d: dict) -> list | None:
+        """Where a window snapped by a drag goes back to: the place it floated at, or the view's layout (None)."""
+        was = next((v for v in d["before"][0] if v.panes == d["win"].panes), None)
+        if was is not None:
+            return list(was.free) if was.free else None
+        held = any(p in v.panes for v in d["before"][0] for p in d["win"].panes)
+        return list(d["rect"]) if held else None                   # a tab pulled out of a stack keeps its loose place
+
+    def cancel(self) -> bool:
+        """Esc: closes the bar and the offer and takes back a drag (of a window, or of a line between members);
+        whether there was any of these."""
+        had, d = bool(self.fly or self.assist or self.drag), self.drag
+        self.fly = self.assist = self.drag = self.hover = None
+        if d and d["moved"]:
+            self._restore(d["before"])
+            self._touch()
+        return self.group_cancel() or had

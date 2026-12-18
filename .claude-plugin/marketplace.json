@@ -1,0 +1,14 @@
+{
+  "name": "spyrig",
+  "owner": {
+    "name": "Michael Scott"
+  },
+  "description": "spyrig: a live terminal dashboard for Claude Code sessions.",
+  "plugins": [
+    {
+      "name": "spyrig",
+      "source": "./",
+      "description": "Live terminal dashboard of a Claude Code session's agents, background commands, monitors and token use, with attention signals."
+    }
+  ]
+}

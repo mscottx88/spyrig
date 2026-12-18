@@ -1,0 +1,241 @@
+"""The docked dialogs are saved (plan v2 §4.13: "only a docked one is saved in
+the layout"): a.windows["group"] holds the session window's group with only its dialog members, and each dialog docked
+at a frame edge; the lead writes it when one docks, moves or leaves (never with --fresh or --once), load_prefs keeps it,
+and the next start opens those dialogs docked where they were, the session's window keeping the keys. Every test writes
+to a temporary prefs path only."""
+import json, sys, tempfile, unittest, unittest.mock
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rich.text import Text
+from spyrig import windows
+import dashboard as d
+from test_frame import dash_in
+from test_mouse import draw
+
+OWNERS = {"grid": {"wins": [], "closed": [], "seen": []}}   # the owner's own prefs.json "windows" value (plan 4.13)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.prefs = self.dir / "prefs.json"
+        p = unittest.mock.patch.object(d, "PREFS", self.prefs)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def start(self, sidebar=False, windows_=None, size=(160, 45), theme="phosphor", **a):
+        """A Dashboard at its first frame, its saved layouts `windows_` (else what the temporary prefs.json holds),
+        remembering its settings (as main() does without --fresh)."""
+        dash = dash_in(theme)
+        dash.sidebar = sidebar
+        dash.sel, dash.deploys = "b2", {}
+        dash._ns["b2"].lines = [Text(f"line {i}") for i in range(80)]
+        dash._ns["b2"].details = [f"line {i} in full" for i in range(80)]
+        dash.a.remember, dash.a.once = True, False
+        if windows_ is None and self.prefs.exists():
+            windows_ = d.load_prefs(self.prefs).get("windows")
+        dash.a.windows = windows_ if windows_ is not None else {}
+        for k, v in a.items():
+            setattr(dash.a, k, v)
+        draw(dash, *size)
+        return dash
+
+    def saved(self):
+        return json.loads(self.prefs.read_text()).get("windows", {}) if self.prefs.exists() else None
+
+    def keys(self, dash, *ks):
+        for k in ks:
+            dash.key(k)
+            draw(dash)
+
+    def dock_help(self, dash):
+        """? then W d: help docked into the session's window (at its right), the keys on it."""
+        self.keys(dash, "?", "W", "d", "esc")
+        self.assertEqual(dash.desk().host_of("help"), dash.DOC)
+
+
+class Saved(Base):
+    def test_a_docked_help_is_saved_and_reopens_docked_the_viewer_never(self):
+        for sidebar in (True, False):
+            with self.subTest(sidebar=sidebar):
+                self.prefs.unlink(missing_ok=True)
+                dash = self.start(sidebar)
+                self.assertIsNone(self.saved())                            # nothing docked: nothing written
+                self.dock_help(dash)
+                group = self.saved()["group"]
+                self.assertEqual((group["dialogs"], group["panes"]["panes"]), (["help"], ["help", dash.DOC]))
+                self.assertNotIn("edge", group)
+                rect = dash.desk().member_rects["help"]
+                log = self.dir / "run.log"                                 # the viewer docked too: never saved
+                log.write_text("a\nb\n")
+                fv = d.FileView(log); fv.poll()
+                dash.viewer = {"fv": fv, "what": "output · run", "top": 0, "follow": True, "wrap": False, "room": 10,
+                               "total": 0}
+                dash.front("viewer"); draw(dash)
+                self.assertTrue(dash.desk().dock("viewer", dash.DOC, "help", "bottom")); draw(dash)
+                self.assertEqual(dash.desk().host_of("viewer"), dash.DOC)
+                group = self.saved()["group"]
+                self.assertEqual((group["dialogs"], group["panes"]["panes"]), (["help"], ["help", dash.DOC]))
+                dash.key("q"); draw(dash)                                  # (the viewer, with the keys, closes)
+                self.assertEqual(self.saved()["group"]["dialogs"], ["help"])
+                written = self.prefs.read_text()
+                with unittest.mock.patch.object(d.Dashboard, "write_prefs") as write:
+                    again = self.start(sidebar)
+                    draw(again)
+                write.assert_not_called()                                   # opening it again writes nothing
+                desk = again.desk()
+                self.assertTrue(again.help)
+                self.assertIsNone(again.__dict__.get("viewer"))
+                self.assertEqual(desk.host_of("help"), again.DOC)
+                self.assertEqual(desk.member_rects["help"], rect)           # where it was
+                self.assertIn("help", again._rects)
+                self.assertEqual((again.front_window(), again.overlay_name()), ("", None))   # the session has the keys
+                self.assertEqual(desk.undo, [])                            # no undo step: nothing the user did
+                self.assertEqual(self.prefs.read_text(), written)
+
+    def test_a_saved_viewer_or_an_unknown_dialog_is_not_opened(self):
+        group = {"panes": {"trees": {"g": {"row": [{"pane": "session"}, {"pane": "viewer"}]}}},
+                 "dialogs": ["viewer", "nope", 3], "edge": {"viewer": [0, 0, .5, 1], "x": [0, 0, .5, 1]}}
+        dash = self.start(windows_={"group": group})
+        self.assertEqual((dash.open_overlays(), dash.desk().groups), ([], {}))
+        self.assertNotIn("group", self.saved())                            # what cannot open is dropped from the file
+
+    def test_an_edge_docked_help_is_saved(self):
+        dash = self.start()
+        self.keys(dash, "?", "ctrl_left")                                  # help with the keys: Ctrl+← docks it left
+        self.assertEqual(dash.desk().win_of("help").dock, windows.LEFT)
+        self.assertEqual(self.saved()["group"], {"edge": {"help": list(windows.LEFT)}})
+        again = self.start()
+        w = again.desk().win_of("help")
+        self.assertEqual((again.help, w.dock, w.panes, again.front_window()), (True, windows.LEFT, ["help"], ""))
+        hx, _hy, hw, _hh = again._rects["help"]
+        self.assertGreater(min(x for x, _y, _w, _h in (again._rects[p] for p in ("main", "b2"))), hx + hw - 2)
+        self.assertEqual(again.desk().undo, [])
+
+    def test_closing_undocking_or_moving_a_docked_dialog_saves_the_change(self):
+        dash = self.start()
+        self.dock_help(dash)
+        desk = dash.desk()
+        before = self.saved()["group"]["panes"]["trees"]
+        hx, hy, _hw, hh = desk.member_rects["help"]                        # the line between the session and help
+        self.assertTrue(desk.group_press(hx, hy + hh // 2))
+        desk.group_pull(hx - 8, hy + hh // 2)
+        self.assertEqual(self.saved()["group"]["panes"]["trees"], before)  # not while it is held
+        desk.group_drop(); draw(dash)
+        self.assertNotEqual(self.saved()["group"]["panes"]["trees"], before)
+        self.keys(dash, "W", "u", "esc")                                   # undocked: it floats, and is not saved
+        self.assertIsNone(desk.host_of("help"))
+        self.assertNotIn("group", self.saved())
+        self.keys(dash, "W", "d", "esc")
+        self.assertIn("group", self.saved())
+        self.keys(dash, "q")                                               # closed: gone from the file
+        self.assertFalse(dash.help)
+        self.assertNotIn("group", self.saved())
+        self.keys(dash, "?", "ctrl_right")
+        self.assertEqual(self.saved()["group"], {"edge": {"help": list(windows.RIGHT)}})
+        self.keys(dash, "?")                                               # its own key closes it
+        self.assertNotIn("group", self.saved())
+
+    def test_w_r_and_an_undo_save_what_they_leave(self):
+        dash = self.start()
+        self.dock_help(dash)
+        self.keys(dash, "W", "z", "esc")                                   # the dock taken back: help floats
+        self.assertIsNone(dash.desk().host_of("help"))
+        self.assertNotIn("group", self.saved())
+        self.keys(dash, "W", "d", "esc")
+        self.assertIn("group", self.saved())
+        self.keys(dash, "W", "r", "esc")                                   # reset: docked dialogs float again
+        self.assertNotIn("group", self.saved())
+
+
+class Loading(Base):
+    def test_the_owners_windows_value_loads_as_the_default_layout(self):
+        self.prefs.write_text(json.dumps({"theme": "phosphor", "windows": OWNERS}))
+        self.assertEqual(d.load_prefs(self.prefs)["windows"], OWNERS)
+        dash = self.start()
+        plain = self.start(windows_={})
+        self.assertFalse(dash.doc_grid().moved())
+        self.assertEqual(dash._rects, plain._rects)
+        self.assertTrue({"main", "b1", "b2"} <= set(dash._rects))
+        self.assertEqual(dash.open_overlays(), [])
+        self.dock_help(dash)                                               # a docked dialog leaves the grid's value alone
+        self.assertEqual(self.saved()["grid"], OWNERS["grid"])
+        self.assertEqual(self.saved()["group"]["dialogs"], ["help"])
+
+    def test_the_group_key_survives_a_load_and_a_save(self):
+        dash = self.start()
+        self.dock_help(dash)
+        self.keys(dash, "esc", "o", "ctrl_left", "esc")                    # settings docked at the left edge too
+        group = self.saved()["group"]
+        self.assertEqual((group["dialogs"], list(group["edge"])), (["help"], ["settings"]))
+        self.assertIn("group", d.load_prefs(self.prefs)["windows"])
+        again = self.start()
+        self.assertEqual(sorted(again.open_overlays()), ["help", "settings"])
+        self.keys(again, "g")                                              # another setting saved: the group stays
+        self.assertEqual(self.saved()["group"], group)
+        self.assertEqual(json.loads(self.prefs.read_text())["gauge_at"], "bottom")
+        again.close_pane("b3"); draw(again)                         # a pane layout saved: the group stays
+        self.assertIn("grid", self.saved())
+        self.assertEqual(self.saved()["group"], group)
+
+    def test_fresh_and_once_save_nothing_and_once_opens_nothing(self):
+        for a in ({"remember": False}, {"once": True}):
+            with self.subTest(**a):
+                self.prefs.unlink(missing_ok=True)
+                dash = self.start(**a)
+                self.dock_help(dash)
+                self.assertFalse(self.prefs.exists())
+        self.start()
+        self.dock_help(self.start())
+        written = self.prefs.read_text()
+        once = self.start(once=True)
+        self.assertEqual((once.help, once.desk().groups), (False, {}))       # --once: the saved dialogs stay shut
+        self.assertEqual(self.prefs.read_text(), written)
+
+    def test_a_malformed_group_is_ignored(self):
+        for bad in ("x", 3, [], None, {"dialogs": "help"}, {"dialogs": [1, None, ""]}, {"edge": [1]},
+                    {"edge": {"help": "L"}}, {"edge": {"settings": [0, 0, 2, 1]}}, {"edge": {"help": [.5, 0, .5, 1]}},
+                    {"panes": "x", "dialogs": ["help"]}, {"panes": {"trees": {"g": {"row": 5}}}, "dialogs": ["help", "help"]}):
+            with self.subTest(bad=bad):
+                self.prefs.write_text(json.dumps({"theme": "dos", "windows": {"group": bad}}))
+                got = d.load_prefs(self.prefs)
+                self.assertEqual(got["theme"], "dos")
+                for raw in ({"group": bad}, got.get("windows", {})):       # read raw and through load_prefs
+                    dash = self.start(windows_=raw)
+                    self.assertIn("main", dash._rects)
+                    help_in = isinstance(bad, dict) and bad.get("dialogs") in (["help"], ["help", "help"])
+                    self.assertEqual(dash.open_overlays(), ["help"] if help_in else [])
+                    self.assertEqual(dash.desk().host_of("help"), dash.DOC if help_in else None)
+                    self.assertEqual(dash.front_window(), "")
+                    group = self.saved().get("group")                      # the file holds only what is real
+                    self.assertIn(group, ({"panes": group and group.get("panes"), "dialogs": ["help"]}, None))
+
+    def test_a_saved_group_reopens_in_a_small_terminal_and_every_look(self):
+        dash = self.start()
+        self.dock_help(dash)
+        for size in ((120, 40), (80, 24), (60, 20), (40, 12)):
+            for theme in ("phosphor", "mono", "terminal"):
+                with self.subTest(size=size, theme=theme):
+                    again = self.start(size=size, theme=theme)
+                    self.assertEqual((again.desk().host_of("help"), again.front_window()), (again.DOC, ""))
+                    self.assertTrue(again.help)
+
+    def test_only_the_lead_saves_and_reopens(self):
+        dash = self.start()
+        self.dock_help(dash)
+        written = self.prefs.read_text()
+        lead, other = self.start(windows_={}), dash_in()
+        other.a.remember, other.a.once, other.a.windows = True, False, d.load_prefs(self.prefs)["windows"]
+        other._together = lead._together = [lead, other]
+        draw(other)
+        self.assertEqual((other.open_overlays(), other.desk().groups), ([], {}))
+        other.key("?"); draw(other)
+        self.assertTrue(other.desk().dock("help", other.DOC, None, "left")); draw(other)
+        self.assertEqual(self.prefs.read_text(), written)
+
+
+if __name__ == "__main__":
+    unittest.main()

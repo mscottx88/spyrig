@@ -1,0 +1,16 @@
+node_modules/
+package-lock.json
+frames/
+film/
+video/
+video-av/
+av/clips/
+av/tmp-*
+av/beat-times.json
+*.mp4
+*.mp3
+.tools/
+still_*.png
+av/frame-times.json
+av/mix/
+*.wav
