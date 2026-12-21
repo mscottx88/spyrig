@@ -43,3 +43,8 @@ Live terminal dashboard of a Claude Code session's agents, background commands, 
 - A module-level name the app rebinds at run time (`global`) is read as `module.NAME` by other modules, never imported by name (only `common.UNCAPPED` today).
 
 <!-- /bmad:context -->
+
+## Owner rules (kept outside the managed block)
+
+- Never write dates or times in comments: code comments and HTML comments in documents alike. A dated record belongs in a commit body or document prose.
+- This repository and its GitHub remote can be reset at any time, without cause or notice. Treat the remote's state (visibility, settings, history) as temporary: never base a plan or decision on it.
