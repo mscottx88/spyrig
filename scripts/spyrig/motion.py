@@ -698,10 +698,11 @@ TITLE_MARGIN = 2             # border cells kept between the name and the text o
 TITLE_MOVE = 0.35            # the next place is at least this far (0..1 of the free line) from the last
 # The drawing changes only on a step: no cell changes more than 1 / TITLE_STEP times a second (WCAG 2.3.1: < 3).
 TITLE_STEP = 0.35
-TITLE_ENTRANCES = ("type", "decode", "spread", "slide")
-TITLE_LOOPS = ("wave", "drift", "marquee")
-TITLE_EXITS = ("untype", "dissolve", "collapse", "slide")
+TITLE_ENTRANCES = ("type", "decode", "spread", "slide", "brackets", "spin", "converge")
+TITLE_LOOPS = ("wave", "drift", "marquee", "pingpong", "swap")
+TITLE_EXITS = ("untype", "dissolve", "collapse", "slide", "brackets", "spin", "scatter")
 TITLE_SCRAMBLE = "#%&*+=?@"  # decode's passing glyphs (ASCII: one cell everywhere)
+TITLE_SPIN = "|/-\\"         # spin's spinners, a quarter turn a step (ASCII: one cell everywhere)
 TITLE_CATCH_UP = 300.0       # seconds behind (the row was off, Motion not full): start over hidden instead
 
 
@@ -713,7 +714,7 @@ class TitleName:
         self.rng = rng or random.Random()
         self.phase, self.effect, self.start, self.end = "new", "", 0.0, 0.0
         self.place, self.entrance = 0.5, ""
-        self.order: tuple = ()                  # dissolve: the order its letters go
+        self.order: tuple = ()                  # dissolve and spin: the order the letters land or go
         self._seen: float | None = None         # the last time advance() ran (a held clock moves its phase along)
 
     def _span(self, lo_hi: tuple) -> float:
@@ -734,6 +735,7 @@ class TitleName:
         if self.phase == "hidden":
             self.place = self._away(self.place) if self.entrance else self.rng.random()   # the first: anywhere
             self.entrance = self.rng.choice([e for e in TITLE_ENTRANCES if e != self.entrance])
+            self.order = tuple(self.rng.sample(range(len(TITLE_NAME)), len(TITLE_NAME)))
             self._set("enter", t, self._steps(TITLE_ENTER), self.entrance)
         elif self.phase == "enter":
             self._set("loop", t, self._steps(TITLE_LOOP), self.rng.choice(TITLE_LOOPS))
@@ -797,7 +799,12 @@ class TitleName:
         p = min(1.0, steps / last)                        # 0..1 through the phase, a step at a time: 1 on its last step
         letters: list = [(ch, "letter") for ch in word]   # by letter: (character, kind) or None (not drawn)
         at = home
+        placed: list | None = None                        # converge and scatter: (cell, (character, kind)) by letter
         e = self.effect
+        order = self.order or tuple(range(w))
+        if e == "brackets":   # [ and ] stand outside the letters: room for them too when the line has it
+            letters = [None] * (w + 2)
+            at = min(max(lo, home - 1), hi - w - 2) if hi - lo >= w + 2 else home - 1
         if self.phase == "enter":
             k = p * (w + 1)
             if e == "type":
@@ -812,6 +819,14 @@ class TitleName:
                 letters = [None] * w
                 for r, i in enumerate(rank):
                     letters[i] = (word[i], "letter") if k >= r + 1 else (".", "ghost") if k >= r else None
+            elif e == "brackets":   # [] in the middle open outward, the letters between them
+                self._bracket(letters, word, round(p * w))
+            elif e == "spin":       # a spinner in every cell; the letters land one by one, in a random order
+                letters = [(ch, "letter") if k >= order.index(i) + 1 else
+                           (TITLE_SPIN[(steps + i) % len(TITLE_SPIN)], "ghost") for i, ch in enumerate(word)]
+            elif e == "converge":   # the two halves come in from the ends of the line
+                placed = [(round(self._edge(i, lo, hi, w) + p * (home + i - self._edge(i, lo, hi, w))), (ch, "letter"))
+                          for i, ch in enumerate(word)]
             else:   # slide in from the left end of the line
                 at = round(lo - w + p * (home - lo + w))
         elif self.phase == "loop":
@@ -821,6 +836,15 @@ class TitleName:
             elif e == "drift":
                 sway = (0, 1, 2, 1, 0, -1, -2, -1)[steps % 8]
                 at = max(lo, min(hi - w, home + sway))
+            elif e == "pingpong":   # the light goes back and forth
+                b = steps % (2 * w - 2)
+                lit = b if b < w else 2 * w - 2 - b
+                letters = [(ch.upper(), "lit") if i == lit else (ch, "letter") for i, ch in enumerate(word)]
+            elif e == "swap":       # two neighbors trade places for two steps, then go back, along the name
+                letters = list(letters)
+                if steps % 4 in (1, 2):
+                    j = (steps // 4) % (w - 1)
+                    letters[j], letters[j + 1] = letters[j + 1], letters[j]
             else:   # marquee: the letters turn through the name's cells, a gap going round
                 ring = word + " "
                 r = (steps // 2) % len(ring)
@@ -839,14 +863,38 @@ class TitleName:
                 letters = [None] * w
                 for r, i in enumerate(rank):
                     letters[i] = None if k >= r + 1 else (".", "ghost") if k >= r else (word[i], "letter")
+            elif e == "brackets":   # [ and ] close in on the letters, then go
+                if p < 1:
+                    self._bracket(letters, word, w - round(p * w))
+            elif e == "spin":       # the letters turn to spinners one by one, then the spinners go
+                k = p * (w + 2)
+                letters = [None if k >= w + 1 else (TITLE_SPIN[(steps + i) % len(TITLE_SPIN)], "ghost")
+                           if k >= order.index(i) + 1 else (ch, "letter") for i, ch in enumerate(word)]
+            elif e == "scatter":    # the two halves fly off to the ends of the line
+                placed = [] if p >= 1 else [(round(home + i + p * (self._edge(i, lo, hi, w) - home - i)), (ch, "letter"))
+                                            for i, ch in enumerate(word)]
             else:   # slide out past the right end of the line
                 at = round(home + p * (hi - home))
         out: list = [None] * n
-        for i, cell in enumerate(letters):
-            x = at + i
+        for x, cell in placed if placed is not None else ((at + i, c) for i, c in enumerate(letters)):
             if cell is not None and lo <= x < hi:
                 out[x] = cell
         return out
+
+    @staticmethod
+    def _bracket(cells: list, word: str, shown: int) -> None:
+        """brackets: the middle `shown` letters between [ and ] (cells has one more cell either side of the name)."""
+        left = (len(word) - shown) // 2
+        for i in range(left, left + shown):
+            cells[i + 1] = (word[i], "letter")
+        cells[left], cells[left + shown + 1] = ("[", "lit"), ("]", "lit")
+
+    @staticmethod
+    def _edge(i: int, lo: int, hi: int, w: int) -> int:
+        """converge and scatter: where letter i is at the far end of its half's travel, just past the line's left or
+        right end (so the halves come in from out of sight and go out of it)."""
+        half = (w + 1) // 2
+        return lo - half + i if i < half else hi + i - half
 
 
 # ---------- the screensaver ----------

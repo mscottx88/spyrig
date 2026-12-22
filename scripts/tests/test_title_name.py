@@ -129,6 +129,32 @@ class Cells(unittest.TestCase):
                                 self.assertGreaterEqual(min(used), m.TITLE_MARGIN, (e, n, place))
                                 self.assertLess(max(used), n - m.TITLE_MARGIN, (e, n, place))
 
+    def test_every_effect_by_name_starts_ends_and_keeps_the_flash_limit(self):   # REQ-02, REQ-06, REQ-12, INV-20
+        for phase, effects in (("enter", m.TITLE_ENTRANCES), ("loop", m.TITLE_LOOPS), ("exit", m.TITLE_EXITS)):
+            for e in effects:
+                tn, n, end = clock(3), 40, 9 * m.TITLE_STEP
+                tn.phase, tn.effect, tn.place, tn.start, tn.end = phase, e, 0.5, 0.0, end
+                frames = [drawn(tn.cells(n, k * 0.02)) for k in range(int(end / 0.02))]
+                letters = [sum(ch.isalpha() for ch in f) for f in frames]
+                if phase == "enter":
+                    self.assertLess(letters[0], len(WORD), (e, frames[0]))
+                    self.assertEqual(frames[-1].replace("-", "").strip("[]"), WORD, (e, frames[-1]))
+                elif phase == "exit":
+                    self.assertGreaterEqual(letters[0], len(WORD) - 1, (e, frames[0]))   # dissolve: one already going
+                    self.assertEqual(letters[-1], 0, (e, frames[-1]))
+                else:
+                    self.assertTrue(all(c >= len(WORD) - 1 for c in letters), e)   # marquee: one letter in its gap
+                changes = [k * 0.02 for k in range(1, len(frames)) if frames[k] != frames[k - 1]]
+                for i, t in enumerate(changes):
+                    self.assertLessEqual(len([x for x in changes[i:] if x - t < 1.0]), 3, (e, changes))
+
+    def test_brackets_and_spinners_show(self):
+        tn = clock(3)
+        tn.phase, tn.effect, tn.place, tn.start, tn.end = "enter", "brackets", 0.5, 0.0, 3.0
+        self.assertIn("[]", drawn(tn.cells(40, 0.0)))
+        tn.effect = "spin"
+        self.assertTrue(set(drawn(tn.cells(40, 0.0)).replace("-", "")) <= set(m.TITLE_SPIN))
+
     def test_no_room_skips_it(self):   # REQ-09
         tn = clock()
         self.assertIsNone(tn.cells(len(WORD) + 2 * m.TITLE_MARGIN - 1, tn.start + 1))

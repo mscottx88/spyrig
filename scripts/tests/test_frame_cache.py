@@ -49,6 +49,7 @@ def run(cache_on: bool, build, steps, size=(160, 45)) -> list:
         with mock.patch.object(d.time, "time", lambda: clock[0]), mock.patch.object(d, "datetime", FrozenDT), \
                 mock.patch.object(d, "scan_test_lock", lambda *a, **k: None):
             dash = build()
+            dash.animator().title.rng.seed(5)   # the title name on the same clock in both runs
             out, wh = [], size
             for k, step in enumerate(steps):
                 clock[0] = 1000.0 + k * 0.05
@@ -327,6 +328,7 @@ def run_ticks(cache_on: bool, build, steps, tick: float, size=(160, 45)) -> list
                 mock.patch.object(d, "scan_test_lock", lambda *a, **k: None):
             clock[0] = 1000.0
             dash = build()
+            dash.animator().title.rng.seed(5)   # the title name on the same clock in both runs
             out = []
             for k, step in enumerate(steps):
                 clock[0] = 1000.0 + k * tick
