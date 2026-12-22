@@ -50,7 +50,7 @@ and the wheel work too. Thirteen color themes
 It only reads local files (Claude Code's transcripts and task output under `~/.claude`), plus `gh` when you ask for
 the GitHub Actions footer.
 
-> Internal use only. This repository is private and has no open-source licence.
+spyrig is open source under the [MIT License](LICENSE).
 
 ## Requirements
 
@@ -242,3 +242,7 @@ Layout: `.claude-plugin/` (marketplace and plugin manifests; this repository is 
 `hooks/hooks.json`, `scripts/` (`dashboard.py`, the dashboard's launcher; `spyrig/`, its modules and the status-line
 script; `spyrig_hook.py`, the hook; `tests/`), `skills/dashboard/SKILL.md`. The version lives in
 `.claude-plugin/plugin.json` only; bump it to ship an update.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
