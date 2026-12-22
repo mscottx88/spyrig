@@ -207,10 +207,14 @@ def shoot(path: Path, clips: dict) -> Film:
     with stage.open_scenario("swarm", **OPTS) as sc:
         sc.draw(width=W, height=H, fresh=True)               # the first look: what was there before the film
         film.open(sc, stage.T0 + 1)
+        title = sc.dash.animator().title                     # the spyrig name enters along the title bar in the grid
+        title.rng.seed(7)                                    # scene, and comes and goes the same way in every take
+        title.appear_at(stage.T0 + 1 + seconds(SCENES[0], clips) + 1.0, sc.clock.t)
         film.play(SCENES[:cut], clips, Work(sc))
     with stage.open_scenario("solo", **OPTS) as sc:
         sc.draw(width=W, height=H, fresh=True)
         film.open(sc, stage.T0 + 1 - film.t)                 # the solo world's clock starts at its own T0
+        sc.dash.animator().title.rng.seed(7)
         film.play(SCENES[cut:], clips, None)
     film.rec.close()
     return film

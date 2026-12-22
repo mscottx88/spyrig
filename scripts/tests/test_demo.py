@@ -218,7 +218,7 @@ GAPS: set[str] = {   # the first run: the scenes still to build (Phase B of the 
     # session states
     "session:idle",
     # settings rows never changed
-    "setting:anim_celebrate", "setting:anim_pulse", "setting:anim_shimmer", "setting:anim_snooze", "setting:anim_spinner",
+    "setting:anim_celebrate", "setting:anim_pulse", "setting:anim_shimmer", "setting:anim_snooze", "setting:anim_spinner", "setting:anim_title",
     "setting:anim_unfocused", "setting:attention", "setting:bell", "setting:cache_timer", "setting:comet",
     "setting:comet_speed", "setting:context_window", "setting:cost", "setting:errors",
     "setting:finish_alerts", "setting:fps", "setting:gauge_at", "setting:gradient", "setting:hide", "setting:icons",

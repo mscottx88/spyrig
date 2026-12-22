@@ -291,6 +291,8 @@ def next_wait(d: "Dashboard", last: float, now: float) -> float:
         wait = min(wait, gone)    # redraw when an e / y note goes
     if (due := d.message_due()) is not None:
         wait = min(wait, due)     # a message that stood still starts to rise or fade (Messages)
+    if (due := d.title_due()) is not None:
+        wait = min(wait, due)     # the hidden title name is due to appear (Title name)
     if (tick := d.frame_tick()) is not None:
         wait = min(wait, tick)    # the animation tick
     if d.rec_text() is not None:

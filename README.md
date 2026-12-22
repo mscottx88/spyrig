@@ -25,7 +25,8 @@ refreshing every few seconds, everything the session has running:
   through sleepy faces (droopy, yawn, asleep, snoozing, and round again), a comet tracing the border of each
   box producing output (or, with the Comet setting on focus, the active window) and lighting the text on it, gradient borders, a
   green or red sweep when a gate or agent finishes, shimmer on advancing progress bars, a
-  pulse on waits, gradient gauges and a screensaver (Matrix-style katakana rain, a comet lapping the screen, shooting comets)
+  pulse on waits, the spyrig name appearing along the title bar, playing, and coming back elsewhere (settings: Title
+  name), gradient gauges and a screensaver (Matrix-style katakana rain, a comet lapping the screen, shooting comets)
   when idle or on `Z`. It costs nothing when nothing moves, pauses while
   the terminal is unfocused, and Motion off keeps the plain refresh cadence.
 - **messages** (the Messages setting): what a key did rises from just above the window list and fades (`rise`, the

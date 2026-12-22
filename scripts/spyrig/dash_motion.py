@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import time
 from rich.style import Style
+from rich.text import Text
+from rich import box
 from spyrig import motion as motion_fx
 from spyrig.common import BLINK
 from spyrig.model import METER_CELLS
@@ -83,9 +85,66 @@ class MotionMixin:
         an = self.__dict__.get("_anim")
         if an is None or not an.drawn or not self.anim_focused() or self.motion() != "full" or getattr(self, "paused", False):
             return None
-        if an.drawn == {"snooze"}:
-            return an.snooze_due()   # nothing else moves: one frame per stage, not the frame rate
+        if an.drawn <= {"snooze", "title"}:   # nothing else moves: one frame per stage or step, not the frame rate
+            return min((an.snooze_due() if "snooze" in an.drawn else 3600.0),
+                       (an.title.due(an.now) if "title" in an.drawn else 3600.0))
         return 1.0 / an.fps(self.fps_setting(), saver="saver" in an.drawn)
+
+    # ---------- the title name (motion_fx.TitleName): "spyrig" comes and goes along the title bar's own line ----------
+    def title_running(self) -> bool:
+        """The title name's clock runs: the terminal has focus (or "Animate unfocused" is on) and nothing is paused."""
+        return self.anim_focused() and not getattr(self, "paused", False)
+
+    def title_due(self) -> float | None:
+        """Seconds until the hidden title name appears (the loop wakes then); None while it shows (the tick has it) or
+        while it cannot run (the row off, Motion not full, not the live screen, its clock held)."""
+        if not self.anim_on("anim_title") or not self.title_running():
+            return None
+        an = self.animator()
+        tn = an.title
+        if tn.phase == "new":
+            tn.advance(time.time())
+        return None if tn.shown() else tn.due(time.time())
+
+    def title_name_fill(self):
+        """The frame's top border filler (GaugePanel.filler): the title bar's own line with the name on it while it
+        shows, else None (the plain line). The name keeps TITLE_MARGIN cells from the text either side, and with no
+        room for it this appearance is skipped (motion_fx.TitleName.cells)."""
+        if not self.anim_on("anim_title"):
+            return None
+        an = self.animator()
+        tn = an.title
+        tn.advance(an.now, self.title_running())
+        if not tn.shown():
+            return None
+        an.drawn.add("title")
+        now, line, pal = an.now, getattr(box, self.th["box"]).top, self.pal()
+        word = motion_fx.TITLE_NAME
+        plain = Style.parse(self.th["title"])
+        if pal is not None:   # the wordmark's gradient, letter by letter; the light a step toward white
+            shades = [motion_fx.at(pal.wordmark, (i + 0.5) / len(word)) for i in range(len(word))]
+            letters = [Style(color=motion_fx.hexs(c), bold=True) for c in shades]
+            lit = [Style(color=motion_fx.hexs(motion_fx.mix(c, motion_fx.WHITE, 0.5)), bold=True) for c in shades]
+        else:                 # solid colors: the letters and their case carry every effect (the light is uppercase)
+            letters = lit = [plain + Style(bold=True)] * len(word)
+        ghost = Style.parse(self.th["dim"])
+
+        def fill(n: int):
+            cells = tn.cells(n, now)
+            if cells is None:
+                return None
+            t, k = Text(), 0
+            for cell in cells:
+                if cell is None:
+                    t.append(line)
+                    continue
+                ch, kind = cell
+                i = word.find(ch.lower())
+                i = k % len(word) if i < 0 else i
+                t.append(ch, style=ghost if kind == "ghost" else (lit if kind == "lit" else letters)[i])
+                k += 1
+            return t
+        return fill
 
     def set_focus(self, focused: bool) -> None:
         """The terminal gained or lost focus (xterm focus reporting). With "Animate unfocused" off the animation tick

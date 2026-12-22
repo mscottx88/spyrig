@@ -13,7 +13,7 @@ Keep this current with the plugin: a user-visible change to keys, settings, flag
 SCENES or the terminal screens below, and the matching beat in av/script.json (scripts/tests/test_demo.py checks
 that every scene still runs and every beat still has a scene).
 """
-import argparse, contextlib, html, io, json, os, re, subprocess, sys
+import argparse, contextlib, html, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"   # the repo's own dashboard.py
@@ -139,7 +139,7 @@ SCENES = [
     # still; its own key closes it, and every scene after this one looks as before
     ("refresh", ["?", "}"], "}", "} / { set the refresh rate", 2.0),
     ("pause", [" "], "space", "space pauses (keys still work); r refreshes now", 2.4),
-    ("live", [" "], "space", "Live: spinners on running boxes, a comet round each box producing output", 3.0),
+    ("live", [" "], "space", "Live: spinners on running boxes, a comet round each box, the spyrig name along the title bar", 3.0),
     ("record", ["R"], "R", "R records the screen, on any screen: REC and its time show in the header…", 2.6),
     ("record-stop", ["R"], "R", "…and R again saves it: spyrig --play plays it back, agg turns it into a video", 2.6),
 ]
@@ -280,6 +280,7 @@ def render(out: Path, dash, listing: list[str], refresh: bool = True) -> list[di
 
     for f in screens_before(listing):
         add_term(*f)
+    title_hidden(dash, time.time())
     first = True
     for sid, keys, keycap, caption, hold in SCENES:
         for k in keys:
@@ -324,6 +325,13 @@ def fit_narration(frames: list[dict], pad: float = 0.6) -> None:
             frames[j - 1]["hold"] = round(frames[j - 1]["hold"] + secs + pad - have, 3)
 
 
+def title_hidden(dash, now: float) -> None:
+    """The spyrig name stays off the stills, so a still is the same in every run; the live scene films it."""
+    title = dash.animator().title
+    title.rng.seed(7)
+    title.appear_at(now + 24 * 3600, now)
+
+
 def render_stage(out: Path, scenario: str = "swarm") -> list[dict]:
     """The film from the staged world (demo/stage.py): the same SCENES and terminal screens, drawn on the default
     theme at the world's own clock, BURSTS as motion, and SAVER in the quiet solo world."""
@@ -346,6 +354,7 @@ def render_stage(out: Path, scenario: str = "swarm") -> list[dict]:
             add(svg, sid if i == 0 else None, key, caption, 1 / FPS)
 
     with stage.open_scenario(scenario, theme=theme, icons="emoji") as sc:
+        title_hidden(sc.dash, sc.clock.t)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             d.list_sessions("emoji")
@@ -360,6 +369,8 @@ def render_stage(out: Path, scenario: str = "swarm") -> list[dict]:
                     sc.key(k)
             lines, svg = sc.refresh(1.0, W, H)
             if sid in BURSTS:
+                if sid == "live":   # the spyrig name enters along the title bar as the live scene is filmed
+                    sc.dash.animator().title.appear_at(sc.clock.t, sc.clock.t)
                 add_burst(sc, sid, keycap, caption, BURSTS[sid])
             else:
                 add(svg, sid, keycap, caption, hold)

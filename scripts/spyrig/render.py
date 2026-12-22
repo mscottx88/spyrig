@@ -86,6 +86,9 @@ class GaugePanel(Panel):
         # a window's chrome (Dashboard.dress): its - □ X (window_buttons), and the labels of a stack instead of the title
         self.buttons: Text | None = None
         self.tabs: Text | None = None
+        # filler(n) -> n cells for the top border's own line between the title and what follows it (the frame's title
+        # name: Dashboard.title_name_fill), or None for the plain line; only the line's cells, never the text's
+        self.filler = None
         # fit_sub(room) -> the subtitle refitted to `room` cells (a box's status: Node.sub), used when it is wider
         self.fit_sub = None
         self._sub0 = None
@@ -103,7 +106,7 @@ class GaugePanel(Panel):
             title = title.copy() if isinstance(title, Text) else Text()
             if room < title.cell_len:
                 title.truncate(max(0, room), overflow="ellipsis")
-            self.title, self.title_align = Text.assemble(title, self.box.top * (max(0, room - title.cell_len) + 1), buttons,
+            self.title, self.title_align = Text.assemble(title, self.fill(max(0, room - title.cell_len) + 1), buttons,
                                                          no_wrap=True, end=""), "left"
         elif self.tabs is not None:
             self.title = title
@@ -122,8 +125,12 @@ class GaugePanel(Panel):
                 gap = room - title.cell_len - g.cell_len
                 if gap >= 1:
                     tail = (self.box.top, buttons) if buttons is not None else ()
-                    self.title = Text.assemble(title, self.box.top * gap, g, *tail, no_wrap=True, end="")
+                    self.title = Text.assemble(title, self.fill(gap), g, *tail, no_wrap=True, end="")
                     break
+            else:
+                self._fill_to_corner(title, room, buttons)
+        else:
+            self._fill_to_corner(title, room, buttons)
         if bottom and isinstance(subtitle, Text):
             for g in bottom:
                 gap = room - subtitle.cell_len - g.cell_len
@@ -177,6 +184,20 @@ class GaugePanel(Panel):
             return lines
         finally:
             (self.title, self.title_align), self.subtitle, self.subtitle_align = hold, subtitle, align
+
+    def _fill_to_corner(self, title, room: int, buttons) -> None:
+        """No gauge and no buttons on the top border: the title's line runs to the corner, so a filler that gives cells
+        draws them there (the line as rich draws it otherwise, so nothing changes while it gives none)."""
+        if buttons is not None or self.tabs is not None or self.filler is None or not isinstance(title, Text):
+            return
+        got = self.filler(max(0, room - title.cell_len))   # (after the space rich's own padding puts there)
+        if got is not None:
+            self.title, self.title_align = Text.assemble(title, " ", got, no_wrap=True, end=""), "left"
+
+    def fill(self, n: int):
+        """The top border's own line, n cells: the filler's when it gives one (exactly n cells), else plain."""
+        got = self.filler(n) if self.filler is not None and n > 0 else None
+        return got if got is not None else self.box.top * n
 
     def __rich_console__(self, console, options):
         for line in self._draw(console, options):

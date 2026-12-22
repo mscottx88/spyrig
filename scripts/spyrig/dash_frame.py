@@ -347,6 +347,7 @@ class FrameMixin:
         top = GaugePanel(Group(*header), title=self.top_title(width), title_align="left", gauge=self.title_forms(), gauge_at="top",
                          painters=[part_painter(f, 0, height) for f in paint], **kw)
         top.buttons = self.frame_buttons()
+        top.filler = self.title_name_fill()   # the spyrig name along the title bar's own line (Title name row)
         bottom = GaugePanel(Group(*foot), subtitle=info, subtitle_align="left",
                             painters=[part_painter(f, height - len(foot) - 2, height) for f in paint], **kw)
         return Frame(top, ws, bottom, len(header), len(foot), bar.drops(),

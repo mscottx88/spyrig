@@ -1,14 +1,17 @@
 """spyrig motion and delight: the animation clock and everything it draws.
 
 Spinners on running boxes, gradient gauges and borders, a pulse for waits, a comet tracing the border of the active
-window (lighting the text on it), a one-shot sweep when a box finishes, shimmer on an advancing progress bar, a gradient wordmark and a rain
-screensaver. The Motion setting (full / reduced / off) governs all of it: only `full` animates.
+window (lighting the text on it), a one-shot sweep when a box finishes, shimmer on an advancing progress bar, a gradient wordmark,
+the spyrig name coming and going along the title bar, and a rain screensaver. The Motion setting (full / reduced / off)
+governs all of it: only `full` animates.
 
 Cheap by construction:
 - Frames are drawn from the model the last data refresh built (Dashboard.render(fresh=False)); nothing here reads a
   file, a transcript or /proc. Data keeps its own cadence (the refresh interval).
 - The animation tick runs only while something animated was drawn in the last frame, the terminal has focus and
-  Motion is full. With nothing moving (or Motion off) the loop waits exactly as it did before this module existed.
+  Motion is full. With nothing moving (or Motion off) the loop waits exactly as it did before this module existed,
+  except that the Title name row, when on under Motion full, wakes it when the hidden name is due to appear (TitleName):
+  the tick then runs at the name's own steps while it shows, and stops again while it is hidden.
 - Gradients and styles are computed once per theme (and bar width) and cached.
 - Gradients, the comet's fade and the pulse need truecolor (COLORTERM=truecolor or 24bit); the `terminal` and `mono`
   themes and other terminals get solid colours.
@@ -33,7 +36,7 @@ SAVER_FPS = 15                      # the screensaver's own rate (never above th
 SCREENSAVER_MINUTES = (0, 5, 10, 20)   # 0 = off
 SCREENSAVER_DEFAULT = 10
 # Each animation's on/off setting (saved like the other on/off rows); all need Motion full.
-ANIMATIONS = ("anim_spinner", "anim_snooze", "anim_comet", "anim_celebrate", "anim_shimmer", "anim_pulse")
+ANIMATIONS = ("anim_spinner", "anim_snooze", "anim_comet", "anim_celebrate", "anim_shimmer", "anim_pulse", "anim_title")
 
 # Spinner frames per icon set: every glyph is one cell wide in rich and in VS Code's xterm.js (dashboard.XTERM_WIDTH).
 # every spinner turns clockwise (the symbols one, its gap running ⣾⣽⣻…, turned backwards)
@@ -682,6 +685,170 @@ def faded(c, bg, t: float) -> str:
     return hexs(mix(c, bg, t))
 
 
+# ---------- the title name: "spyrig" comes, plays, goes, and comes back elsewhere on the title bar ----------
+# Drawn on the title bar's own line between the project and the session title (Dashboard.title_name_fill), never over
+# text. Each appearance: an entrance, a loop, an exit, then hidden; the next one picks another place and entrance.
+TITLE_NAME = "spyrig"
+TITLE_ENTER = (2.0, 3.0)     # seconds an entrance plays
+TITLE_LOOP = (3.0, 5.0)      # seconds the loop plays
+TITLE_EXIT = (2.0, 3.0)      # seconds an exit plays
+TITLE_HIDE = (5.0, 120.0)    # seconds hidden between appearances: a random time of up to 2 minutes
+TITLE_FIRST = (5.0, 20.0)    # seconds before the first appearance
+TITLE_MARGIN = 2             # border cells kept between the name and the text on either side
+TITLE_MOVE = 0.35            # the next place is at least this far (0..1 of the free line) from the last
+# The drawing changes only on a step: no cell changes more than 1 / TITLE_STEP times a second (WCAG 2.3.1: < 3).
+TITLE_STEP = 0.35
+TITLE_ENTRANCES = ("type", "decode", "spread", "slide")
+TITLE_LOOPS = ("wave", "drift", "marquee")
+TITLE_EXITS = ("untype", "dissolve", "collapse", "slide")
+TITLE_SCRAMBLE = "#%&*+=?@"  # decode's passing glyphs (ASCII: one cell everywhere)
+TITLE_CATCH_UP = 300.0       # seconds behind (the row was off, Motion not full): start over hidden instead
+
+
+class TitleName:
+    """The title name's clock. phase is hidden, enter, loop or exit, from `start` to `end`; `effect` names how it
+    plays and `place` is where (0..1 along the free line). cells() draws it from that alone: no file, no data."""
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        self.rng = rng or random.Random()
+        self.phase, self.effect, self.start, self.end = "new", "", 0.0, 0.0
+        self.place, self.entrance = 0.5, ""
+        self.order: tuple = ()                  # dissolve: the order its letters go
+        self._seen: float | None = None         # the last time advance() ran (a held clock moves its phase along)
+
+    def _span(self, lo_hi: tuple) -> float:
+        return self.rng.uniform(*lo_hi)
+
+    def _steps(self, lo_hi: tuple) -> float:
+        """A shown phase's length: a whole number of steps within lo_hi, so every change falls on one grid of steps
+        from the entrance on (no two changes closer than TITLE_STEP, across phases too)."""
+        lo, hi = math.ceil(lo_hi[0] / TITLE_STEP - 1e-9), math.floor(lo_hi[1] / TITLE_STEP + 1e-9)
+        return self.rng.randint(lo, max(lo, hi)) * TITLE_STEP
+
+    def _set(self, phase: str, start: float, secs: float, effect: str = "") -> None:
+        self.phase, self.start, self.end, self.effect = phase, start, start + secs, effect
+
+    def _next(self) -> None:
+        """Go on to the next phase, starting where this one ended."""
+        t = self.end
+        if self.phase == "hidden":
+            self.place = self._away(self.place) if self.entrance else self.rng.random()   # the first: anywhere
+            self.entrance = self.rng.choice([e for e in TITLE_ENTRANCES if e != self.entrance])
+            self._set("enter", t, self._steps(TITLE_ENTER), self.entrance)
+        elif self.phase == "enter":
+            self._set("loop", t, self._steps(TITLE_LOOP), self.rng.choice(TITLE_LOOPS))
+        elif self.phase == "loop":
+            exit_ = self.rng.choice(TITLE_EXITS)
+            self.order = tuple(self.rng.sample(range(len(TITLE_NAME)), len(TITLE_NAME)))
+            self._set("exit", t, self._steps(TITLE_EXIT), exit_)
+        else:
+            self._set("hidden", t, self._span(TITLE_HIDE))
+
+    def _away(self, prev: float) -> float:
+        """A place at least TITLE_MOVE from prev (0..1), else anywhere."""
+        lo, hi = max(0.0, prev - TITLE_MOVE), min(1.0, prev + TITLE_MOVE)
+        room = lo + (1.0 - hi)
+        if room <= 0:
+            return self.rng.random()
+        x = self.rng.uniform(0, room)
+        return x if x < lo else hi + (x - lo)
+
+    def advance(self, now: float, running: bool = True) -> None:
+        """Bring the phase up to `now`. Not running (unfocused with "Animate unfocused" off, paused): the clock holds,
+        so the name stays as it was and goes on from there."""
+        if self.phase == "new":
+            self._set("hidden", now, self._span(TITLE_FIRST))
+        elif not running and self._seen is not None:
+            held = max(0.0, now - self._seen)
+            self.start += held
+            self.end += held
+        self._seen = now
+        if now - self.end > TITLE_CATCH_UP:
+            self._set("hidden", now, self._span(TITLE_HIDE))
+        while now >= self.end:
+            self._next()
+
+    def appear_at(self, when: float, now: float) -> None:
+        """Hidden from `now` until `when`, then it appears as ever (the demo films it at a moment it chooses)."""
+        self._set("hidden", now, max(0.0, when - now))
+        self._seen = now
+
+    def shown(self) -> bool:
+        return self.phase in ("enter", "loop", "exit")
+
+    def due(self, now: float) -> float:
+        """Seconds to the next change: the next step while shown, the end of the phase while hidden."""
+        if not self.shown():
+            return max(0.05, self.end - now)
+        into = now - self.start
+        return max(0.05, min(TITLE_STEP - into % TITLE_STEP, self.end - now))
+
+    def cells(self, n: int, now: float) -> list | None:
+        """The free line of n cells: None for a cell the border's own line keeps, else (character, kind), kind being
+        "letter", "lit" (the loop's light: uppercase too) or "ghost" (on its way in or out). None when hidden or the line
+        has no room for the name and its margins (that appearance is skipped)."""
+        word, w = TITLE_NAME, len(TITLE_NAME)
+        lo, hi = TITLE_MARGIN, n - TITLE_MARGIN           # cells the name may use: [lo, hi)
+        if not self.shown() or hi - lo < w:
+            return None
+        home = lo + round(self.place * (hi - lo - w))
+        last = max(1, round((self.end - self.start) / TITLE_STEP) - 1)
+        steps = min(last, int((now - self.start) / TITLE_STEP + 1e-6))
+        p = min(1.0, steps / last)                        # 0..1 through the phase, a step at a time: 1 on its last step
+        letters: list = [(ch, "letter") for ch in word]   # by letter: (character, kind) or None (not drawn)
+        at = home
+        e = self.effect
+        if self.phase == "enter":
+            k = p * (w + 1)
+            if e == "type":
+                letters = [(ch, "letter") if i < int(k) else ("_", "ghost") if i == int(k) else None
+                           for i, ch in enumerate(word)]
+            elif e == "decode":
+                letters = [(ch, "letter") if k >= i + 1 else
+                           (TITLE_SCRAMBLE[(i * 7 + steps * 3) % len(TITLE_SCRAMBLE)], "ghost") if k >= i * 0.5 else None
+                           for i, ch in enumerate(word)]
+            elif e == "spread":
+                rank = sorted(range(w), key=lambda i: (abs(i - (w - 1) / 2), i))
+                letters = [None] * w
+                for r, i in enumerate(rank):
+                    letters[i] = (word[i], "letter") if k >= r + 1 else (".", "ghost") if k >= r else None
+            else:   # slide in from the left end of the line
+                at = round(lo - w + p * (home - lo + w))
+        elif self.phase == "loop":
+            if e == "wave":
+                lit = steps % (w + 2)
+                letters = [(ch.upper(), "lit") if i == lit else (ch, "letter") for i, ch in enumerate(word)]
+            elif e == "drift":
+                sway = (0, 1, 2, 1, 0, -1, -2, -1)[steps % 8]
+                at = max(lo, min(hi - w, home + sway))
+            else:   # marquee: the letters turn through the name's cells, a gap going round
+                ring = word + " "
+                r = (steps // 2) % len(ring)
+                turned = ring[r:] + ring[:r]
+                letters = [(ch, "letter") if ch != " " else None for ch in turned[:w]]
+        else:
+            k = p * (w + 1)
+            if e == "untype":
+                letters = [(ch, "letter") if i < w - int(k) else None for i, ch in enumerate(word)]
+            elif e == "dissolve":
+                letters = [None] * w
+                for r, i in enumerate(self.order or range(w)):
+                    letters[i] = None if k >= r + 1 else (".", "ghost") if k >= r else (word[i], "letter")
+            elif e == "collapse":
+                rank = sorted(range(w), key=lambda i: (-abs(i - (w - 1) / 2), i))
+                letters = [None] * w
+                for r, i in enumerate(rank):
+                    letters[i] = None if k >= r + 1 else (".", "ghost") if k >= r else (word[i], "letter")
+            else:   # slide out past the right end of the line
+                at = round(home + p * (hi - home))
+        out: list = [None] * n
+        for i, cell in enumerate(letters):
+            x = at + i
+            if cell is not None and lo <= x < hi:
+                out[x] = cell
+        return out
+
+
 # ---------- the screensaver ----------
 RAIN_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ<>*+=-:;|"   # ASCII: one cell in every font and terminal
 # half-width katakana (U+FF66-U+FF9D, one cell in rich and xterm.js; a
@@ -953,6 +1120,7 @@ class Shared:
         self.saver_manual = False                  # Z started it: running work does not end it, a new wait does
         self.saver_waits: set = set()              # what was waiting on you when Z was pressed
         self.idle_since: float | None = None
+        self.title = TitleName()                   # the title name's clock: one title bar, whichever session draws it
 
 
 def _shared(name: str) -> property:
@@ -965,6 +1133,7 @@ class Animator:
 
     focused, samples, stage, last_median, note = map(_shared, ("focused", "samples", "stage", "last_median", "note"))
     saver, saver_manual, saver_waits, idle_since = map(_shared, ("saver", "saver_manual", "saver_waits", "idle_since"))
+    title = _shared("title")
 
     def __init__(self, shared: "Shared | None" = None) -> None:
         self.shared = shared or Shared()           # its focus, idle clock, screensaver and safety net (Shared)

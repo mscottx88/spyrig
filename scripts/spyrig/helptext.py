@@ -199,6 +199,8 @@ SETTINGS += [
     ("anim_celebrate", "Celebrations", "", "a 1 s sweep round a box: green when a gate passes or an agent finishes, red on failure"),
     ("anim_shimmer", "Shimmer", "", "a light crosses a progress bar while it advances"),
     ("anim_pulse", "Pulse", "", "a wait breathes in color for its first 5 s instead of blinking (truecolor terminals)"),
+    ("anim_title", "Title name", "", "the spyrig name appears along the title bar, plays, goes, and comes back elsewhere "
+                                     "within 2 min"),
     ("anim_unfocused", "Animate unfocused", "", "keep animating while you type elsewhere (the Claude panel, an editor); off pauses until the terminal has focus"),
     ("screensaver", "Screensaver", "", "Matrix rain and comets after this long idle with nothing running, or Z now; any key ends it"),
     # (default: rise and fade)
@@ -225,7 +227,8 @@ SETTING_SECTIONS = [
     ("Header", ("usage_window", "lock_line", "system", "system_style")),
     ("Attention", ("attention", "bell", "finish_alerts")),
     ("Motion", ("motion", "anim_spinner", "spinner_style", "anim_snooze", "comet", "comet_speed", "gradient",
-                "anim_celebrate", "anim_shimmer", "anim_pulse", "anim_unfocused", "screensaver", "messages")),
+                "anim_celebrate", "anim_shimmer", "anim_pulse", "anim_title", "anim_unfocused", "screensaver",
+                "messages")),
     ("Performance", ("fps", "limits")),
     ("Mouse", ("mouse", "mouse_focus")),
 ]

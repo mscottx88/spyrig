@@ -81,8 +81,8 @@ messages, resource limits), in sections (Display, Boxes, Header, Attention, Moti
 / searches the rows (label, section, description, value) as you type.
 Motion (--motion full|reduced|off; spyrig/motion.py): full animates (spinners in the Spinner style setting: the icon
 set's default, arc, halves, quarters, orbit, bars, star, or with the emoji icons moon, clock, earth; an inactive box's
-mark cycling through sleepy faces; a comet round a box producing output, a sweep when a box finishes, shimmer on an advancing progress bar, a pulse on waits, a
-screensaver when idle or on Z) on its own tick (10/20/30/60/120 fps) that runs only while something moves and the terminal has focus; frames redraw from the
+mark cycling through sleepy faces; a comet round a box producing output, a sweep when a box finishes, shimmer on an advancing progress bar, a pulse on waits, the
+spyrig name coming and going along the title bar (the Title name row), a screensaver when idle or on Z) on its own tick (10/20/30/60/120 fps) that runs only while something moves and the terminal has focus; frames redraw from the
 last refresh's data and never read files; gradients need COLORTERM=truecolor. reduced and off: nothing moves.
 Messages (settings row): what a key did rises from just above the window list and fades (rise, the default; reverse
 video, unfaded, in mono and terminal), or shows in a toast at the bottom right, crosses the status line (marquee), or
