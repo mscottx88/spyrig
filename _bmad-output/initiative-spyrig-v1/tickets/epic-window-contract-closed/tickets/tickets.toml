@@ -1,0 +1,76 @@
+# E02 stories. Table order is build order; all five share the window code, so they form one ordered lane.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The contract proof runs from the repository's tests"
+description = "A builder runs the full suite and gets the contract proof's report: one cell per window kind and capability, gaps red. It settles the real baseline (OQ-9) every later story is measured against."
+verify = "Run the full suite; the proof report lists every kind from the contract against C1 to C15, each cell pass, fail or a named skip, and the failing cells match the contract's open gaps."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-10", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/tests/pty_app.py", "scripts/tests/test_interactions.py", "scripts/spyrig/windows.py"]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Every window comes back where it was"
+description = "After a restart, a reopen or a reset, the viewer, edge-docked dialogs, pulled-out boxes, docked settings and process windows are back where the user left them. It closes gaps G3, G4, G6, G7 and G8 and departure D3."
+verify = "Dock settings at the right edge, pull a box out, open the viewer, quit and restart: all three are where they were; then W r shows the process window maximized."
+covers = ["E02-REQ-06", "E02-REQ-07", "E02-REQ-08", "E02-REQ-09", "E02-REQ-10", "E02-REQ-11"]
+okrs = ["OKR-1"]
+invariants = ["INV-9", "INV-16", "INV-17", "INV-18"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/windows_groups.py", "scripts/spyrig/dash_desk.py", "scripts/spyrig/dash_viewer.py", "scripts/spyrig/prefs.py"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Dialogs stay open and windows move like windows"
+description = "Floating dialogs stay until Esc or ✕ closes them, a group's ✕ closes only its front member, W plus arrows moves a window, and top-row drags move sideways. It closes D2, D6, D7, G1, G5, G9 and G10 and the double line on the top band."
+verify = "Open help and click the tree: help stays and the tree comes forward; W then → moves help; drag a top-row title sideways and it moves without maximizing; W w on the docked tree closes the tree and the session window stays."
+covers = ["E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-17", "E02-REQ-18", "E02-REQ-19", "E02-REQ-20", "E02-REQ-21", "E02-REQ-22"]
+okrs = ["OKR-1"]
+invariants = ["INV-11", "INV-12", "INV-13", "INV-17", "INV-18", "INV-20", "INV-21"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_mouse.py", "scripts/spyrig/dash_drag.py", "scripts/spyrig/windows_drag.py", "scripts/spyrig/dash_keys.py", "scripts/spyrig/helptext.py"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Every panel is a window"
+description = "A process window's listing, a box alone on its page, and info's task list and details each become windows of their own, and W w closes a box. The proof gains these kinds and they pass C1 to C14."
+verify = "Open info and pull its task list out, drag it to the right edge and back; do the same with a listing and a lone box; W w on a box closes it and the window list marks it ✕."
+covers = ["E02-REQ-23", "E02-REQ-24", "E02-REQ-25", "E02-REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-6", "INV-13", "INV-16", "INV-17", "INV-18", "INV-21"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_panes.py", "scripts/spyrig/dash_info.py", "scripts/spyrig/panes.py", "scripts/spyrig/windows.py"]
+after = [2, 3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Cascade all, and a clean contract proof"
+description = "Cascade all undocks and cascades every window on the screen, W r brings the default back, and the contract proof reports 0 failures. This closes the epic's OKR-1 target."
+verify = "Open help and settings, choose cascade all: every window, tree and session window included, is undocked and cascaded; W r restores the default layout; the full suite's contract proof reports 0 failing checks."
+covers = ["E02-REQ-27", "E02-REQ-28", "E02-REQ-29"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-11", "INV-12", "INV-14", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/windows.py", "scripts/spyrig/windows_base.py", "scripts/spyrig/dash_menus.py", "scripts/spyrig/helptext.py"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true

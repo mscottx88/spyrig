@@ -1,0 +1,100 @@
+# The window contract
+
+Every window kind in spyrig and the capabilities each one must pass, proved in a real terminal. This is E02's companion and the yardstick for E01, E03 and E04.
+
+The owner approved the original contract on 2026-12-13 and revised it on 2026-12-14. That file lived outside the repository and is lost. On 2026-12-22 the owner chose to rebuild it here from [extract-window-contract.md](../../../planning-artifacts/prds/prd-spyrig-2026-12-14/extract-window-contract.md), the record kept with the PRD. This file is now the contract. A change to it is an owner decision, and the change that makes it updates this file.
+
+The yardstick (owner): "an intuitive windows-like experience." Each capability names what Microsoft Windows does. spyrig matches it unless a departure below says otherwise. Anything a window kind cannot do is a gap to close, not a design choice.
+
+## 1. Owner rules
+
+- **Every window can be a window.** "Any window that can be a window is a window. What the user does is up to them."
+- **No second-class windows.** "A window is a window is a window": one capability set for every kind, alone or with others.
+- **Resettable layout.** "The layout should be intuitive from the start and resettable." Layouts and saved layouts are options.
+- **A docked group is one window.** It has one set of controls in the group's corner, and minimizing one member minimizes them all. An undocked window has its own controls.
+- **A click focuses.** A first click on a window without focus only brings it forward. A click on a line in the focused window selects that line. A double-click or Enter opens.
+- **Process windows stay open.** "I should be able to open as many process windows as I want." Opening one never closes another (owner 2026-12-14; built in E01).
+
+## 2. Window kinds
+
+| Kind | What it is | Default place |
+|---|---|---|
+| Frame | Title bar, menu bar, window list (taskbar), keys row, status line: the whole terminal | Fixed |
+| Session window | One Claude Code session holding its boxes | Maximized in the workspace |
+| Box | One process's live lines | Tiled in the session window |
+| Box pulled out | A box in its own window | Where it was dropped |
+| Process tree | The tree of the session's processes | Docked left, 1/4 wide (at least 24 columns), hidden under 47 columns |
+| Process window | One process: its list of lines and its details | Tabs beside the tree when the tree shows, newest in front; else maximized (E01) |
+| Details window | One process window's details: command, result, output | Docked in its process window's group (E01) |
+| Dialog | Help, settings, info, waiting list, sessions, live sessions, history, transcript viewer | Floating, centered |
+| Listing | A process window's list of lines, as a window of its own | Added in E02 |
+| Box alone on its page | A box that is the only one on its page, as a window of its own | Added in E02 |
+| Info's task list, info's details | The two parts of info, each a window of its own | Added in E02 |
+
+## 3. Capabilities (every kind, every row)
+
+| ID | Capability | Mouse | Keys | Menu |
+|---|---|---|---|---|
+| C1 | **Focus** | A first click only focuses | Tab and Shift+Tab go to the next window | Window list click |
+| C1b | **Select, then open** | A click selects; a double-click opens; a click on a tree row selects and brings that process's window forward if it is open | Enter opens | Process > Open |
+| C2 | **Move** | Drag the title | `W`, then plain arrows (D7) | — |
+| C3 | **Resize** | Drag a border or corner | `W`, then Shift+arrows | — |
+| C4 | **Maximize and restore** | □ or ❐, or double-click the title | `W x`; Ctrl+↑ and Ctrl+↓ act on the pane with the keys | Window > Maximize or restore |
+| C5 | **Minimize and restore** | −, or a window list click restores; the frame buttons minimize or restore all | `W m`; `W M` minimizes all | Window menu |
+| C6 | **Close and reopen** | ✕ | `W w`, `q`; reopen through its own key | Its menu item or the window list |
+| C7 | **Snap to an edge** | Drag to a frame edge with a frost preview; corners give a quarter; the top edge shows the layouts bar; past its ends maximizes | `W` Ctrl+← and Ctrl+→ | Window > Dock left or right, Layouts |
+| C8 | **Dock into another window** (as Visual Studio does) | Drag onto an edge of another window | `W d` | Window menu |
+| C9 | **Pull out (undock)** | Drag the name or title off | `W u` | View > Panes |
+| C10 | **Stack as tabs and unstack** | Drop onto a title line | `W s`, `W e` | Window menu |
+| C11 | **Arrange** | The layouts bar | `W a`, `t`, `v`, `o`, `c`; `z` undoes | Window menu |
+| C12 | **Keys follow the front window** | — | A key never acts on another window; app-wide keys (`?`, `s`, `i`, `o`, `m`, `H`, `w`, `W`, `R`, the menus, `q`) stay app-wide; Esc gives the keys back to the window behind | — |
+| C13 | **Remembered** | — | Every window comes back after a restart where it was: placement, size, docked, minimized | — |
+| C14 | **Reset** | — | `W r` restores section 2's defaults in one step, and it can be undone | Window > Reset |
+| C15 | **Saved layouts** | Save under a name, switch, rename, delete; built-in presets; reset always available | — | — (built in E03) |
+| C16 | **Everywhere** | Every capability by mouse, keys and menu, alone or with others, at 160x45, 78x24 and 46 columns, in every theme (truecolor, mono, terminal) | | |
+
+## 4. Departures from Windows (all decided by the owner on 2026-12-13)
+
+| ID | Decision | What it means |
+|---|---|---|
+| D1 | Keep | The session window has no ✕; `q` quits. A ✕ comes when several sessions can be open. |
+| D2 | Change | A floating dialog is an ordinary window. A click outside it, or a key it does not use, no longer closes it; Esc or ✕ does. |
+| D3 | Change | The transcript viewer is remembered across a restart like every other window. |
+| D4 | Keep | A closed window stays in the window list marked ✕; that is how a closed box comes back. |
+| D5 | Keep | On a background window, − □ ✕, a title drag and a border drag act on the first press. |
+| D6 | Change | The ✕ in a group's corner, and `W w`, close the member with the keys; the session window itself never closes. |
+| D7 | Change | `W`, then plain arrows, moves the front window. |
+| D8 | Keep | Esc is spyrig's "back", not only a way to close dialogs. |
+
+## 5. Gaps to close
+
+Measured at build 74955a9. The proof rebuilt in E02 measures them again, and a gap it finds closed is recorded as closed.
+
+| ID | Gap | Capability | Closed by |
+|---|---|---|---|
+| G1 | `W w` on the docked tree cannot close it | C6, D6 | E02 |
+| G2 | `W w` on a box cannot close it; only View > Panes does | C6 | E02 |
+| G3 | With a process beside the tree, `W m` then a restore from the window list brings back the tree and boxes but not the process | C5 | E02 |
+| G4 | Docked settings, closed and reopened, open floating rather than where they were | C6, C13 | E02 |
+| G5 | `v` from a pulled-out box or a process window hides the session window's tree | C12 | E02 (it may already be closed by build cf1c327) |
+| G6 | A dialog docked at an edge is not remembered after a restart | C13 | E02 |
+| G7 | A pulled-out box is gone after a restart, because it is saved as closed | C13 | E02 |
+| G8 | `W r` leaves a process window restored rather than maximized | C14 | E02 |
+| G9 | A window whose title is on the workspace's top row cannot be dragged sideways; the drag maximizes it. Decided (owner 2026-12-14): a drag that starts on the top row moves the window sideways, and the top edge counts only after the pointer leaves the top row and comes back | C2, C7 | E02 |
+| G10 | A title dropped two rows below the top docks into the top half though the pointer never reached the top edge | C7 | E02 |
+| — | C15 saved layouts are not built | C15 | E03 |
+
+Other E02 work from the PRD:
+
+- Cascade all: every window on the screen undocks and cascades, including the tree, the session window, settings, help and every other dialog (owner). The way back is reset (`W r`); cascade has no undo of its own (owner).
+- The double line under a tree docked on the top band is removed.
+
+## 6. The contract proof
+
+- **What it covers:** every kind in section 2, against every capability C1 to C15, by mouse, keys and menu.
+- **How it runs:** it drives the real application in a real pty and judges each cell from the app's window state and the screen.
+- **Where it runs:** at 160x45 in phosphor by default. With all sizes and themes on, it also runs at 78x24 and 46 columns and in mono and terminal.
+- **What it reports:** one cell per kind and capability (pass, fail, or a skip that names its reason), with the screen before and after for every failure.
+- **Gaps stay red** until they are built. A skip is allowed only where this contract says a kind does not have a capability; D1 (the session window's ✕) is one.
+- **Where it lives:** in the repository's tests. It runs with the full suite.
+- **The last baseline** before the proof was lost, at build 74955a9 and 160x45 phosphor: 269 pass, 38 fail, 29 skipped. The PRD's figure for cf1c327 is 36 failures (OQ-9). The rebuilt proof sets the new baseline.

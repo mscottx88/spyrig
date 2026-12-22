@@ -1,0 +1,68 @@
+# spyrig v1 epics, adopted verbatim from the PRD's Epic map. Table order is build order; id N is epic E0N.
+
+[[epic]]
+id = 2
+slug = "epic-window-contract-closed"
+title = "Window contract closed"
+description = "Every window kind passes every capability in the window contract, proved in a real terminal, and every panel that can be a window is one."
+covers = ["E02", "CAP-6"]
+okrs = ["OKR-1"]
+
+[[epic]]
+id = 1
+slug = "epic-many-process-windows"
+title = "Many process windows"
+description = "A user monitors many processes at once: each process is a window of its own, opened beside the tree and tiled with the others, each carrying its own details, which the user can undock."
+covers = ["E01", "CAP-5", "CAP-6"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "the contract proof in the repository's tests" }]
+
+[[epic]]
+id = 3
+slug = "epic-named-layouts"
+title = "Named layouts"
+description = "A user saves, switches and restores named layouts, and they come back after a restart."
+covers = ["E03", "CAP-7"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "the saved window state" }]
+
+[[epic]]
+id = 4
+slug = "epic-keymaps-and-keymap-editor"
+title = "Keymaps and keymap editor"
+description = "A user edits the keymaps in an editor, saves their own keysets, and restores from them."
+covers = ["E04", "CAP-7"]
+okrs = ["OKR-1"]
+after = [{ epic = 3, needs = "the shared picker and storage shape" }]
+
+[[epic]]
+id = 5
+slug = "epic-hover"
+title = "Hover"
+description = "A user points at things to learn about them, such as resting on a truncated title to read its full text."
+covers = ["E05", "CAP-8"]
+okrs = ["OKR-2"]
+
+[[epic]]
+id = 7
+slug = "epic-performance-and-proof"
+title = "Performance and proof"
+description = "The application is always performant, and its speed and correctness are proved in a real pty, with a local gate that fails any change below Passable."
+covers = ["E07", "CAP-11"]
+okrs = ["OKR-2", "OKR-3", "OKR-4", "OKR-5", "OKR-6", "OKR-7"]
+
+[[epic]]
+id = 6
+slug = "epic-public-readiness"
+title = "Public readiness"
+description = "A stranger finds, installs and understands spyrig from the public repository."
+covers = ["E06", "CAP-3", "CAP-10"]
+okrs = ["OKR-8"]
+after = [
+  { epic = 1, needs = "merged for the release" },
+  { epic = 2, needs = "merged for the release" },
+  { epic = 3, needs = "merged for the release" },
+  { epic = 4, needs = "merged for the release" },
+  { epic = 5, needs = "merged for the release" },
+  { epic = 7, needs = "merged for the release" },
+]
