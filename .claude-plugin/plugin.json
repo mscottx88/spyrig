@@ -1,6 +1,6 @@
 {
   "name": "spyrig",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Live terminal dashboard of a Claude Code session's agents, background commands, monitors and token use, with attention signals.",
   "author": {
     "name": "Michael Scott"
