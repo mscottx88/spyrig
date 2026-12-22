@@ -44,13 +44,15 @@ RECOVERED_AFTER = 60.0    # seconds after its last error a box that produced nor
 SIGNAL_CHOICES = {"finish_alerts": FINISH_ALERTS, "motion": MOTION, "gradient": motion_fx.GRADIENT_MODES,
                   "comet_speed": tuple(motion_fx.COMET_SPEEDS), "comet_on": motion_fx.COMET_ON,
                   "spinner_style": tuple(motion_fx.SPINNER_STYLES), "sort": SORTS, "limits": LIMITS, "ended": ENDED,
-                  "system_style": SYSTEM_STYLES, "messages": motion_fx.MESSAGES}
+                  "system_style": SYSTEM_STYLES, "messages": motion_fx.MESSAGES,
+                  "title_every": tuple(motion_fx.TITLE_EVERY)}
 SIGNAL_PREFS = ("finish_alerts", "gradient", "comet_speed", "comet_on", "spinner_style", "sort", "limits", "ended", "system_style",
-                "messages")   # saved like the others; motion is saved through RUN_ONLY_FLAGS (--motion)
+                "messages", "title_every")   # saved like the others; motion is saved through RUN_ONLY_FLAGS (--motion)
 PREF_DEFAULTS.update(finish_alerts="all", motion="full", gradient=motion_fx.GRADIENT_DEFAULT, sort="started", limits="capped", ended="show", system_style="numbers",
                      comet_speed=motion_fx.COMET_SPEED_DEFAULT, comet_on=motion_fx.COMET_ON_DEFAULT,
                      spinner_style=motion_fx.SPINNER_STYLE_DEFAULT,
-                     messages=motion_fx.MESSAGES_DEFAULT)   # where a message (what a key did) shows: Dashboard.message_marks
+                     messages=motion_fx.MESSAGES_DEFAULT,
+                     title_every=motion_fx.TITLE_EVERY_DEFAULT)   # how often the title name comes (anim_title: on/off)   # where a message (what a key did) shows: Dashboard.message_marks
 # Motion's own numbers: the animation frame rate and the screensaver's idle minutes (0 = off).
 MOTION_NUMBERS = {"fps": motion_fx.FPS_CHOICES, "screensaver": motion_fx.SCREENSAVER_MINUTES}
 PREF_DEFAULTS.update(fps=motion_fx.FPS_DEFAULT, screensaver=motion_fx.SCREENSAVER_DEFAULT)

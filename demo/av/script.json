@@ -25,6 +25,7 @@
     "help": "If you forget a key, press the question mark. | Help opens on any screen.",
     "record": "You can record the screen, too, | and the play option shows it again. | This film was made from a recording of the dashboard itself.",
     "saver": "And when everything goes quiet, | there's a screensaver.",
+    "about": "Press A, and spyrig boots up its about screen, | then puts its logo on the big screen.",
     "outro": "That's spyrig. | Install the plugin, | and watch your session come alive."
   }
 }

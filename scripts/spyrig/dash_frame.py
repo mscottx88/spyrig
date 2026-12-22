@@ -253,6 +253,8 @@ class FrameMixin:
             if fresh and not getattr(getattr(self, "a", None), "once", False):
                 self.observe_motion(self.__dict__.get("_ns_all") or self._ns, an.now)
         ns = self._ns
+        if an.about is not None:   # the about screen: over everything, until a key or a click
+            return self.about_view()
         if an.saver is not None and not getattr(self, "help", False) and getattr(self, "picker", None) is None \
                 and getattr(self, "settings", None) is None:
             return self.saver_view()

@@ -6,7 +6,7 @@ read through their module, never written here."""
 from __future__ import annotations
 import importlib, sys, types
 
-SPLIT = ("common", "theme", "usage", "readers", "attention", "procs", "model", "system", "prefs", "sessions", "render", "screen", "keyboard", "helptext", "lists", "dash_session", "dash_data", "dash_workflows", "dash_attention", "dash_waits", "dash_desk", "dash_panes", "dash_drag", "dash_compose", "dash_mouse", "dash_motion", "dash_frame", "dash_gauges", "dash_grid", "dash_tree", "dash_sidebar", "dash_info", "dash_process", "dash_help", "dash_settings", "dash_views", "dash_search", "dash_viewer", "dash_menus", "dash_keys", "main")   # carved out of dashboard.py, in import order (main last); each carve adds its modules
+SPLIT = ("common", "theme", "usage", "readers", "attention", "procs", "model", "system", "prefs", "sessions", "render", "about", "screen", "keyboard", "helptext", "lists", "dash_session", "dash_data", "dash_workflows", "dash_attention", "dash_waits", "dash_desk", "dash_panes", "dash_drag", "dash_compose", "dash_mouse", "dash_motion", "dash_frame", "dash_gauges", "dash_grid", "dash_tree", "dash_sidebar", "dash_info", "dash_process", "dash_help", "dash_settings", "dash_views", "dash_search", "dash_viewer", "dash_menus", "dash_keys", "main")   # carved out of dashboard.py, in import order (main last); each carve adds its modules
 LIVE = {"UNCAPPED": "common"}   # rebound at run time by the app (a `global` statement): name -> its module
 _NONE = object()
 

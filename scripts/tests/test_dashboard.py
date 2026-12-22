@@ -704,7 +704,7 @@ class Prefs(unittest.TestCase):
                                                  **{k: True for k in d.ANIM_PREFS}, "gradient": "static", "comet_speed": "slow", "comet_on": "output",
                                                  "spinner_style": "default", "sort": "started", "limits": "capped", "ended": "show", "mouse": True,
                                                  "system_style": "numbers", "mouse_focus": False, "wrap_details": True, "windows": {},
-                                                 "messages": "rise"})
+                                                 "messages": "rise", "title_every": "often"})
 
 
 
@@ -1063,7 +1063,8 @@ class Settings(unittest.TestCase):
             "spinner_style": [*list(d.motion_fx.SPINNER_STYLES)[1:], "default"],   # under the Spinners row
             "comet": ["off", "focus", "output"],                         # one row: off | focus | output (default output)
             "comet_speed": ["medium", "fast", "slow"],
-            **{k: [False, True] for k in d.ANIM_PREFS if k not in ("anim_spinner", "anim_comet")},
+            **{k: [False, True] for k in d.ANIM_PREFS if k not in ("anim_spinner", "anim_comet", "anim_title")},
+            "title": ["sometimes", "rarely", "off", "often"],            # one row: off | often | sometimes | rarely (default often)
             "screensaver": [20, 0, 5, 10],
             "gradient": ["rotating", "off", "static"],
             "mouse": [False, True],
@@ -1083,7 +1084,7 @@ class Settings(unittest.TestCase):
                  "spinner_style": lambda x: x.a.spinner_style, "sort": lambda x: x.a.sort, "limits": lambda x: x.a.limits,
                  "ended": lambda x: x.a.ended, "system_style": lambda x: x.a.system_style,
                  "mouse_focus": lambda x: x.a.mouse_focus, "wrap_details": lambda x: x.a.wrap_details,
-                 "messages": lambda x: x.a.messages}
+                 "messages": lambda x: x.a.messages, "title": lambda x: x.setting_value("title")}
         self.assertEqual(sorted(k for k, *_ in d.SETTINGS), sorted(expect))      # every row
         self.assertEqual([k for k, *_ in d.SETTINGS], [k for _, keys in d.SETTING_SECTIONS for k in keys])   # in section order
         for row, (key, *_) in enumerate(d.SETTINGS):
@@ -1167,7 +1168,7 @@ class Settings(unittest.TestCase):
                                                    "comet_speed": "medium", "comet_on": "output", "spinner_style": "arc",   # Comet output → off: where stays
                                                    "sort": "activity", "limits": "uncapped", "ended": "hide", "mouse": False,
                                                    "system_style": "percent", "mouse_focus": True, "wrap_details": False, "windows": {},
-                                                   "messages": "toast"})
+                                                   "messages": "toast", "anim_title": True, "title_every": "sometimes"})   # Title name often → sometimes
                 a = argparse.Namespace(theme=None, view=None, interval=None, active_only=None, gauge_at=None,
                                        bell=None, stale=None, context_window=None)
                 d.resolve_prefs(a, d.load_prefs(p))                          # the next start picks them up

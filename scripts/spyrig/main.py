@@ -50,7 +50,7 @@ over the whole transcript, cache = cache-hit rate.
 Keys: F10 menus · arrows/hjkl select · Enter zoom · Esc back · v process tree · Tab / Shift+Tab round the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details) · n/p page · f active only ·
 u wrap / unwrap the details (a process window's; saved as Wrap details) and the e viewer: unwrapped, ← → scroll them
 sideways and a bar along the bottom shows where ·
-t theme · o (or ,) settings · i info · Z screensaver · R record · ? help · q quit (in a process window: close it). Groups fold (help's key groups, the
+t theme · o (or ,) settings · i info · Z screensaver · A about · R record · ? help · q quit (in a process window: close it). Groups fold (help's key groups, the
 settings and info sections, a tree node's children): ← → (in the process tree, and on a folded heading), Space, or a click on
 ▾ / ▸; - / = fold and unfold all (help, settings, info, the process tree); Tab / Shift+Tab go group to group in help,
 settings and info (one row while a / search shows its matches), PgUp / PgDn a page. Help, settings and info search
@@ -82,7 +82,7 @@ messages, resource limits), in sections (Display, Boxes, Header, Attention, Moti
 Motion (--motion full|reduced|off; spyrig/motion.py): full animates (spinners in the Spinner style setting: the icon
 set's default, arc, halves, quarters, orbit, bars, star, or with the emoji icons moon, clock, earth; an inactive box's
 mark cycling through sleepy faces; a comet round a box producing output, a sweep when a box finishes, shimmer on an advancing progress bar, a pulse on waits, the
-spyrig name coming and going along the title bar (the Title name row), a screensaver when idle or on Z) on its own tick (10/20/30/60/120 fps) that runs only while something moves and the terminal has focus; frames redraw from the
+spyrig name coming and going along the title bar (the Title name row: often, sometimes, rarely or off), a screensaver when idle or on Z) on its own tick (10/20/30/60/120 fps) that runs only while something moves and the terminal has focus; frames redraw from the
 last refresh's data and never read files; gradients need COLORTERM=truecolor. reduced and off: nothing moves.
 Messages (settings row): what a key did rises from just above the window list and fades (rise, the default; reverse
 video, unfaded, in mono and terminal), or shows in a toast at the bottom right, crosses the status line (marquee), or

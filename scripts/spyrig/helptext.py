@@ -71,6 +71,8 @@ HELP = [
                                  "searching), ← → Space fold a group, - / = all (settings, info, the process tree too), / search; "
                                  "other keys close it, q too"),
                  ("Z", "screensaver now: Matrix rain and comets (Motion full); any key returns"),
+                 ("A", "about spyrig: a boot log with this run's figures, then the big logo with the version, license, "
+                       "repo and figures (animated with Motion full; also Help > About spyrig); any key returns"),
                  ("R", "record the screen, on every screen: R again stops; saved under agent-dashboard/recordings/ as a gzipped "
                        "asciicast file (● REC in the header meanwhile); spyrig --play plays it back"),
                  ("q", "quit from the session's window (the docked tree too); on an open screen (help too, docked or not) "
@@ -199,8 +201,9 @@ SETTINGS += [
     ("anim_celebrate", "Celebrations", "", "a 1 s sweep round a box: green when a gate passes or an agent finishes, red on failure"),
     ("anim_shimmer", "Shimmer", "", "a light crosses a progress bar while it advances"),
     ("anim_pulse", "Pulse", "", "a wait breathes in color for its first 5 s instead of blinking (truecolor terminals)"),
-    ("anim_title", "Title name", "", "the spyrig name appears along the title bar, plays, goes, and comes back elsewhere "
-                                     "within 2 min"),
+    # one row for the title name's two saved prefs (anim_title on/off, title_every how often)
+    ("title", "Title name", "", "the spyrig name appears along the title bar, plays, goes, and comes back elsewhere: "
+                                "often (within 20 s), sometimes (within 1 min), rarely (within 2 min), or off"),
     ("anim_unfocused", "Animate unfocused", "", "keep animating while you type elsewhere (the Claude panel, an editor); off pauses until the terminal has focus"),
     ("screensaver", "Screensaver", "", "Matrix rain and comets after this long idle with nothing running, or Z now; any key ends it"),
     # (default: rise and fade)
@@ -227,7 +230,7 @@ SETTING_SECTIONS = [
     ("Header", ("usage_window", "lock_line", "system", "system_style")),
     ("Attention", ("attention", "bell", "finish_alerts")),
     ("Motion", ("motion", "anim_spinner", "spinner_style", "anim_snooze", "comet", "comet_speed", "gradient",
-                "anim_celebrate", "anim_shimmer", "anim_pulse", "anim_title", "anim_unfocused", "screensaver",
+                "anim_celebrate", "anim_shimmer", "anim_pulse", "title", "anim_unfocused", "screensaver",
                 "messages")),
     ("Performance", ("fps", "limits")),
     ("Mouse", ("mouse", "mouse_focus")),

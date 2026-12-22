@@ -24,7 +24,7 @@ import dashboard as d                          # noqa: E402
 W, H = 160, 45
 
 # ---------- the catalog: what spyrig has ----------
-EXTRA_SCREENS = ("saver",)                                 # the screensaver (screen_name() names every other screen)
+EXTRA_SCREENS = ("saver", "about")                        # the screensaver, the about screen (screen_name() names every other screen)
 SEARCH_SCREENS = ("sessions", "overview", "timeline", "waits", "process", "settings", "help", "info", "info:details",
                   "viewer", "grid")                         # where / searches or finds (grid / tree: the filter)
 EVERY_VALUE = ("tree_sidebar", "sort", "icons", "hide", "ended", "comet", "spinner_style", "gradient", "motion", "limits")
@@ -112,6 +112,8 @@ def record_frame(tr: Trace, dash: "d.Dashboard", text: str, start: dict) -> None
     an = dash.__dict__.get("_anim")
     if an is not None and getattr(an, "saver", None) is not None:
         tr.see("screen:saver")
+    if an is not None and getattr(an, "about", None) is not None:
+        tr.see("screen:about")
     tr.see(f"theme:{dash.theme}")
     tr.see(f"icons:{dash.icon_set()}")
     for n in (dash.__dict__.get("_ns") or {}).values():
@@ -218,7 +220,7 @@ GAPS: set[str] = {   # the first run: the scenes still to build (Phase B of the 
     # session states
     "session:idle",
     # settings rows never changed
-    "setting:anim_celebrate", "setting:anim_pulse", "setting:anim_shimmer", "setting:anim_snooze", "setting:anim_spinner", "setting:anim_title",
+    "setting:anim_celebrate", "setting:anim_pulse", "setting:anim_shimmer", "setting:anim_snooze", "setting:anim_spinner", "setting:title",
     "setting:anim_unfocused", "setting:attention", "setting:bell", "setting:cache_timer", "setting:comet",
     "setting:comet_speed", "setting:context_window", "setting:cost", "setting:errors",
     "setting:finish_alerts", "setting:fps", "setting:gauge_at", "setting:gradient", "setting:hide", "setting:icons",

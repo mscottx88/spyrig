@@ -2,16 +2,31 @@
 saver."""
 from __future__ import annotations
 
-import time
+import sys, time
 from rich.style import Style
 from rich.text import Text
 from rich import box
 from spyrig import motion as motion_fx
-from spyrig.common import BLINK
+from spyrig.about import About, AboutLook, AboutView
+from spyrig.common import BLINK, plugin_manifest, plugin_version
 from spyrig.model import METER_CELLS
 from spyrig.prefs import INTERVALS, UNCAPPED_INTERVALS, MOTION_SECONDS, FOCUS_CLICK_SECONDS, WHEEL_GRANTS_SECONDS
 from spyrig.render import FRAME_CACHE_ON
 from spyrig.keyboard import WHEELS
+
+RUN_START = time.time()   # this run's start: the about screen's uptime
+_RICH: list = []
+
+
+def rich_version() -> str:
+    """The installed rich's version, looked up once (the about screen draws every frame); "?" without metadata."""
+    if not _RICH:
+        try:
+            from importlib.metadata import version
+            _RICH.append(version("rich"))
+        except Exception:   # (an install without its metadata)
+            _RICH.append("?")
+    return _RICH[0]
 
 
 class MotionMixin:
@@ -88,7 +103,7 @@ class MotionMixin:
         if an.drawn <= {"snooze", "title"}:   # nothing else moves: one frame per stage or step, not the frame rate
             return min((an.snooze_due() if "snooze" in an.drawn else 3600.0),
                        (an.title.due(an.now) if "title" in an.drawn else 3600.0))
-        return 1.0 / an.fps(self.fps_setting(), saver="saver" in an.drawn)
+        return 1.0 / an.fps(self.fps_setting(), saver=bool(an.drawn & {"saver", "about"}))
 
     # ---------- the title name (motion_fx.TitleName): "spyrig" comes and goes along the title bar's own line ----------
     def title_running(self) -> bool:
@@ -102,6 +117,7 @@ class MotionMixin:
             return None
         an = self.animator()
         tn = an.title
+        tn.every(motion_fx.TITLE_EVERY[self.title_every()], time.time())
         if tn.phase == "new":
             tn.advance(time.time())
         return None if tn.shown() else tn.due(time.time())
@@ -114,6 +130,7 @@ class MotionMixin:
             return None
         an = self.animator()
         tn = an.title
+        tn.every(motion_fx.TITLE_EVERY[self.title_every()], an.now)
         tn.advance(an.now, self.title_running())
         if not tn.shown():
             return None
@@ -302,6 +319,10 @@ class MotionMixin:
             return self.proc_focus(pw)   # a process window's part with the keys
         return "tree" if self.side_active() else "grid"
 
+    def title_every(self) -> str:
+        v = getattr(getattr(self, "a", None), "title_every", motion_fx.TITLE_EVERY_DEFAULT)
+        return v if v in motion_fx.TITLE_EVERY else motion_fx.TITLE_EVERY_DEFAULT
+
     def comet_on(self) -> str:
         v = getattr(getattr(self, "a", None), "comet_on", motion_fx.COMET_ON_DEFAULT)
         return v if v in motion_fx.COMET_ON else motion_fx.COMET_ON_DEFAULT
@@ -415,6 +436,47 @@ class MotionMixin:
             an.saver, an.saver_manual = motion_fx.Rain(chars=motion_fx.rain_chars(self.icon_set())), True
             an.saver_waits = set(self.wait_keys())
         return True
+
+    # ---------- the about screen (about.About): A or Help > About spyrig; any key or click returns ----------
+    def open_about(self) -> bool:
+        self.animator().about = About(time.time())
+        return True
+
+    def about_text(self) -> tuple[list[str], list[str]]:
+        """The boot log's lines and the info under the logo, from the last refresh and this run (no file but the
+        plugin manifest, read once)."""
+        rich_v = rich_version()
+        v, py = plugin_version(), ".".join(map(str, sys.version_info[:3]))
+        who = plugin_manifest().get("author")
+        author = who.get("name", "") if isinstance(who, dict) else ""
+        ns = getattr(self, "_ns", None) or {}
+        procs = sum(1 for n in ns.values() if n.kind != "finished")
+        agents = sum(1 for n in ns.values() if n.kind == "agent")
+        live = len(getattr(self, "live", None) or ())
+        up = int(time.time() - RUN_START)
+        up_s = f"{up // 3600}h {up // 60 % 60:02d}m" if up >= 3600 else f"{up // 60}m {up % 60:02d}s"
+        theme, icons = self.theme, self.icon_set()
+        boot = [f"spyrig {v} starting", f"python {py} · rich {rich_v}", f"theme {theme} · icons {icons}",
+                f"sessions: {live} live", f"watching: {procs} processes · {agents} agents", f"up {up_s}",
+                "license MIT"]
+        info = ["a live terminal dashboard for Claude Code sessions",
+                f"v{v} · MIT License" + (f" · {author}" if author else ""), "github.com/mscottx88/spyrig", "",
+                f"python {py} · rich {rich_v} · theme {theme} · icons {icons}",
+                f"{live} live sessions · {procs} processes · {agents} agents · up {up_s}"]
+        return boot, info
+
+    def about_view(self) -> AboutView:
+        """The about screen, over the whole frame: it moves (and the tick runs) only with Motion full."""
+        an = self.animator()
+        animate = self.motion() == "full"
+        if animate:
+            an.drawn.add("about")
+        key = (self.theme, self.truecolor())
+        if self.__dict__.get("_about_key") != key:
+            self._about_key = key
+            self._about_look = AboutLook(motion_fx.palette(self.theme, self.th) if key[1] else None, self.th)
+        boot, info = self.about_text()
+        return AboutView(an.about, self._about_look, boot, info, an.now, animate, self.icon_set() == "ascii")
 
     def saver_view(self) -> "motion_fx.RainView":
         an = self.animator()

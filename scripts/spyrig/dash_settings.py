@@ -32,6 +32,8 @@ class SettingsMixin:
     def setting_choices(self, key: str) -> list:
         if key == "comet":
             return ["off", *motion_fx.COMET_ON[::-1]]   # off | focus | output
+        if key == "title":
+            return ["off", *motion_fx.TITLE_EVERY]       # off | often | sometimes | rarely
         if key == "hide":
             return [0, *STALE_MINUTES]                    # at once | after 5 … 60 min | never
         if key in SIGNAL_CHOICES:
@@ -58,6 +60,8 @@ class SettingsMixin:
             return self.icon_set()
         if key == "comet":
             return self.comet_on() if self.opt("anim_comet") else "off"
+        if key == "title":
+            return self.title_every() if self.opt("anim_title") else "off"
         return getattr(getattr(self, "a", None), key, PREF_DEFAULTS[key])
 
     def setting_text(self, key: str, v) -> str:
@@ -130,6 +134,10 @@ class SettingsMixin:
             self.a.anim_comet = v != "off"
             if v != "off":
                 self.a.comet_on = v
+        elif key == "title":   # the same for the title name: off, or on and how often
+            self.a.anim_title = v != "off"
+            if v != "off":
+                self.a.title_every = v
         else:
             setattr(self.a, key, float(v) if key == "stale" else v)
             getattr(self.a, "run_only", {}).pop(key, None)   # changed here: saved from now on
@@ -269,7 +277,7 @@ class SettingsMixin:
             hint = "hooks not installed · see SKILL.md"
         if key == "usage_window" and not rate_file().exists() and not context_file("x").parent.is_dir():
             hint = "status line not installed · see SKILL.md"
-        if (key in motion_fx.ANIMATIONS or key in MOTION_NUMBERS or key in ("comet", "comet_speed", "comet_on", "spinner_style")) \
+        if (key in motion_fx.ANIMATIONS or key in MOTION_NUMBERS or key in ("comet", "comet_speed", "comet_on", "spinner_style", "title")) \
                 and self.motion() != "full":
             hint = f"needs Motion full (now {self.motion()})"
         if key == "gradient" and self.setting_value(key) != "off":

@@ -692,8 +692,11 @@ TITLE_NAME = "spyrig"
 TITLE_ENTER = (2.0, 3.0)     # seconds an entrance plays
 TITLE_LOOP = (3.0, 5.0)      # seconds the loop plays
 TITLE_EXIT = (2.0, 3.0)      # seconds an exit plays
-TITLE_HIDE = (5.0, 120.0)    # seconds hidden between appearances: a random time of up to 2 minutes
-TITLE_FIRST = (5.0, 20.0)    # seconds before the first appearance
+# seconds hidden between appearances, a random time in the range, by the Title name setting (off is the row's own)
+TITLE_EVERY = {"often": (3.0, 20.0), "sometimes": (5.0, 60.0), "rarely": (5.0, 120.0)}
+TITLE_EVERY_DEFAULT = "often"
+TITLE_HIDE = TITLE_EVERY[TITLE_EVERY_DEFAULT]
+TITLE_FIRST = (5.0, 20.0)    # seconds before the first appearance (no longer than the setting's own wait)
 TITLE_MARGIN = 2             # border cells kept between the name and the text on either side
 TITLE_MOVE = 0.35            # the next place is at least this far (0..1 of the free line) from the last
 # The drawing changes only on a step: no cell changes more than 1 / TITLE_STEP times a second (WCAG 2.3.1: < 3).
@@ -715,6 +718,7 @@ class TitleName:
         self.phase, self.effect, self.start, self.end = "new", "", 0.0, 0.0
         self.place, self.entrance = 0.5, ""
         self.order: tuple = ()                  # dissolve and spin: the order the letters land or go
+        self.hide = TITLE_HIDE                  # seconds hidden between appearances (the setting: every())
         self._seen: float | None = None         # the last time advance() ran (a held clock moves its phase along)
 
     def _span(self, lo_hi: tuple) -> float:
@@ -744,7 +748,7 @@ class TitleName:
             self.order = tuple(self.rng.sample(range(len(TITLE_NAME)), len(TITLE_NAME)))
             self._set("exit", t, self._steps(TITLE_EXIT), exit_)
         else:
-            self._set("hidden", t, self._span(TITLE_HIDE))
+            self._set("hidden", t, self._span(self.hide))
 
     def _away(self, prev: float) -> float:
         """A place at least TITLE_MOVE from prev (0..1), else anywhere."""
@@ -759,16 +763,24 @@ class TitleName:
         """Bring the phase up to `now`. Not running (unfocused with "Animate unfocused" off, paused): the clock holds,
         so the name stays as it was and goes on from there."""
         if self.phase == "new":
-            self._set("hidden", now, self._span(TITLE_FIRST))
+            self._set("hidden", now, self._span((min(TITLE_FIRST[0], self.hide[0]), min(TITLE_FIRST[1], self.hide[1]))))
         elif not running and self._seen is not None:
             held = max(0.0, now - self._seen)
             self.start += held
             self.end += held
         self._seen = now
         if now - self.end > TITLE_CATCH_UP:
-            self._set("hidden", now, self._span(TITLE_HIDE))
+            self._set("hidden", now, self._span(self.hide))
         while now >= self.end:
             self._next()
+
+    def every(self, hide: tuple, now: float) -> None:
+        """The Title name setting's wait between appearances; a wait already longer than the new one is cut to it."""
+        if hide == self.hide:
+            return
+        self.hide = hide
+        if self.phase == "hidden" and self.end - now > hide[1]:
+            self.end = now + self._span(hide)
 
     def appear_at(self, when: float, now: float) -> None:
         """Hidden from `now` until `when`, then it appears as ever (the demo films it at a moment it chooses)."""
@@ -1169,6 +1181,7 @@ class Shared:
         self.saver_waits: set = set()              # what was waiting on you when Z was pressed
         self.idle_since: float | None = None
         self.title = TitleName()                   # the title name's clock: one title bar, whichever session draws it
+        self.about = None                          # the about screen (about.About) while it shows: A
 
 
 def _shared(name: str) -> property:
@@ -1181,7 +1194,7 @@ class Animator:
 
     focused, samples, stage, last_median, note = map(_shared, ("focused", "samples", "stage", "last_median", "note"))
     saver, saver_manual, saver_waits, idle_since = map(_shared, ("saver", "saver_manual", "saver_waits", "idle_since"))
-    title = _shared("title")
+    title, about = _shared("title"), _shared("about")
 
     def __init__(self, shared: "Shared | None" = None) -> None:
         self.shared = shared or Shared()           # its focus, idle clock, screensaver and safety net (Shared)

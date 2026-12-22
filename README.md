@@ -26,7 +26,7 @@ refreshing every few seconds, everything the session has running:
   box producing output (or, with the Comet setting on focus, the active window) and lighting the text on it, gradient borders, a
   green or red sweep when a gate or agent finishes, shimmer on advancing progress bars, a
   pulse on waits, the spyrig name appearing along the title bar, playing, and coming back elsewhere (settings: Title
-  name), gradient gauges and a screensaver (Matrix-style katakana rain, a comet lapping the screen, shooting comets)
+  name: often, sometimes, rarely or off), gradient gauges and a screensaver (Matrix-style katakana rain, a comet lapping the screen, shooting comets)
   when idle or on `Z`. It costs nothing when nothing moves, pauses while
   the terminal is unfocused, and Motion off keeps the plain refresh cadence.
 - **messages** (the Messages setting): what a key did rises from just above the window list and fades (`rise`, the
@@ -146,6 +146,7 @@ goes group to group, ← → Space fold a group, `-`/`=` all, `/` searches; any 
 | `g` | move the token gauge (top, bottom, off) |
 | `}` / `{` | refresh faster / slower |
 | space | pause; `r` refreshes now |
+| `A` | about spyrig (also Help > About spyrig): a boot log with this run's figures, then the big logo with the version, license, repo and figures; animated with Motion full, still otherwise; any key returns |
 | `q` | quit; with an open screen active (help, settings, info, a list, the viewer) it closes that screen, in a process window that window |
 | `u` | wrap or unwrap long lines in the details (a process window's; the Wrap details setting, saved) and in the `e` viewer; unwrapped, ← → (with the focus on them) scroll them sideways, as do a sideways wheel, Shift+wheel and a scroll bar along the bottom |
 | Esc | one step back: clear a search, leave a focused pane (a process window's or info's details, the process tree: the keys go back to the boxes, or to the process shown beside it), close the screen (a docked dialog stays and gives the keys back); a process window zoom opened closes, one maximized from a window goes back to its place (docked there again, if it was), a docked one gives the keys back; one shown beside the process tree gives the boxes back their place |

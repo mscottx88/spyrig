@@ -173,8 +173,8 @@ class KeysMixin:
         an = self.__dict__.get("_anim")
         if an is not None:
             an.idle_since = time.time()
-            if an.saver is not None:     # any key ends the screensaver and does nothing else
-                an.saver = None
+            if an.saver is not None or an.about is not None:   # any key ends the screensaver or the about screen
+                an.saver = an.about = None                      # and does nothing else
                 return True
         if getattr(self, "filter_edit", None) is not None and (isinstance(k, Typed) or k not in Search.MOVES):
             return self.filter_key(k)   # the / prompt takes every key, ? and q included, but the moves: they move below
@@ -357,6 +357,8 @@ class KeysMixin:
             return True
         if k == "Z":   # the screensaver now (z is zoom)
             return self.start_saver()
+        if k == "A":   # the about screen (a acknowledges)
+            return self.open_about()
         if k == "!":
             self.jump_next()
             return True

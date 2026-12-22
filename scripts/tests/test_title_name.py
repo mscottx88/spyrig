@@ -271,11 +271,41 @@ class Tick(unittest.TestCase):
 class Setting(unittest.TestCase):
     def test_the_row_is_on_by_default_in_motion_and_saved(self):   # REQ-18
         keys = [k for k, *_ in d.SETTINGS]
-        self.assertIn("anim_title", keys)
+        self.assertIn("title", keys)
         self.assertTrue(d.PREF_DEFAULTS["anim_title"])
-        self.assertEqual(d.SETTING_SECTION["anim_title"], "Motion")
+        self.assertEqual(d.PREF_DEFAULTS["title_every"], "often")
+        self.assertEqual(d.SETTING_SECTION["title"], "Motion")
         dash = busy_dash()
-        self.assertTrue(dash.setting_value("anim_title"))
+        self.assertEqual(dash.setting_choices("title"), ["off", "often", "sometimes", "rarely"])
+        self.assertEqual(dash.setting_value("title"), "often")
+
+    def test_the_row_sets_how_often_and_off(self):
+        dash = busy_dash()
+        with unittest.mock.patch.object(dash, "remember"):
+            for v in ("rarely", "sometimes", "off", "often"):
+                dash.apply_setting("title", v)
+                self.assertEqual(dash.setting_value("title"), v)
+                self.assertEqual(dash.anim_on("anim_title"), v != "off" and dash.anim_on("anim_spinner"))
+            dash.apply_setting("title", "off")
+            self.assertEqual(dash.a.title_every, "often")   # off keeps how often for when it is on again
+
+    def test_each_frequency_hides_within_its_range(self):
+        for name, (lo, hi) in m.TITLE_EVERY.items():
+            tn = clock(3)
+            tn.every((lo, hi), tn.start)
+            for _ in range(30):
+                while tn.shown():
+                    tn.advance(tn.end)
+                self.assertTrue(lo <= tn.end - tn.start <= hi, (name, tn.end - tn.start))
+                tn.advance(tn.end)
+
+    def test_a_shorter_setting_cuts_a_long_wait(self):
+        tn = m.TitleName(random.Random(4))
+        tn.every(m.TITLE_EVERY["rarely"], 0.0)
+        tn.advance(0.0)
+        tn.phase, tn.end = "hidden", 110.0
+        tn.every(m.TITLE_EVERY["often"], 0.0)
+        self.assertLessEqual(tn.end, m.TITLE_EVERY["often"][1])
 
 
 if __name__ == "__main__":

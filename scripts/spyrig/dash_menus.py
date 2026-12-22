@@ -141,7 +141,7 @@ class MenusMixin:
                 I("Dock the window rig&ht", "W Ctrl+→", lambda: self.flash(self.dock_the_window("right")), enabled=self.many), SEP,
                 I("Arran&ge panes", submenu=self.arrange_items), I("Restore &all", action=self.restore_all),
                 win("&Next pane", "Tab", "next"), SEP, *self.pane_items()]),
-            menus.Menu("&Help", [main("&Keys", "?")]),
+            menus.Menu("&Help", [main("&Keys", "?"), SEP, main("&About spyrig…", "A")]),
         ]
 
     def pane_items(self) -> list:

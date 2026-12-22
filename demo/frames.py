@@ -142,11 +142,12 @@ SCENES = [
     ("live", [" "], "space", "Live: spinners on running boxes, a comet round each box, the spyrig name along the title bar", 3.0),
     ("record", ["R"], "R", "R records the screen, on any screen: REC and its time show in the header…", 2.6),
     ("record-stop", ["R"], "R", "…and R again saves it: spyrig --play plays it back, agg turns it into a video", 2.6),
+    ("about", ["A"], "A", "A: about spyrig: a boot log with this run's figures, then the big logo; any key returns", 6.0),
 ]
 
 
 # Scenes filmed as motion, not one still: (scene id, seconds) drawn at FPS from the last data (spinners, comet).
-BURSTS = {"live": 2.4}
+BURSTS = {"live": 2.4, "about": 6.0}
 FPS = 8
 # The closing scene, in a quiet world (the solo scenario: nothing waiting, so Z starts at once).
 SAVER = ("saver", "Z", "Z: the screensaver now: Matrix rain and comets, when nothing is running; any key returns", 3.2)

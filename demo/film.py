@@ -68,6 +68,7 @@ SCENES = [
     ("help", "Help, on any screen", 4.5, [(0.6, "?"), (2.0, "next"), (3.0, "next")]),
     ("record", "Record the screen", 6.0, [(0.0, "esc"), (1.2, "R"), (4.6, "R")]),
     ("saver", "The screensaver", 7.0, [(0.8, "Z")]),
+    ("about", "About spyrig", 8.0, [(0.2, "esc"), (0.8, "A")]),
     ("outro", "", 7.0, []),
 ]
 SAVER_FROM = "saver"                                         # from here on: the solo world (nothing is running)

@@ -35,6 +35,25 @@ def claude_tmp_roots() -> list[Path]:
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
+_MANIFEST: list = []
+
+
+def plugin_manifest() -> dict:
+    """The plugin manifest beside the app (.claude-plugin/plugin.json), read once; {} when it cannot be read."""
+    if not _MANIFEST:
+        try:
+            raw = json.loads((Path(__file__).resolve().parents[2] / ".claude-plugin" / "plugin.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+        _MANIFEST.append(raw if isinstance(raw, dict) else {})
+    return _MANIFEST[0]
+
+
+def plugin_version() -> str:
+    """spyrig's version, from the plugin manifest; "?" when it has none."""
+    v = plugin_manifest().get("version")
+    return v if isinstance(v, str) and v else "?"
+
 
 def hms(t: float | None) -> str:
     return datetime.fromtimestamp(t).strftime("%H:%M:%S") if t else "--:--:--"

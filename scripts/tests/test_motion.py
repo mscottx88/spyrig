@@ -952,8 +952,9 @@ class Screensaver(unittest.TestCase):
 class Settings(unittest.TestCase):
     def test_frame_rate_animations_and_screensaver_are_rows_and_saved(self):
         keys = [k for k, *_ in d.SETTINGS]
-        for k in ("motion", "fps", *(a for a in m.ANIMATIONS if a != "anim_comet"), "comet", "screensaver"):
-            self.assertIn(k, keys)                                          # the comet's on/off is the Comet row
+        for k in ("motion", "fps", *(a for a in m.ANIMATIONS if a not in ("anim_comet", "anim_title")), "comet", "title",
+                  "screensaver"):
+            self.assertIn(k, keys)              # the comet's on/off is the Comet row, the title name's the Title name row
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "prefs.json"
             p.write_text(json.dumps({"fps": 30, "screensaver": 20, "anim_comet": False}))

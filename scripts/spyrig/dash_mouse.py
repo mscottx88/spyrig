@@ -34,8 +34,8 @@ class MouseMixin:
         an = self.__dict__.get("_anim")
         if an is not None:
             an.idle_since = time.time()
-            if an.saver is not None:     # like a key: ends the screensaver and does nothing else
-                an.saver = None
+            if an.saver is not None or an.about is not None:   # like a key: ends the screensaver or the about
+                an.saver = an.about = None                      # screen and does nothing else
                 return True
         if ev.kind == "press" and self.__dict__.get("filter_edit") is not None:
             self.filter_key("enter")    # a click keeps the / filter, as Enter does, then acts: a window drags, a box selects
