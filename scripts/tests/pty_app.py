@@ -74,10 +74,11 @@ class App:
     """One run of the app: send keys and mouse reports, read the screen."""
 
     def __init__(self, disk: Disk, w=120, h=40, view="grid", theme="phosphor", icons="symbols", app=APP, args=(),
-                 raw_prefs=None, **prefs):
+                 raw_prefs=None, env=None, **prefs):
         """`view` and `prefs`: the settings prefs.json starts with (view "tree": tree_sidebar on). `raw_prefs`: a file as
         an older version saved it, written as it is (a top-level "view", "windows" in any shape) after the look (theme,
-        icons) and the quiet settings, with no tree_sidebar of its own; `view` and `prefs` are then not used."""
+        icons) and the quiet settings, with no tree_sidebar of its own; `view` and `prefs` are then not used. `env`: more
+        environment for the app (SPYRIG_STATE)."""
         self.disk = disk                 # (a restart starts the next run on the same files)
         self.w, self.h, self.icons, self.focus = w, h, icons, bool(prefs.get("mouse_focus") or prefs.get("motion", "off") != "off")
         for f in disk.agents:   # still running, however long the checks before took
@@ -87,10 +88,12 @@ class App:
         quiet = {"theme": theme, "icons": icons, "motion": "off", "mouse_focus": False, "active_only": False}
         self.prefs.write_text(json.dumps({**quiet, **raw_prefs} if raw_prefs is not None else
                                          {**quiet, "tree_sidebar": view == "tree", **prefs}))
+        more = dict(env or {})
         env = dict(os.environ, HOME=str(disk.home), SPYRIG_PREFS=str(self.prefs), SPYRIG_EVENTS=str(disk.root / "events"),
                    CLAUDE_CODE_TMPDIR=str(disk.root / "tmp"), TERM="xterm-256color", COLORTERM="truecolor")
-        for k in ("CLAUDE_CONFIG_DIR", "COLUMNS", "LINES", "NO_COLOR"):
+        for k in ("CLAUDE_CONFIG_DIR", "COLUMNS", "LINES", "NO_COLOR", "SPYRIG_STATE"):
             env.pop(k, None)
+        env.update(more)
         stub = Path(self.dir.name) / "bin"   # a gh that answers no runs: --gh never reaches GitHub from a test
         stub.mkdir()
         (stub / "gh").write_text("#!/bin/sh\necho '[]'\n")
@@ -108,7 +111,10 @@ class App:
                                   stderr=slave, env=env, preexec_fn=own)
         self.grid, self.rest, self.raw, self.top = Grid(w, h), "", "", 2
         self.decode = codecs.getincrementaldecoder("utf-8")("replace")
-        if not self.until(lambda: self.find("help") and self.line(self.h - 1).count(" ") < self.w and " process" in self.line(self.h - 1), 20):
+        def ready():   # the status line drawn: its process count, or at a narrow width a wait in its place
+            last = self.line(self.h - 1)
+            return self.find("help") and last.count(" ") < self.w and (" process" in last or "waiting on you" in last)
+        if not self.until(ready, 20):
             shown = self.text()
             self.close()
             raise AssertionError(f"the app did not start:\n{shown.strip() or self.raw[-800:]}")

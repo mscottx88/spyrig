@@ -1,7 +1,7 @@
 """The frame: style helpers, the frame cache, R (record), the title line, render() and draw_frame()."""
 from __future__ import annotations
 
-import os, time
+import json, os, time
 from datetime import datetime
 from pathlib import Path
 from rich.console import Group
@@ -18,6 +18,10 @@ from spyrig.sessions import project_slug
 from spyrig.render import FrameCache, FRAME_CACHE_ON, GaugePanel, Frame, part_painter, Tag
 from spyrig.helptext import SETTINGS
 from spyrig.lists import keys_row
+
+# The window state report's file (SPYRIG_STATE), for the window contract proof (scripts/tests/contract_proof.py):
+# read once; unset, no frame writes anything.
+STATE_FILE = os.environ.get("SPYRIG_STATE") or None
 
 
 class FrameMixin:
@@ -238,6 +242,39 @@ class FrameMixin:
             return self.draw_frame(width, height, fresh)
         finally:
             self._frame_memo = None
+            if STATE_FILE:
+                self.write_state(STATE_FILE)
+
+    def window_state(self) -> dict:
+        """The windows as a test reads them (SPYRIG_STATE): each desk window's panes, state, rect and whether it is
+        active, the session window's panes with theirs, the pane with the keys and the window in front. Rects are the
+        workspace's (its first row is `ws`)."""
+        desk, rects = self.desk(), self.__dict__.get("_rects") or {}
+        wins = []
+        for w in desk.windows():
+            win = desk.win_of(w["on"])
+            wins.append({**w, "rect": list(win.rect) if win is not None and win in desk.view else None})
+        panes = [{"pane": r["on"], "state": r["state"], "member": r.get("member"), "doc": bool(r.get("doc")),
+                  "rect": list(rects[r["on"]]) if r["on"] in rects else None} for r in self.window_rows(desk)]
+        return {"keys": self.active_pane(), "front": self.front_window(), "ws": list(self.__dict__.get("_ws") or ()),
+                "windows": wins, "panes": panes}
+
+    def write_state(self, path: str) -> None:
+        """Write window_state() to `path` when it differs from the last one written (whole: a reader never sees half)."""
+        try:
+            text = json.dumps(self.window_state(), sort_keys=True, default=str)
+        except Exception as e:   # (a report that cannot be made says why, rather than stopping the frame)
+            text = json.dumps({"error": f"{type(e).__name__}: {e}"})
+        if text == self.__dict__.get("_state_written"):
+            return
+        tmp = f"{path}.{os.getpid()}.tmp"
+        try:
+            with open(tmp, "w") as f:
+                f.write(text)
+            os.replace(tmp, path)
+        except OSError:   # (a file that cannot be written never stops the frame; the next frame tries again)
+            return
+        self._state_written = text
 
     def draw_frame(self, width: int, height: int, fresh: bool):
         an = self.animator()

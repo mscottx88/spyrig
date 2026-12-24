@@ -214,7 +214,8 @@ Each of these is off unless its piece is present. Without it, nothing about it s
 - **GitHub Actions footer.** `--gh OWNER/REPO` (repeatable) lists recent runs via `gh run list`.
 
 Environment variables: `SPYRIG_PYTHON` (interpreter), `SPYRIG_UV=1` (run through uv), `SPYRIG_PREFS` (settings
-file), `SPYRIG_EVENTS` (hook events folder), `SPYRIG_RATE` and `SPYRIG_CONTEXT` (status-line output).
+file), `SPYRIG_EVENTS` (hook events folder), `SPYRIG_RATE` and `SPYRIG_CONTEXT` (status-line output), and
+`SPYRIG_STATE` (a test hook: the file the app writes its window state to, for the window contract proof).
 
 ## Update
 
