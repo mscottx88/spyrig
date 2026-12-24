@@ -3,7 +3,7 @@ title: 'The contract proof runs from the repository tests'
 type: feature
 ticket: '1'
 created: '2026-12-22'
-status: built
+status: done
 baseline_revision: 'e45c5b75593181fbd919d856d7305db26726e48b'
 route: full
 route_source: auto
