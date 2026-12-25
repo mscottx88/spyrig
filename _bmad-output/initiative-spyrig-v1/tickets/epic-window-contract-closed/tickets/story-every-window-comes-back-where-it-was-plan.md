@@ -3,7 +3,7 @@ title: 'Every window comes back where it was'
 type: feature
 ticket: '2'
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: 'd0e8966a93a3329355a5ffc30fcc7224ecb8ce17'
 route: full
 route_source: auto
