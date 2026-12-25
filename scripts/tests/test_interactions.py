@@ -842,7 +842,9 @@ def tree_drill_z_fills_the_frame_and_esc_puts_it_back(a):
 
 @check("tree")
 def tree_drill_title_line_x_closes_the_process_only(a):
-    yes(title_x(a) is None, "an X on the session window's title line before a drill-in")
+    # the tree docked in the session's window: the group's X, which closes the member with the keys (window contract
+    # D6); a process standing in for the boxes has them after Enter, so the X closes it and nothing else
+    yes(title_x(a), "no X on the session window's title line with the tree docked in it")
     a.key("enter")
     yes(by_the_tree(a, MAIN), "Enter: not beside the tree")
     at = title_x(a)
@@ -851,7 +853,7 @@ def tree_drill_title_line_x_closes_the_process_only(a):
     a.click(*at)
     yes(a.p.poll() is None, "the X closed the session: the app ended")
     yes(boxes_back(a) and pane(a, "process tree"), "the X: the boxes and the tree are not back")
-    yes(title_x(a) is None, "an X left on the session window's title line")
+    yes(title_x(a), "the group's X went with the process, the tree still docked")
 
 
 @check("tree")
@@ -1133,10 +1135,12 @@ def two_process_windows_side_by_side(a):
 def process_window_docks_into_the_session_window(a):
     a.click(*a.button(MAIN, "max"))
     a.key("W", "d", "esc")                          # into the window that had the keys before: the session's
-    yes(a.until(lambda: docked_right(a, MAIN) and a.frame("details") and a.frame(A1), 3),
+    # (its name cut short at 80 columns beside the group's - □ ✕: "main sessi…")
+    yes(a.until(lambda: docked_right(a, MAIN[:7]) and a.frame("details") and a.frame(A1), 3),
         "it did not dock into the session's window (beside the grid, on its title line)")
     yes("prompt of session 0" in a.line(ws_top(a)), "one title line: the session's")
-    yes(not re.search(BUTTONS + "  " + ("x" if a.icons == "ascii" else "✕"), a.line(ws_top(a))), "a ✕ on the group's line")
+    yes(re.search(BUTTONS + "  " + ("x" if a.icons == "ascii" else "✕"), a.line(ws_top(a))),   # (window contract D6)
+        "no ✕ on the group's line: it closes the member with the keys")
 
 
 @check(keys=("enter",))
@@ -1194,13 +1198,15 @@ def dialog_checks(name):
         yes(a.p.poll() is None and a.frame(MAIN), "back on the grid")
 
     @check()
-    def an_outside_click_closes_it(a):
+    def an_outside_click_leaves_it_open(a):
+        # (window contract D2: the window clicked takes the keys; the dialog stays until Esc, its ✕ or its key)
         _, f = opens(a, name)
         spot = next(((x, y) for y in range(3, a.h - 2) for x in (1, a.w - 2) if not (f[0] <= x < f[0] + f[2] and f[1] <= y < f[1] + f[3])), None)
         if spot is None:
             return
         a.click(*spot)
-        same(a.frame(what), None, f"a click outside {name}")
+        yes(a.p.poll() is None, f"a click outside {name} ended the app")
+        yes(a.until(lambda: a.find(what), 1), f"a click outside {name} closed it")
 
     @check()
     def moves_and_docks_like_any_window(a):
@@ -1262,7 +1268,7 @@ def dialog_checks(name):
         a.click(f[0] + 4, f[1])
         yes(a.frame(what), "a click on its own title closes it")
 
-    for g in (opens_centered, closes, an_outside_click_closes_it, moves_and_docks_like_any_window, resizes_and_closing_forgets,
+    for g in (opens_centered, closes, an_outside_click_leaves_it_open, moves_and_docks_like_any_window, resizes_and_closing_forgets,
               moved_stays_open):
         i = next(k for k, c in enumerate(CHECKS) if c[3] is g)
         CHECKS[i] = (f"dialog_{name}_{g.__name__}", *CHECKS[i][1:])
@@ -1321,7 +1327,7 @@ def let_go_off(a, edge):
     spot = next(((x, y) for y in range(top + 1, a.h - 3) for x in (1, a.w - 2) if not (h[0] <= x < h[0] + h[2] and h[1] <= y < h[1] + h[3])), None)
     if spot is not None:
         a.click(*spot)
-        same(a.frame(what), None, "a click outside it after that")
+        yes(a.find(what), "a click outside it after that closed it (window contract D2: it stays)")
 
 
 for _edge in ("left", "top", "right", "bottom"):
@@ -1941,7 +1947,7 @@ def docked_help_stays_on_a_click_outside(a):
     yes(selected(a, A1), "the click selects")
     yes(docked_right(a, " help "), "a click outside closed it docked")
     a.key("?")                                         # (its key brings it forward, then closes it)
-    yes(docked_right(a, " help ") and "any other key" in menu(a), "its key gives it the keys back")
+    yes(docked_right(a, " help ") and "Esc back" in menu(a), "its key gives it the keys back")
     a.key("?")
     same(a.frame(" help "), None, "its own key closes it")
 
@@ -2030,7 +2036,7 @@ def w_d_and_w_u_dock_and_undock_by_keys(a):
     a.key("W", "d")
     yes(docked_right(a, " help "), "W d")
     a.key("u", "esc")
-    yes(a.frame(" help ") and "any other key closes" in menu(a), "u undocks it (floating where it was, its keys say)")
+    yes(a.frame(" help ") and "Esc close" in menu(a), "u undocks it (floating where it was, its keys say)")
     a.key("esc")
     same(a.frame(" help "), None, "floating again, Esc closes it")
     a.click(*title(a, A1))

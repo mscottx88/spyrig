@@ -198,8 +198,8 @@ class KeysMixin:
             return True
         if k == "R":   # record the screen, whatever is open (r is refresh; typed at a / prompt, above)
             return self.toggle_record()
-        # Help works on every screen: `?` opens it over whatever is showing (the
-        # session list too), and any key closes it back to that screen, q included (q quits from the main screen only).
+        # Help works on every screen: `?` opens it over whatever is showing (the session list too); Esc, q or ? close
+        # it back to that screen (q quits from the main screen only), and floating it ignores a key it does not use.
         ov = self.overlay_name()
         if k == "?" and ov != "help":
             return self.open_help()
@@ -213,15 +213,19 @@ class KeysMixin:
         if k in ("q", "Q") and self.front_window() == self.TREE and self.desk().host_of(self.TREE) is None:
             self.toggle_sidebar()   # the tree in a window of its own (floating, at an edge): q closes it, as a part
             return True             # window's; docked into the session's window, q quits from it (design tree-drill 2.2)
-        if k in self.SESSION_KEYS and not self.session_front():
-            return True             # the session's window's own key, and another window has the keys: nothing
+        if k == "esc" and (fw := self.front_window()) and self.part_of(fw) is not None and not self.session_front():
+            self.give_back(fw)      # a part window of its own: Esc gives the keys back to the window behind (window
+            return True             # contract C12), as a docked dialog's does
+        if k in self.SESSION_KEYS and (not self.session_front() or (k == "v" and self.front_proc() is not None)):
+            return True             # the session's window's own key, and another window has the keys: nothing (v, the
+            #                         tree's, from a process standing in for the boxes too: window contract C12, G5)
         self._deploys_on = False
         return self.main_key(k)
 
     # A key
     # acts on the window with the keys, never on another. The session's window's own keys act only while it has them
-    # (the windows docked into it are one window with it: the tree, a process standing in for its boxes, a docked
-    # dialog) or the tree out on its own has them: v (the tree), f (active only), / (the filter, and Esc clearing it), the
+    # (the windows docked into it are one window with it: the tree, a process standing in for its boxes (but for v: the
+    # tree is another window than the process's), a docked dialog) or the tree out on its own has them: v (the tree), f (active only), / (the filter, and Esc clearing it), the
     # arrows, Home / End and PgUp / PgDn (n / p, G, <: the selection across the boxes, their pages). In a part window, a
     # process window or a dialog of its own they do nothing (a process window's and a dialog's own keys go first:
     # proc_key, screen_key). The app's keys act from any window: ? s i o , m H w W R Z ! a [ ] ` { } space r t T g e y u
@@ -258,7 +262,7 @@ class KeysMixin:
 
     def screen_key(self, ov: str, k) -> bool:
         """A key for an open screen."""
-        return {"help": self.help_key,   # its groups fold; it scrolls when taller than the screen; any other key closes it
+        return {"help": self.help_key,   # its groups fold; it scrolls when taller than the screen; Esc, q or ? close it
                 "viewer": self.viewer_key, "settings": self.settings_key, "info": self.info_key, "waits": self.waits_key,
                 "picker": self.picker_key, "timeline": self.timeline_key, "overview": self.overview_key}[ov](k)
 
@@ -300,7 +304,7 @@ class KeysMixin:
         window, the Desk's Win+arrow: a free one docks at that edge of the frame (↑ ↓ maximize and minimize), one docked
         into another moves to that side of its group (↑ ↓ maximize or collapse it there). In window mode they act on the
         window with the keys, whatever pane has them, the session's alone too (it was once two or more windows were on screen). Shift+arrow sizes the same one, in window mode only. A plain
-        arrow is always the content's own."""
+        arrow is the content's own, but in window mode, where it moves the window (window_key, Desk.move)."""
         an = self.__dict__.get("_anim")
         if an is not None and an.saver is not None:
             return True

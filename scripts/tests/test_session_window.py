@@ -29,7 +29,7 @@ def title_cell(dash, lines):
 
 def button(dash, name):
     x, y, w, h = doc(dash).rect
-    first, _end = windows.buttons(x, w, close=False)[name]
+    first, _end = windows.buttons(x, w, close=dash.desk().closable(doc(dash)))[name]   # (a member docked: its ✕, D6)
     return first, dash._ws[0] + y
 
 

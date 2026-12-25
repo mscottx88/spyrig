@@ -87,7 +87,9 @@ class OtherWindows(unittest.TestCase):
 
 
 class TheSessionsWindow(unittest.TestCase):
-    def test_v_and_f_act_in_the_sessions_window_the_tree_and_a_process_standing_in(self):
+    def test_v_and_f_act_in_the_sessions_window_and_the_tree_f_in_a_process_standing_in(self):
+        """A process standing in for the boxes is a process window: f, the view's, acts there; v, the tree's, does not
+        (window contract C12, G5): the menu's View > Process tree does."""
         for where in ("boxes", "tree", "standing in", "tree on its own", "docked help"):
             with self.subTest(where=where):
                 dash = beside(keys="tree" if where in ("tree", "tree on its own") else "boxes")
@@ -105,6 +107,9 @@ class TheSessionsWindow(unittest.TestCase):
                     self.assertNotEqual(dash.active_only, f)
                     dash.active_only, dash._ns = f, ns   # (the fixture's boxes: f reads them again)
                 dash.key("v"); draw(dash)
+                if where == "standing in":
+                    self.assertTrue(dash.sidebar, "v from a process window changes no other window")
+                    dash.menu_do(("main", "v")); draw(dash)
                 self.assertFalse(dash.sidebar, "v hides the tree")
 
 

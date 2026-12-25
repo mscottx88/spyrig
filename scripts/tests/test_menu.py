@@ -352,7 +352,7 @@ class EveryCommand(unittest.TestCase):
     """The dashboard's own menus: every command that exists is in them, or on the list of keys that are not."""
     # moving and typing, and what only a key or the mouse can do: the content's arrows, a page, the steps out, a row's number
     NOT_IN_MENUS = {"@arrows", "@updown", "@leftright", "↑", "↓", "←", "→", "h", "j", "k", "l", "PgUp", "PgDn", "Esc", "1–9",
-                    "Shift+arrows", "Ctrl+arrows", "any other key", "<", "G", ",", "F10", "Alt+letter",
+                    "Shift+arrows", "Ctrl+arrows", "<", "G", ",", "F10", "Alt+letter",
                     "window list", "click", "double-click", "-  □  ✕", "drag", "wheel", "Shift+drag",
                     "dialogs"}   # (HELP's row on dialogs as windows, plan 4.6: it names no key)
     SAME = {"@enter": "Enter"}

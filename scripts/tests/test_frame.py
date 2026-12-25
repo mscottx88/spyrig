@@ -135,8 +135,9 @@ class TheFrame(unittest.TestCase):
                         self.assertIsNotNone(find(lines[h - 3:], lambda m: m.get("hit", ("",))[0] == "win"))
 
     def test_the_parts_tile_the_workspace_and_only_the_window_carries_buttons(self):
-        """Plan 4.3: the session window's minimize and maximize buttons sit on its title line (it is never closed: no
-        close mark); its parts have no buttons of their own. It opens maximized, so the middle one is restore."""
+        """Plan 4.3: the session window's minimize and maximize buttons sit on its title line (alone it is never closed:
+        no close mark; hosting the tree, its close mark closes the member with the keys, window contract D6); its parts
+        have no buttons of their own. It opens maximized, so the middle one is restore."""
         for theme, icons in LOOKS:
             for make in (dash_in, side_dash, zoom_dash):
                 with self.subTest(theme=theme, icons=icons, view=make.__name__):
@@ -146,12 +147,14 @@ class TheFrame(unittest.TestCase):
                     y0 = dash._ws[0]
                     row = plain(lines, y0)
                     host = zoomed(dash) or dash.DOC   # a maximized process window, on the session's (it has a ✕)
+                    closes = dash.desk().closable(dash.desk().win_of(host))
+                    self.assertEqual(closes, host != dash.DOC or make is side_dash)
                     for name, mark in (("min", "-"), ("max", d.icon("restore", dash.icon_set()))):
-                        bx = windows.buttons(0, 160, close=host != dash.DOC)[name][0] + 1
+                        bx = windows.buttons(0, 160, close=closes)[name][0] + 1
                         got = "".join(s.text for s in list(d.Segment.divide(lines[y0], [bx, bx + 1]))[1])
                         self.assertEqual(got, mark, f"{name} in {row}")
                     for pane, (x, y, w, _h) in [(host, (0, 0, 160, 1)), *seen(dash).items()]:
-                        for name, (a, b) in windows.buttons(x, w, close=pane != dash.DOC).items():   # where a window's are
+                        for name, (a, b) in windows.buttons(x, w, close=closes if pane == host else pane != dash.DOC).items():   # where a window's are
                             ev = d.Mouse("press", (a + b) // 2, y0 + y, 0)
                             ev.hit = d.hit_at(lines, ev.x, ev.y)
                             got = dash.button_at(ev)
@@ -300,9 +303,9 @@ class SideBySide(unittest.TestCase):
         self.assertEqual(set(dash.open_overlays()), {"settings", "help"})
         sx, sy, _sw, _sh = dash._rects["settings"]
         self.assertEqual(dash.overlay_name(), "help")
-        press(dash, lines, sx, dash._ws[0] + sy + 3)       # outside the floating help: it closes, and nothing else
-        self.assertEqual((dash.open_overlays(), dash.overlay_name()), (["settings"], None))
-        dash.key("?"); draw(dash)
+        press(dash, lines, sx, dash._ws[0] + sy + 3)       # outside the floating help: the window clicked gets the
+        self.assertEqual((set(dash.open_overlays()), dash.overlay_name()), ({"settings", "help"}, "settings"))   # keys,
+        dash.key("?"); draw(dash)                          # help stays open behind it (D2); its key brings it back
         drag(dash, at(dash, "help", 4), (159, 20))         # docked at the right edge: it stays, as settings does
         lines = draw(dash)
         self.assertEqual(dash.desk().win_of("help").dock[2], 1)
@@ -525,7 +528,7 @@ class Keys(unittest.TestCase):
 
     def test_window_mode(self):
         """Window mode's commands act on the windows, the session's alone too (alone they once arranged its panes): its keys row lists them all, a command clicked acts, Shift+
-        arrows size the window, z undoes, r resets; plain arrows stay the content's."""
+        arrows size the window, plain arrows move it (window contract D7), z undoes, r resets."""
         dash = dash_in()
         dash.sel = "b2"
         draw(dash)
@@ -534,8 +537,13 @@ class Keys(unittest.TestCase):
         lines = draw(dash, 220, 70)
         for k, name in windows.COMMANDS:
             self.assertIn(f"{k} {name}", plain(lines, len(lines) - 2))
-        dash.key("down"); self.assertNotEqual(dash.sel, "b2")                   # plain arrows stay the content's
-        dash.sel = "b2"
+        dash.key("down"); draw(dash, 220, 70)        # an arrow moves the window a step (the session's alone: off at
+        me = dash.desk().win_of(dash.DOC)            # its top left, a row down), not the selection; window mode stays
+        self.assertEqual((dash.sel, me.state, me.rect[1], dash.screen_name()), ("b2", "float", 1, "windows:many"))
+        dash.key("right"); draw(dash, 220, 70)
+        self.assertEqual(dash.desk().win_of(dash.DOC).rect[:2], [2, 1])
+        dash.key("z"); dash.key("z"); draw(dash, 220, 70)                       # (each step its own undo)
+        self.assertEqual(dash.desk().win_of(dash.DOC).state, "auto")
         press(dash, lines, *find(lines, lambda m: m.get("hit") == ("key", "c")))   # a command clicked: cascade
         draw(dash, 220, 70)
         me = dash.desk().win_of(dash.DOC)

@@ -43,7 +43,8 @@ HELP = [
                       "process tree: the keys go to the boxes, or the process beside it), then close the "
                       "screen (a docked dialog gives the keys back instead: see dialogs); a process window zoom opened "
                       "closes, one maximized from a window goes back to its place (docked there again, if it was), "
-                      "a docked one gives the keys back, one shown beside the tree gives the boxes back")]),
+                      "a docked one gives the keys back, one shown beside the tree gives the boxes back; a pane "
+                      "undocked into its own window gives the keys back to the window behind")]),
     ("Sessions", [("s", "list recent sessions over a live preview: ↑↓ show each one behind the list (every key works on it); ⏎ or "
                          "1–9 keeps it, Esc goes back; / searches them; d shows / hides dead ones; • marks where you were"),
                   ("] / [", "next / previous session, no list"),
@@ -54,7 +55,8 @@ HELP = [
                        "session's window as a sidebar (a quarter; it gives way under 47 columns), with the keys. A "
                        "window like any other: minimized with its group, closed, pulled out "
                        "by its label or W u into a window of its own (- □ ✕), docked back on any side. v, f, / and the "
-                       "moves act only in the session's window or the tree"),
+                       "moves act only in the session's window or the tree (v not from a process shown beside it: "
+                       "View > Process tree there)"),
                  ("f", "hide / show finished processes"),
                  ("g", "token gauge: top border right ⇄ bottom border left ⇄ off"),
                  ("t", "next theme: " + ", ".join(THEMES))]),
@@ -69,7 +71,7 @@ HELP = [
                      "⏎ or a click done, Esc clear")]),
     ("General", [("?  ·  - / =", "this help, on every screen: ↑↓ move row to row, PgUp PgDn a page, Tab group (a row while "
                                  "searching), ← → Space fold a group, - / = all (settings, info, the process tree too), / search; "
-                                 "other keys close it, q too"),
+                                 "Esc, q or ? close it, other keys do nothing"),
                  ("Z", "screensaver now: Matrix rain and comets (Motion full); any key returns"),
                  ("A", "about spyrig: a boot log with this run's figures, then the big logo with the version, license, "
                        "repo and figures (animated with Motion full; also Help > About spyrig); any key returns"),
@@ -90,32 +92,37 @@ HELP.insert(len(HELP) - 1, ("Panes", [
                     "that side of the window it is docked into"),
     ("W", "window mode, its commands in the keys row: " + ", ".join(f"{k} {name}" for k, name in windows.COMMANDS)
           + ", each on the window with the keys (the session's alone too); d docks the window with the keys into the "
-            "previous one, u undocks the pane or window with the keys; Tab the next pane or window; Ctrl+arrows dock "
-            "it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m minimizes them all"),
+            "previous one, u undocks the pane or window with the keys; Tab the next pane or window; the arrows move it "
+            "2 columns or a row a press (docked or maximized, it comes off first; a box: the session's window), each "
+            "press its own undo (a floating dialog's too), "
+            "Ctrl+arrows dock it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m "
+            "minimizes them all, w closes the member with the keys (never the session's window)"),
     ("window list", "at the bottom: every pane, then after │ every other window (- collapsed or minimized, + maximized, ✕ "
                     "closed); a click shows it, on the one with the keys collapses or minimizes it, a double-click "
                     "maximizes or restores it. A closed box only hides: the list, View > Panes (also collapse, maximize, "
                     "close, undock), W then r, or a question on it bring it back"),
     # (superseding the earlier never docked); "only a
     # docked one is saved in the layout"
-    ("dialogs", "settings, help, info, the lists, the viewer open floating, centered; a click outside, Esc or q closes "
-                "one. Docked (W d, Ctrl+arrows, a drag to an edge) it stays until q, its key or W w; Esc and a key "
+    ("dialogs", "settings, help, info, the lists, the viewer open floating, centered, windows like any other: a "
+                "click outside brings the window clicked in front with the keys (it may cover the dialog: its key or "
+                "the window list brings it back) and a key it does not use does nothing; Esc, ✕, q or its key close "
+                "it. Docked (W d, Ctrl+arrows, a drag to an edge) it stays until q, its key, ✕ or W w; Esc and a key "
                 "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
-    ("click", "a window without the keys: to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
+    ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
               "a waiting item, an info task; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), switch, jump to it, change the setting; a pane's name maximizes or restores it "
                      "(a box's zooms); a window's title maximizes or restores it"),
     ("-  □  ✕", "on every window's title line: minimize, maximize, close; □ is ❐ while the window is maximized and "
-                "restores it (ASCII + and =; the session's has no ✕ (beside the tree, its ✕ closes the process), "
-                "and its ❐ restores it from filling the workspace to a window of its own); docked windows "
-                "share one (- minimizes them all); a pane "
+                "restores it (ASCII + and =; the session's alone has no ✕, and its ❐ restores it from filling the "
+                "workspace to a window of its own); docked windows share one (- minimizes them all, ✕ closes the "
+                "member with the keys, never the session's window: q quits); a pane "
                 "has none: double-click its name, Ctrl+arrows, View > Panes); a process window's ❐ makes it a normal "
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (a crossing both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
-             "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes), its border resizes it; a scroll bar's "
+             "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
     ("wheel", "moves a selection one row (settings, info's tasks, the lists, the process tree's rows); scrolls text (a box's lines, "
@@ -281,11 +288,12 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   double-click (or Enter) opens.
 # - q closes the active screen (Esc too) and quits only from the session's window (the boxes, the process tree docked
 #   into it; out on its own the tree is a window q closes); the key that opened a
-#   screen (s m w H i o e) closes it again; help closes on any other key, q included (R records on every screen, W is
-#   window mode on every screen). In a process window q closes that window (plan-v2 §5.3; this
+#   screen (s m w H i o e) closes it again; a key a floating screen does not use does nothing, help's too (window
+#   contract D2; R records on every screen, W is window mode on every screen). In a process window q closes that window (plan-v2 §5.3; this
 #   rule had q quit from zoom too until then, when zoom became a process window: redesign phase 2).
 # - Ctrl+arrows and, in window mode, Shift+arrows are the windows' ("Arrows will conflict with trees
-#   and other motion in Dash. With Ctrl+Arrow we could support window "controls"."); plain arrows are the content's.
+#   and other motion in Dash. With Ctrl+Arrow we could support window "controls"."); plain arrows are the content's,
+#   but in window mode, where they move the window with the keys (window contract D7).
 #   Esc first takes back a drag under way, then steps back as below.
 # - Esc steps back one level: it clears a kept / search first, then leaves a focused second pane (a process window's
 #   details, info's details; the process tree gives the keys to the boxes, or to the process shown beside it), then closes
@@ -380,18 +388,19 @@ KEY_SCREENS = {
     "timeline": [("", "?", "help"), ("", "@updown", "scroll"), ("", "PgUp/PgDn", "page"), ("", "Home/End", "newest/oldest"),
                  ("", "/", "search"), ("", "Esc", "close")],
     "help": [("", "@updown", "move"), ("key_cycle", "Tab", "group"), ("", "@leftright", "fold"), ("", "space", "fold"),
-             ("", "-/=", "all"), ("", "/", "search"), ("", "PgUp/PgDn", "page"), ("", "any other key", "closes")],
+             ("", "-/=", "all"), ("", "/", "search"), ("", "PgUp/PgDn", "page"), ("", "Esc", "close")],
     # e's viewer: the file scrolls here; E opens it in VS Code
     "viewer": [("", "?", "help"), ("", "@updown", "scroll"), ("", "PgUp/PgDn", "page"), ("", "Home/End", "oldest/newest"),
                ("", "/", "find"), ("", "w", "wrap"), ("", "@leftright", "sideways"), ("", "E", "VS Code"), ("", "y", "copy"),
                ("", "Esc", "close")],
 }
 # window mode (W): the windows' commands, each a click too; Ctrl+arrows work outside it as well; d and u
-# dock and undock the window or pane with the keys, Ctrl+arrows dock it and Shift+arrows resize it (plan 4.9). Every
+# dock and undock the window or pane with the keys, the arrows move it (window contract D7), Ctrl+arrows dock it and
+# Shift+arrows resize it (plan 4.9). Every
 # command acts on the window with the keys whenever one is on screen ("windows:many"), the session's alone too (owner
 # "a window is a window is a window"; plan 4.10's count rule, a c s only with two or more windows, is
 # dropped), every one minimized too ("windows", the row without a c s e, is gone with it)
-_WIN_TAIL = [("", "d", "dock"), ("", "u", "undock"), ("", "Tab", "next"), ("", "Ctrl+arrows", "dock"),
+_WIN_TAIL = [("", "d", "dock"), ("", "u", "undock"), ("", "Tab", "next"), ("", "@arrows", "move"), ("", "Ctrl+arrows", "dock"),
              ("", "Shift+arrows", "resize"), ("", "Esc", "done")]
 KEY_SCREENS["windows:many"] = [*[("", k, name) for k, name in windows.COMMANDS], *_WIN_TAIL]
 KEY_SCREENS["waits"] = [("", "?", "help"), ("", "@updown", "move"), ("", "@enter", "jump"), ("", "!", "next"),
@@ -405,13 +414,10 @@ KEY_SCREENS["part"] = [("", "?", "help"), ("key_zoom", "@enter", "zoom"), ("key_
 
 def _beside(rows: list, esc: str | None) -> list:
     """A process window's row while it is shown beside the tree, standing in for the boxes (design tree-drill 4.5):
-    Tab goes round the tree, the listing and the details ("next"), Esc (on the listing) brings the boxes back, v hides
-    the tree (the process stays)."""
-    out = [("key_cycle", "Tab", "next") if h[1] == "Tab" else ("", "Esc", esc) if esc and h[1] == "Esc" else h
-           for h in rows]
-    at = next((i + 1 for i, h in enumerate(out) if h[1] == "PgUp/PgDn"), len(out) - 1)
-    out.insert(at, ("", "v", "hide tree"))
-    return out
+    Tab goes round the tree, the listing and the details ("next"), Esc (on the listing) brings the boxes back. v is the
+    tree's own key there, not the process window's (window contract C12, G5)."""
+    return [("key_cycle", "Tab", "next") if h[1] == "Tab" else ("", "Esc", esc) if esc and h[1] == "Esc" else h
+            for h in rows]
 
 
 # the listing beside the tree (its Esc: the boxes back); its details (their Esc: back to the listing, as ever)
@@ -428,7 +434,7 @@ KEY_SCREENS["tree:process"] = [("", "Esc", "process") if h[1] == "Esc" else h fo
 # What a click on a key hint presses: the keys a hint's key label names, in order (a label of two keys, "n/p" or
 # "[ ]", splits at its / or space, an arrow glyph pair per glyph; its icon and description press the first). Labels
 # not listed press themselves when one character long; "1-9" and the like press nothing.
-HINT_KEYS = {"?": ["?"], "@enter": ["enter"], "Tab": ["next"], "Esc": ["esc"], "space": [" "], "any other key": ["esc"],
+HINT_KEYS = {"?": ["?"], "@enter": ["enter"], "Tab": ["next"], "Esc": ["esc"], "space": [" "],
              "n/p": ["pgdn", "pgup"], "[ ]": ["[", "]"], "+/-": ["+", "-"], "{/}": ["{", "}"], "w/!": ["w", "!"], "e/y": ["e", "y"],
              "-/=": ["-", "="], "y/Y": ["y", "Y"],
              "Home/End": ["home", "end"], "End": ["end"], "PgUp/PgDn": ["pgup", "pgdn"], "@updown": ["up", "down"],

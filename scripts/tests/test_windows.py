@@ -607,15 +607,17 @@ def with_help():
 class Dialogs(unittest.TestCase):
     """A dialog opens floating, centered, in front; once docked (at an edge or into a window), tiled or stacked it is a
     window like any other (superseding the earlier never
-    docked). Only a floating one sorts in front and is not undone; closing one forgets its place; to_json never holds
-    one."""
+    docked). A window raised after a floating one covers it (window contract D2); only a floating one is not undone;
+    closing one forgets its place; to_json never holds one."""
 
-    def test_a_floating_one_stays_in_front_once_placed_it_docks_stacks_and_is_offered_like_any_window(self):
+    def test_a_floating_one_is_covered_by_a_window_raised_after_it_once_placed_it_docks_stacks_and_is_offered(self):
         p = with_help()
         w = p.win("help")
         self.assertTrue(p.desk.floating_dialog(w))
+        self.assertIs(p.desk.view[-1], w)                          # opened in front
         p.desk.raise_("main"); p.draw()
-        self.assertIs(p.desk.view[-1], w)                          # floating: in front of a window raised after it
+        self.assertIs(p.desk.view[-1], p.win("main"))              # a window raised after it covers it (D2)
+        p.desk.raise_(w); p.draw()
         self.assertEqual(p.grab(w, 0, 20), "docked")               # dragged to an edge: docked there
         self.assertEqual((w.dock, w.rect[:2]), (cw.LEFT, [0, 0]))
         self.assertIn("main", [v.on for v in p.desk.assist["wins"]])
@@ -634,16 +636,17 @@ class Dialogs(unittest.TestCase):
         self.assertEqual((p.win("tasks"), w.tabs), (w, ["help", "tasks"]))   # of a title maximizes)
         self.assertTrue(p.whole())
 
-    def test_floating_dialogs_sort_in_front_placed_ones_do_not(self):
+    def test_floating_dialogs_sort_as_any_window_the_one_raised_in_front(self):
         p = with_help()
         w = p.win("help")
-        p.desk.raise_("tasks"); p.draw()                           # raise_'s sort
-        self.assertEqual([v.on for v in p.desk.view][-2:], ["tasks", "help"])
+        p.desk.raise_("tasks"); p.draw()                           # raised after the dialog: in front of it (D2)
+        self.assertEqual([v.on for v in p.desk.view][-2:], ["help", "tasks"])
         p.desk.dirty = False
         p.desk.raise_("help"); p.draw()
+        self.assertEqual([v.on for v in p.desk.view][-2:], ["tasks", "help"])
         self.assertFalse(p.desk.dirty)                             # a floating dialog raised: nothing to save
         p.names.append("new"); p.floats["new"] = (40, 9, 50, 12); p.draw()
-        self.assertEqual([v.on for v in p.desk.view][-2:], ["new", "help"])   # _lay's sort: a new default float behind
+        self.assertEqual([v.on for v in p.desk.view][-2:], ["help", "new"])   # a new default float opens in front
         p.desk.step("left", "help"); p.draw()
         p.desk.raise_("tasks"); p.draw()
         self.assertEqual(p.desk.view[-1].on, "tasks")
@@ -671,10 +674,10 @@ class Dialogs(unittest.TestCase):
             p.desk.command(k); p.draw()
             self.assertTrue(covered(p.desk.view), k)
         p = session("help", "info")
-        p.desk.command("c", "session"); p.draw()                   # cascaded: still floating, still in front
+        p.desk.command("c", "session"); p.draw()                   # cascaded: still floating
         self.assertTrue(all(p.desk.floating_dialog(p.win(n)) for n in ("help", "info")))
-        self.assertEqual([v.on for v in p.desk.view], ["session", "help", "info"])
-        self.assertEqual([v.rect[:2] for v in p.desk.view], [[6, 4], [0, 0], [3, 2]])   # the target last, in front
+        self.assertEqual([v.on for v in p.desk.view], ["help", "info", "session"])
+        self.assertEqual([v.rect[:2] for v in p.desk.view], [[0, 0], [3, 2], [6, 4]])   # the target last, in front
         p = session("help", "info")
         self.assertEqual(p.desk.command("s", "help"), "stack"); p.draw()   # stacked: placed
         self.assertEqual((len(p.desk.view), p.whole()), (1, True))
@@ -796,7 +799,8 @@ class Groups(unittest.TestCase):
         self.assertLess(d.member_rects["help"][0], d.member_rects["session"][0])    # it went in on the other side
         self.assertEqual(list(d.member_rects["session"]), frost)
         self.assertNotIn("close", cw.buttons(s.rect[0], s.rect[2], close=not d.kept(s.on)))   # the session's: no X
-        self.assertNotIn("close", [d.grip(s, x, 0) for x in range(W)])
+        self.assertIn("close", [d.grip(s, x, 0) for x in range(W)])   # the group's X: it closes its member with the keys
+        self.assertTrue(d.closable(s))                                # (D6), never the session's window
         self.assertFalse(d.floating_dialog(s))
         self.assertFalse(d.undock("session", (0, 0, 40, 10)))     # the session never leaves the group it hosts
         self.assertTrue(d.dock("info", "help", "help", "bottom")); p.draw()     # into the group, beside a member

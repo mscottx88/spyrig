@@ -313,8 +313,8 @@ class OneSearch(GroupNav):
         self.assertFalse(dash.help); self.assertFalse(d.TEXT_ENTRY.is_set())
         dash = open_screen("help")
         frame(dash, "help")
-        self.press(dash, "help", "/", d.Typed("z"), "enter", "x")        # any other key closes help...
-        self.assertFalse(dash.help); self.assertFalse(d.TEXT_ENTRY.is_set())   # ...and letters are keys again
+        self.press(dash, "help", "/", d.Typed("z"), "enter", "x")        # a key help does not use: it stays (D2)...
+        self.assertTrue(dash.help); self.assertFalse(d.TEXT_ENTRY.is_set())    # ...and letters are keys again
 
     def test_a_click_while_typing_ends_the_typing(self):
         """A click while typing in settings or info left the typing flag and TEXT_ENTRY set (q stayed typed text)."""

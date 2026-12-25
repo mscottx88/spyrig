@@ -738,6 +738,11 @@ def c12(c, way):
     a.key("down")
     st = c.st()
     yes(c.keys_on(st), f"↓ took the keys from {k.label}: {st['keys']!r}")
+    if k.label == "sessions":   # the owner's skip (contract section 6): ↓ previews the highlighted session behind it
+        a.key("esc")
+        st = c.st()
+        yes(not c.keys_on(st), f"Esc did not give the keys back to the window behind: keys {st['keys']!r}")
+        raise Skip("C12: the sessions list previews the highlighted session in the session window (owner's skip)")
     if k.role != "member":   # (the tree's selection is the boxes' too)
         same(others(st, k), was, "↓ changed another window")
     if k.role == "window":   # G5: v, which the session window uses, from a window of its own
@@ -837,90 +842,56 @@ def reason(text) -> str:
 # suite runs (mono and terminal judge alike there).
 EXPECTED = table("""
     session window/C1/keys          C1    session window does not have the keys
-    session window/C2/keys          D7    W then arrows did not move it
-    session window/C8/mouse         C8    session window is not docked into waits
-    session window/C10/mouse        C10   session window is not a tab beside waits
     session window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    box/C2/keys                     D7    W then arrows did not move it
     box/C3/keys                     C3    its size did not change
     box/C4/mouse                    C4    mouse did not maximize it
     box/C4/menu                     C4    menu did not maximize it
     box/C6/mouse                    C6    a# has no close button
     box/C6/keys                     G2    box is not closed
     box/C7/keys                     C7    not snapped to the left edge
-    box/C8/mouse                    C8    box is not docked into waits
     box/C8/keys                     C8    box is not docked into waits
     box/C8/menu                     C8    box is not docked into waits
     box/C11/mouse                   C11   the layouts bar did not open
     box/C15/mouse                   C15   no saved layouts in the Window menu (C#, built in E#)
     box pulled out/C1/keys          C1    box pulled out does not have the keys
-    box pulled out/C2/keys          D7    W then arrows did not move it
     box pulled out/C6/mouse         C6    box pulled out did not open again
     box pulled out/C6/keys          C6    box pulled out did not open again
     box pulled out/C6/menu          C6    box pulled out did not open again
-    box pulled out/C12/keys         C12   Esc did not give the keys back to the window behind
     box pulled out/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    process tree/C2/keys            D7    W then arrows did not move it
     process tree/C3/keys            C3    its size did not change
     process tree/C4/menu            C4    menu did not maximize it
     process tree/C5/mouse           C5    the window list did not restore it
-    process tree/C6/mouse           D6    Process tree has no close button
     process tree/C11/mouse          C11   the layouts bar did not open
     process tree/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
     process window/C1/keys          C1    process window does not have the keys
     process window/C1b/mouse        C1b   a row of process window did not open
     process window/C1b/keys         C1b   a row of process window did not open
     process window/C1b/menu         C1b   a row of process window did not open
-    process window/C2/keys          D7    W then arrows did not move it
     process window/C9/mouse         C9    process window is not a window of its own
-    process window/C12/keys         G5    v changed another window
     process window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    settings/C1/mouse               D2    a click outside settings closed it
     settings/C1/keys                C1    settings does not have the keys
     settings/C1b/menu               C1b   the setting did not change
-    settings/C2/mouse               G9    dragged by (#, #)
-    settings/C2/keys                D7    W then arrows did not move it
     settings/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    info/C1/mouse                   D2    a click outside info closed it
     info/C1/keys                    C1    info does not have the keys
     info/C1b/menu                   C1b   info did not open the task's window
-    info/C2/mouse                   G10   dragged by (#, #)
-    info/C2/keys                    D7    W then arrows did not move it
     info/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    sessions/C1/mouse               D2    a click outside sessions closed it
     sessions/C1/keys                C1    sessions does not have the keys
     sessions/C1b/menu               C1b   the sessions did not close on the choice, or the session was not chosen
-    sessions/C2/keys                D7    W then arrows did not move it
-    sessions/C12/keys               C12   ↓ changed another window
     sessions/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    waiting list/C1/mouse           D2    a click outside waiting list closed it
     waiting list/C1/keys            C1    waiting list does not have the keys
     waiting list/C1b/menu           C1b   the waiting list did not jump to the process waiting
-    waiting list/C2/keys            D7    W then arrows did not move it
     waiting list/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    history/C1/mouse                D2    a click outside history closed it
     history/C1/keys                 C1    history does not have the keys
     history/C1b/mouse               C1b   history did not open the row's process
     history/C1b/keys                C1b   history did not open the row's process
     history/C1b/menu                C1b   history did not open the row's process
-    history/C2/mouse                G10   dragged by (#, #)
-    history/C2/keys                 D7    W then arrows did not move it
     history/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
-    live sessions/C1/mouse          D2    a click outside live sessions closed it
     live sessions/C1/keys           C1    live sessions does not have the keys
     live sessions/C1b/menu          C1b   the live sessions did not close on the choice
-    live sessions/C2/mouse          G10   dragged by (#, #)
-    live sessions/C2/keys           D7    W then arrows did not move it
     live sessions/C15/mouse         C15   no saved layouts in the Window menu (C#, built in E#)
-    help/C1/mouse                   D2    a click outside help closed it
     help/C1/keys                    C1    help does not have the keys
-    help/C2/mouse                   G10   dragged by (#, #)
-    help/C2/keys                    D7    W then arrows did not move it
     help/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    transcript viewer/C1/mouse      D2    a click outside transcript viewer closed it
     transcript viewer/C1/keys       C1    transcript viewer does not have the keys
-    transcript viewer/C2/mouse      G10   dragged by (#, #)
-    transcript viewer/C2/keys       D7    W then arrows did not move it
     transcript viewer/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
 """)
 
@@ -931,8 +902,10 @@ EXPECTED = table("""
 SMALL = {78: table("""
     session window/C2/mouse         C16   its title is not where it was dropped
     box/C6/menu                     C16   no menu item Close
+    box/C8/mouse                    C16   box is not docked into waits
     box/C9/menu                     C16   no menu item Undock
     box pulled out/C9/menu          C16   no menu item Undock
+    process tree/C2/keys            C16   process tree is gone
     process tree/C3/mouse           C16   its size did not change
     process tree/C6/menu            C16   no menu item Close
     process tree/C9/menu            C16   no menu item Undock
@@ -956,11 +929,13 @@ SMALL = {78: table("""
     transcript viewer/C9/menu       C16   no menu item Undock
 """), 46: table("""
     session window/C2/mouse         C16   its title is not where it was dropped
+    session window/C8/mouse         C16   session window is not docked into waits
     session window/C8/menu          C16   no menu item Dock into the previous window
     session window/C11/mouse        C16   the layouts bar did not open
     box/C6/menu                     C16   no menu item Close
     box/C7/keys                     C16   box is gone
     box/C7/menu                     C16   not snapped to the left edge
+    box/C8/mouse                    C16   box is not docked into waits
     box/C8/menu                     C16   no menu item Dock into the previous window
     box/C9/menu                     C16   no menu item Undock
     box/C14/keys                    C16   box did not move from its default to be reset
@@ -1049,9 +1024,8 @@ SMALL = {78: table("""
     transcript viewer/C11/mouse     C16   the layouts bar did not open
 """)}
 OFF_SMALL = {78: {("box", "C11", "mouse")},
-             46: {("process tree", "C2", "keys"), ("process tree", "C3", "keys"), ("process tree", "C4", "menu"),
-                  ("process tree", "C5", "mouse"), ("process tree", "C6", "mouse"), ("process tree", "C11", "mouse"),
-                  ("process tree", "C15", "mouse"), ("process window", "C12", "keys")}}
+             46: {("process tree", "C3", "keys"), ("process tree", "C4", "menu"), ("process tree", "C5", "mouse"),
+                  ("process tree", "C11", "mouse"), ("process tree", "C15", "mouse")}}
 
 
 def expected(look) -> dict:

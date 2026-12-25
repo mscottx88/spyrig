@@ -12,9 +12,11 @@ A pane is an id (a process box, a screen's name) that comes and goes. A window h
 A closed pane is treated as not there until reopen(), activate(), reset or undo. Panes that are not there keep their
 stored place for when they come back.
 A dialog (`dialogs`: a pane the caller opens over the others) opens floating, centered, in front; once docked (into a
-window or at an edge), tiled or stacked it is a window like any other (superseding "never docked, tabbed or saved"). Only a floating one (floating_dialog: alone in
-its window, floating, or maximized from a float) sorts in front of the others and is not undone, so a dialog moved about
-over the windows never buries one and never fills the undo list. Closing a floating dialog forgets its place; a placed
+window or at an edge), tiled or stacked it is a window like any other (superseding "never docked, tabbed or saved"). A
+floating one (floating_dialog: alone in its window, floating, or maximized from a float) dragged about by the mouse is not
+undone, so a dialog moved over the windows never fills the undo list; a move by the keys (W, then an arrow) is one undo
+step, for every window alike (move). It opens in front, and a window raised after it covers it, as any
+window covers another (window contract D2). Closing a floating dialog forgets its place; a placed
 one keeps it, as any pane does, and opens there again (window contract G4). to_json() never holds a dialog: the caller
 saves the docked ones itself.
 Windows dock into one another (windows docked together form one window with one border and
@@ -47,9 +49,9 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     `fixed`: more ids always saved. `transient`: panes whose X the caller handles (a screen it opens by a key, a window
     it opens and closes itself), a set or a predicate: close() names them but does not remember them as closed.
     `dialogs`: transient panes that are dialogs (above). `on_change()`: called after each change remembered for undo.
-    `keep`: panes never closed (the session's window): no X, close() refuses them. `hosts`: panes that host any group
-    they are in (the session's window). `groups` {host: panes.Grid of its members, the host's included} and, after
-    arrange(), `member_rects` {member: rect} (the hosts' too)."""
+    `keep`: panes never closed (the session's window): no X unless they show a member (closable), close() refuses
+    them. `hosts`: panes that host any group they are in (the session's window). `groups` {host: panes.Grid of its
+    members, the host's included} and, after arrange(), `member_rects` {member: rect} (the hosts' too)."""
 
     def __init__(self, fixed=(), transient=(), dialogs=(), on_change=None, keep=(), hosts=()):
         self.dialogs = frozenset(dialogs)
@@ -139,7 +141,6 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                      and (not w.default or w.panes[0] in self.floats) and (w.panes[0] in here or not w.default)]
         held = self._held()
         self.wins += [Win([p], free=list(self.floats[p]), default=True) for p in self.panes if p in self.floats and p not in held]
-        self.wins.sort(key=self.floating_dialog)                   # floating dialogs in front, new default floats too
         for w in self.wins:
             w.tabs = [p for p in w.panes if p in here]
             w.docked = [p for p in w.members if p in here]
@@ -229,8 +230,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         return bool(w.panes) and w.panes[0] in self.dialogs
 
     def floating_dialog(self, w: Win) -> bool:
-        """A dialog alone in its window, floating (or maximized from a float): the only kind that sorts in front, closes
-        on a click outside and is not undone. Docked, tiled, stacked or hosting a group, it is placed (a member closed,
+        """A dialog alone in its window, floating (or maximized from a float): the only kind whose mouse moves are not
+        undone (its moves by the keys are: move) and that forgets its place when it closes. Docked, tiled, stacked or hosting a group, it is placed (a member closed,
         kept in the group to open there again, hosts nothing meanwhile)."""
         return len(w.panes) == 1 and w.panes[0] in self.dialogs and w.dock is None \
             and not [m for m in w.members if m in self.panes]
@@ -239,13 +240,14 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         return pane in self.dialogs or self._transient(pane)
 
     def kept(self, pane) -> bool:
-        """Never closed (no X)."""
+        """Never closed: it has an X only while it shows a member (closable), which closes that member."""
         return pane is not None and self._kept(pane)
 
     def closable(self, w: Win) -> bool:
-        """Whether a window has an X: not a `keep` one (the session's), unless a member stands in for it there (its X
-        closes that member, Q4)."""
-        return not self.kept(w.on) or (bool(self.stands) and self.stands.get(w.on) in w.docked)
+        """Whether a window has an X: not a `keep` one (the session's), unless it shows a member there: the group's X
+        closes the member with the keys, never the session's window (window contract D6). Alone, or with its members
+        given way in a small terminal, it has none (D1)."""
+        return not self.kept(w.on) or any(m in self.member_rects for m in w.docked)
 
     def is_host(self, pane) -> bool:
         """Hosts any group that holds it."""
@@ -265,9 +267,9 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
             self.active = None
         live = self.wins, self.closed, self.groups
         for i, snap in enumerate(self.undo):
-            self.wins, self.closed, self.groups = snap
+            self.wins, self.closed, self.groups = snap[:3]
             self._drop(pane)
-            self.undo[i] = self.wins, self.closed, self.groups
+            self.undo[i] = (self.wins, self.closed, self.groups, *snap[3:])
         self.wins, self.closed, self.groups = live
 
     def _drop(self, pane) -> None:
@@ -372,8 +374,9 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
 
     # ---------- changing ----------
     def remember(self, before: tuple | None = None, of: Win | None = None) -> None:
-        """A change (of window `of`, when it is one's): to undo, and to save. A floating dialog moved about is neither;
-        one that was placed before the change (`before`) and floats now is both, since the windows beside it move."""
+        """A change (of window `of`, when it is one's): to undo, and to save. A floating dialog moved about by the mouse
+        is neither; one that was placed before the change (`before`) and floats now is both, since the windows beside it
+        move. A move by the keys passes no `of`: every window's is undone (move)."""
         if of is not None and self.floating_dialog(of) and not self._placed_in(of.panes[0], before):
             return
         self.undo = self.undo[-(UNDO - 1):] + [before if before is not None else self._snapshot()]
@@ -440,13 +443,14 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
 
     def raise_(self, what) -> None:
         """Bring a window (a Win or a pane id) to the front and make it the active one (a docked member: that member);
-        an auto one stays behind the others, which its place keeps clear of. Floating dialogs stay in front."""
+        an auto one stays behind the others, which its place keeps clear of. A floating dialog goes behind it too: the
+        window raised covers it, as any window covers another (window contract D2)."""
         w = what if isinstance(what, Win) else self.win_of(what)
         if w is None:
             return
         if w in self.wins:
             was = self.wins
-            self.wins = sorted([v for v in was if v is not w] + [w], key=self.floating_dialog)
+            self.wins = [v for v in was if v is not w] + [w]
             self.dirty = self.dirty or (self.wins != was and not self.floating_dialog(w))
         self.active = what if isinstance(what, str) and what in w.docked else w.on
         self._touch()
@@ -626,7 +630,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 self._keep(v)
                 v.max, v.dock = False, None
                 v.free = self.fit([3 * (i % wrap), 2 * (i % wrap), cw, ch])
-            self.wins = sorted([v for v in self.wins if v not in order] + order, key=self.floating_dialog)
+            self.wins = [v for v in self.wins if v not in order] + order
         elif k == "s":
             wins = [v for v in wins if not v.members]               # a group is never stacked, nor stacked onto
             if len(wins) < 2 or w not in wins:
@@ -670,9 +674,11 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     def _undo(self, snap: tuple) -> None:
         """Back to an undo step: the windows, the closed panes and the groups (docked and undocked dialogs too). A
         dialog floating now stays where it is, unless the step had it placed; one the step had floating, or that is
-        closed since, is not brought back from it (a dialog undocked by an undo floats at its default place)."""
-        wins, closed, groups = snap
-        back = [v for v in wins if not self.floating_dialog(v)]
+        closed since, is not brought back from it (a dialog undocked by an undo floats at its default place), but for
+        the one a move by the keys took the step for (the step's fourth item: move)."""
+        wins, closed, groups = snap[:3]
+        moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)}   # (open)
+        back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]
         self._restore((back + now, closed, groups))
@@ -792,6 +798,29 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         if did:
             self.remember(before, w)
         return did
+
+    def move(self, dx: int, dy: int, pane: str | None = None) -> bool:
+        """Keyboard move (W, then an arrow): the window `dx` columns and `dy` rows over, kept on the area. A docked or
+        maximized one (or one filling the area) comes off first, at its own top left, as a drag of its title takes it
+        off. One undo step, a floating dialog's too (its mouse moves are not undone); False: nothing moved."""
+        w = self._target(pane)
+        if w is None or self.drag:
+            return False
+        self.cancel()
+        before, was = self._snapshot(), list(w.base)
+        x, y = w.base[:2]
+        self._come_off(w, x + min(self.W, max(MIN_W, (w.free or self._loose(w))[2])) // 2, y)
+        fx, fy, fw, fh = w.free
+        w.free = self.fit([fx + dx, fy + dy, fw, fh])
+        self._keep(w)
+        self.raise_(w)
+        self._touch()
+        if list(w.base) == was:                                   # (against the area's edge already)
+            self._restore(before)
+            self._touch()
+            return False
+        self.remember((*before, {w.panes[0]}) if self.floating_dialog(w) else before)
+        return True
 
     def next_window(self, pane: str | None = None, back: bool = False) -> str | None:
         """The pane shown in the next window (in the panes' order, wrapping), which comes to the front, active."""

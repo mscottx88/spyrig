@@ -119,23 +119,28 @@ on; the window list, View > Panes, W then r, or a question or permission prompt 
 title moves it, as any window's; zoom on one docked into another window maximizes it alone, and Esc or z docks it back
 where it was. In a small terminal the process tree docked as a sidebar gives way first (under 47 columns; a drill-in is maximized then). The title
 bar's - and + minimize and restore all, its ✕ quits. Keys go to the active pane or dialog, and act on its window only:
-v, f, / and the moves act only while the session's window (or the process tree) has the keys. Settings, help, info, the
-lists and the viewer are dialogs: they open floating, centered over the panes, and move and resize. A window's
-title dragged to the top edge opens the layouts bar (halves side by side or top over bottom, thirds, quarters; W a
-too); past the bar's ends it maximizes. Dragged to an edge or onto another window's edge, by W d, or by Ctrl+← →, a
-dialog docks there like any window (superseding the earlier never docked); a click outside, Esc or q closes a floating
-one, a click on another dialog brings that one forward, so help and settings can sit side by side. A docked one stays
-until closed (q, its own key, W w): Esc gives the keys back to the window that had them, and a key help does not use
-goes back and acts there. A pane undocked into a window of its own: Esc hides the details (Enter in the listing shows
-them there again), q closes it. Ctrl+arrows: ← → dock the pane with the keys at that side, ↑ maximizes or expands it,
+v, f, / and the moves act only while the session's window (or the process tree) has the keys (v not from a process
+shown beside the tree: View > Process tree there). Settings, help, info, the lists and the viewer are dialogs: they open
+floating, centered over the panes, and move and resize, windows like any other. A window's title dragged to the top
+edge opens the layouts bar (halves side by side or top over bottom, thirds, quarters; W a too); past the bar's ends it
+maximizes. A title on the top rows drags sideways there: the top edge counts once the pointer has left them. Dragged to
+an edge or onto another window's edge, by W d, or by Ctrl+← →, a dialog docks there like any window (superseding the
+earlier never docked). A click outside a floating one brings the window clicked in front with the keys, where it may
+cover the dialog (its key or the window list brings it back), and a key it does not use does nothing: Esc, ✕, q or its
+own key close it; so help and settings can sit side by side. A docked one stays until closed (q, its own key, ✕, W w):
+Esc gives the keys back to the window that had them, and a key help does not use goes back and acts there. A first
+click on a window without the keys, its scroll bar too, only brings it forward. A pane undocked into a window of its
+own: Esc gives the keys back to the window behind, q closes it. Ctrl+arrows: ← → dock the pane with the keys at that side, ↑ maximizes or expands it,
 ↓ restores or collapses it; in a window of one pane (a dialog, a pane undocked) they move the window: ← → dock it at
 that edge, or at that side of the window it is docked into. W window mode: its commands in the keys row (layouts,
 tile, columns, rows, cascade, stack, unstack, minimize, maximize or restore, close, minimize all, undo, reset), acting on
-the window with the keys, the session's alone too, windows docked together being one (one - □ ✕ in the group's corner: minimizing one minimizes them all) (Window > Arrange panes tiles the panes; View > Panes collapses,
-maximizes, closes or undocks any pane), d docks the window with the keys into the one that had them before, u undocks
-the pane or window with the keys, Tab the next pane or window, Ctrl+arrows dock the window with the keys and
-Shift+arrows resize it; Esc, W or q leave. One
-undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,
+the window with the keys, the session's alone too, windows docked together being one (one - □ ✕ in the group's corner:
+minimizing one minimizes them all; its ✕ and W w close the member with the keys, never the session's window, which
+alone has no ✕) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane),
+d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys, Tab the
+next pane or window, the arrows move the window with the keys 2 columns or a row a press (docked or maximized, it comes
+off first; a box: the session's window), each press its own undo (a floating dialog's too); Ctrl+arrows dock it and
+Shift+arrows resize it; Esc, W or q leave. One undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,
 the split a process window opens with, wide and narrow apart), one for every session (never with --fresh or --once);
 the window layouts saved before the panes are not used. A dialog
 docked into the session's window or at an edge is saved too and opens there again at the next start (the viewer on its

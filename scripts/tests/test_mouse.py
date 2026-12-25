@@ -722,7 +722,9 @@ class Overlays(unittest.TestCase):
                         press(dash, lines, *marks[0])
                         self.assertIsNone(dash.overlay_name())
 
-    def test_a_click_outside_closes_it_and_does_nothing_else(self):
+    def test_a_click_outside_keeps_it_open_and_only_focuses_the_window_clicked(self):
+        """Window contract D2: a floating dialog is an ordinary window; a click on the window behind it gives that
+        window the keys (a first click: nothing selected) and the dialog stays open."""
         for name in ("settings", "info", "timeline", "waits", "picker"):
             with self.subTest(overlay=name):
                 dash = opened(name)
@@ -730,7 +732,7 @@ class Overlays(unittest.TestCase):
                 at = find(lines, lambda m: m.get("hit", ("",))[0] == "node" and m["hit"][1] != dash.sel and not m.get("area"))
                 was = dash.sel
                 press(dash, lines, *at)
-                self.assertEqual((dash.open_overlays(), dash.sel, shown(dash)), ([], was, "grid"))
+                self.assertEqual((dash.open_overlays(), dash.overlay_name(), dash.sel, shown(dash)), ([name], None, was, "grid"))
         dash = opened("help")                                                   # a click on its blank space: nothing
         lines = draw(dash, 160, 45)
         y = next(y for y in range(len(lines)) if "Attention hooks" in plain(lines, y)) + 1
@@ -905,7 +907,7 @@ class Overlays(unittest.TestCase):
         text = "\n".join(plain(lines, y) for y in range(len(lines)))
         self.assertIn("█", text)                                            # help has a scroll bar
 
-    def test_help_scrolls_with_keys_too_and_any_other_key_closes(self):
+    def test_help_scrolls_with_keys_too_ignores_a_key_it_does_not_use_and_esc_closes(self):
         dash = opened("help")
         draw(dash, 160, 30)
         first = dash.help_at
@@ -916,6 +918,8 @@ class Overlays(unittest.TestCase):
         dash.key("down"); draw(dash, 160, 30)
         self.assertEqual((dash.help_top, dash.help_at), (bottom, last))     # clamped at the end
         dash.key("x")
+        self.assertTrue(dash.help)                                          # floating: a key it does not use, nothing
+        dash.key("esc")                                                     # (window contract D2)
         self.assertFalse(dash.help)
 
     def test_session_list_rows_preview_and_a_double_click_keeps(self):
@@ -1108,7 +1112,7 @@ class Docs(unittest.TestCase):
         for icons in d.ICON_SETS:
             dash = grid_dash(icons)
             from test_icons import _render
-            text = _render(dash.help_panel(), 160, 130)
+            text = _render(dash.help_panel(), 160, 160)
             self.assertIn("Shift+drag", text)
             if icons == "ascii":
                 self.assertNotIn("✕", text)

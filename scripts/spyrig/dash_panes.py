@@ -284,22 +284,27 @@ class PanesMixin:
         """The pane the session window's own focus is on (the tree, or the selected box), whether it is drawn or not."""
         return "tree" if self.side_active() else getattr(self, "sel", "main")
 
-    def doc_layout(self, ns: dict[str, Node], rect: tuple) -> "panes.Layout":
+    def doc_layout(self, ns: dict[str, Node], rect: tuple, top: int | None = None) -> "panes.Layout":
         """Where the session window's panes go in its `rect` (x, y, w, h cells), its top row the window's
         title line. The grid's boxes hang one row under it (every box needs its name, open question
-        3's default); a process window's listing has the title line for its top line."""
+        3's default); a process window's listing has the title line for its top line. `top`: the window's top row
+        (default: rect's own); a rect below it (under a member docked on the top band) starts on the line between
+        them, which the boxes' names go on: they do not hang, or that line would be drawn twice."""
         x, y, w, h = rect
         if self.__dict__.get("sidebar"):   # the process tree's rows (its window: SidebarMixin), before the boxes
             self.tree_rows(ns)
-        g = self.box_pages(ns, (x, y + 1, w, max(1, h - 1)))
+        hang = top is None or top == y
+        g = self.box_pages(ns, (x, y + 1, w, max(1, h - 1)) if hang else (x, y, w, h))
         # one box on the page: it has the title line for its top line, its name a label there, as the tree's top
         # panes and a process window's listing do
-        self._grid_alone = alone = (g.open_panes() or [None])[0] if len(g.open_panes()) == 1 else None
-        if alone is None:
+        alone = (g.open_panes() or [None])[0] if len(g.open_panes()) == 1 else None
+        self._grid_alone = alone if hang else None   # (on the title line: the title shows its figures)
+        self._doc_hang = hang
+        if alone is None and hang:
             rect = (x, y + 1, w, max(1, h - 1))
         else:
             rect = (x, y, w, h)
-        self._strip = (x, y, w, 1) if alone is None else None   # the line under the title line, over the boxes
+        self._strip = (x, y, w, 1) if alone is None and hang else None   # the line under the title line, over the boxes
         at = "deploys" if self.__dict__.get("_deploys_on") else self.doc_pane()
         if g.max is not None and at != g.max and at in g.open_panes():   # maximized: the one with the keys is
             g.max = at
@@ -732,11 +737,16 @@ class PanesMixin:
     def close_pane(self, p: str | None) -> None:
         """A window's X (or window mode's w): a dialog closes, a process window closes; any other pane is only hidden
         (never the process), and the window list, View, Reset or a question on it bring it back."""
-        if p in self.OVERLAYS:
+        if p == self.DOC and (m := self.group_keys()) != self.DOC:
+            self.close_pane(m)     # the group's X: the member with the keys closes, never the session's window (window
+            #                        contract D6)
+        elif p in self.OVERLAYS:
             self.close_overlay(p)
         elif p == self.DOC and (wid := self.proc_standing()) is not None:
             self.close_proc(wid)   # the X on the session's title line while a process stands in: that process, never
             #                        the session (Q4: "closes the process (never the session)")
+        elif p == self.DOC:
+            self.flash("the session window stays: q quits")
         elif p == self.TREE:                         # the process tree: closed, as v closes it (v opens it again)
             if self.__dict__.get("sidebar"):
                 self.toggle_sidebar()
@@ -747,6 +757,20 @@ class PanesMixin:
             self.close_part(self.part_window(p) or p)   # torn off: its window closes, the part goes home closed
         elif p is not None and (said := self.pane_op("close", p)) not in ("closed", "back"):
             self.flash(said)
+
+    def group_keys(self) -> str:
+        """The member of the session window's group with the keys, or that had them last while another window has
+        them (the tree, a docked dialog, a process standing in for the boxes); DOC: the session's own boxes, or no
+        member."""
+        desk = self.desk()
+        mine = desk.win_of(self.DOC)
+        if mine is None or not mine.docked:
+            return self.DOC
+        for n in [self.front_child(), *reversed(self.__dict__.get("_recent") or [])]:
+            n = n or self.DOC
+            if desk.win_of(n) is mine:
+                return n
+        return self.DOC
 
     def pane_name(self, p: str) -> str:
         """A window's name in the window list and on a tab (a part window's: its part's; a process window's: its

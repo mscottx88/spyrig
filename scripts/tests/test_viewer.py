@@ -57,6 +57,20 @@ class Viewer(unittest.TestCase):
         self.assertIn("line 99", text)                    # follows the end
         self.assertIn("E VS Code", text)
 
+    def test_e_brings_a_viewer_a_clicked_window_covers_forward_with_the_keys(self):
+        """A window clicked after the viewer may cover it, the viewer staying open (window contract D2); e from there
+        opens it again in front, with the keys."""
+        dash, out = viewer_dash(self.root)
+        draw(dash, 120, 40)
+        for k in ("W", "x", "x", "esc"):                  # the session's window maximized: it can cover a dialog
+            dash.key(k)
+        dash.key("e"); draw(dash, 120, 40)
+        desk = dash.desk()
+        dash.front(""); draw(dash, 120, 40)               # the session's window raised after it, with the keys
+        self.assertEqual((dash.open_overlays(), desk.view[-1].on), (["viewer"], dash.DOC))
+        dash.key("e"); draw(dash, 120, 40)
+        self.assertEqual((desk.view[-1].on, dash.front_child()), ("viewer", "viewer"))
+
     def test_E_inside_opens_vs_code_with_that_file(self):
         dash, out = viewer_dash(self.root)
         dash.key("e"); draw(dash, 120, 40)
@@ -138,7 +152,7 @@ class Viewer(unittest.TestCase):
         self.assertGreaterEqual(wrapped.count("xxxxxxxxxx" * 8), 3)   # three rows of x
         self.assertIn("unwrap", wrapped)
 
-    def test_the_wheel_scrolls_and_the_close_mark_and_a_click_outside_close_it(self):
+    def test_the_wheel_scrolls_and_the_close_mark_closes_it_a_click_outside_does_not(self):
         dash, out = viewer_dash(self.root)
         dash.key("e")
         lines = draw(dash, 120, 40)
@@ -154,7 +168,10 @@ class Viewer(unittest.TestCase):
         self.assertIsNone(dash.__dict__.get("viewer"))
         dash.key("e")
         lines = draw(dash, 120, 40)
-        press(dash, lines, 60, 2)                          # the frame, outside the viewer
+        press(dash, lines, 60, 2)                          # the frame, outside the viewer: it stays open (D2)
+        self.assertIsNotNone(dash.__dict__.get("viewer"))
+        self.assertNotEqual(dash.overlay_name(), "viewer")   # (the window clicked has the keys)
+        dash.focus_pane("viewer"); dash.key("esc")
         self.assertIsNone(dash.__dict__.get("viewer"))
 
     def test_q_and_Esc_close_it_and_never_quit(self):

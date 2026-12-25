@@ -71,7 +71,9 @@ class HelpMixin:
         In a room of a few lines ↑↓ also scroll a line at a time through a row taller than the view and toward lines a
         move would jump past, and ↑ PgUp Home on the first row (↓ PgDn End on the last) scroll on to the table's end,
         so every line is reachable by the keys.
-        Any other key closes help, q too: q closes every open screen and quits only from the main screen."""
+        Esc, q and ? (its own key) close it: q closes every open screen and quits only from the main screen. Floating,
+        it ignores the other keys, as settings does (window contract D2); docked, it passes them back to the window
+        that had the keys, where they act."""
         s = self.help_search()
         before = s.q
         # a key ends a view the wheel or the scroll bar left (help_panel): the view follows the cursor again, unless
@@ -103,12 +105,13 @@ class HelpMixin:
             fold.difference_update(g for g, _ in groups)
             fold.update(groups[gi][0] for gi in foldi)
         if cur is None:
-            if k not in ("right", "enter"):            # any other key closes help, q too
+            if k not in ("right", "enter"):
                 if self.docked_dialog("help") and k not in ("?", "q", "Q"):
                     # docked, it stays (plan 4.6 [C20]): Esc gives the keys back, another key goes back and acts there
                     self.give_back("help")
                     return True if k == "esc" else self.take_key(k)
-                self.close_help()
+                if k in ("esc", "?", "q", "Q"):        # floating: these close it; a key it does not use does nothing
+                    self.close_help()
             return True
         was = self.__dict__.get("help_at")
         at = shown[2] if shown is not None else {}
@@ -214,8 +217,7 @@ class HelpMixin:
                 t = Group(self.search_line(srch, f"{hits if q.split() else total} of {total}"), Text(""), t)
             return t
         ud, lr = self.ic("updown"), self.ic("leftright")
-        # the footer's wording, as settings' and info's (fit_keys: the least useful dropped first, the Esc hint last;
-        # any other key closes help too, which the keys row says)
+        # the footer's wording, as settings' and info's (fit_keys: the least useful dropped first, the Esc hint last)
         if typing:
             parts = ["type to search", f"{ud} move", f"{self.ic('enter')} done"]
         elif searching:   # (Tab moves a row while a search shows its matches: no heading is a stop then)

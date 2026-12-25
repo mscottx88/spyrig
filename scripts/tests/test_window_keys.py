@@ -124,13 +124,13 @@ class Docked(unittest.TestCase):
                 self.assertEqual(dash.open_overlays(), [])
 
     def test_a_docked_dialog_says_esc_back_in_its_keys_row_and_its_footer(self):
-        """Its words follow: Esc gives the keys back ("Esc back", as a focused pane's), and help's "any other key"
-        goes back; floating, they close."""
+        """Its words follow: Esc gives the keys back ("Esc back", as a focused pane's), help's too; floating, Esc
+        closes it."""
         dash = dash_in()
         dash.key("?"); lines = draw(dash)
-        self.assertIn("any other key closes", plain(lines, len(lines) - 2))
+        self.assertIn("Esc close", plain(lines, len(lines) - 2))
         dash.desk().dock("help", dash.DOC, None, "right"); lines = draw(dash)
-        self.assertIn("any other key goes back", plain(lines, len(lines) - 2))
+        self.assertIn("Esc back", plain(lines, len(lines) - 2))
         x, y, w, h = dash._rects["help"]
         self.assertIn("Esc back", plain(lines, dash._ws[0] + y + h - 1))
         for name, key in (("settings", "o"), ("timeline", "H")):
@@ -167,8 +167,8 @@ class Docked(unittest.TestCase):
                 self.assertEqual(dash.open_overlays(), [])
 
     def test_a_docked_help_passes_a_key_it_does_not_use_back(self):
-        """[C20]: help closes on a key it does not use while it floats (the key is spent); docked, it stays, the keys
-        go back, and the key acts there."""
+        """[C20]: floating, help ignores a key it does not use (window contract D2); docked, it stays, the keys go
+        back, and the key acts there."""
         dash = docked_help(view="grid")
         dash.key("v"); draw(dash)
         # (v opens the tree with the keys: a window now, so the window with them, no longer "" with the
@@ -178,7 +178,7 @@ class Docked(unittest.TestCase):
         draw(dash)
         dash.key("?"); draw(dash)
         dash.key("v")
-        self.assertEqual((dash.sidebar, dash.open_overlays()), (False, []))
+        self.assertEqual((dash.sidebar, dash.open_overlays(), dash.front_window()), (False, ["help"], "help"))
 
     def test_a_docked_info_stays_behind_the_box_it_zooms_into(self):
         dash = dash_in()

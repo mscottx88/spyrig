@@ -6,6 +6,14 @@ from spyrig.windows_base import MIN_W, MIN_H, EPS, BAR_W, BAR_H, SLIP, LEFT, RIG
     over, Win
 
 
+# The workspace's top rows: rows 0 and 1, where the pointer maximizes or opens the layouts bar (BAR_ROWS), and row 2,
+# the rest of the session window's top band (TOP_ROWS). A title drag of a floating window that starts in them moves it
+# sideways or a row down there: the top edge counts only once the pointer has left rows 0 and 1, and a dock into a
+# window's top band only once it has left rows 0 to 2 (window contract G9, G10). A docked or maximized window grabbed
+# there comes off under the pointer, and the top edge maximizes it again at once, as in Windows.
+BAR_ROWS, TOP_ROWS = 2, 3
+
+
 class DeskDragMixin:
     """Part of windows.Desk: methods only; the state is the Desk's own (Desk.__init__)."""
 
@@ -164,6 +172,8 @@ class DeskDragMixin:
         tab = self.tab_at(w, x) if g == "tab" else None
         self.drag = {"win": w, "grip": "move" if g == "tab" else g, "x": x, "y": y, "rect": list(w.base), "tab": tab,
                      "moved": False, "before": self._snapshot()}
+        if w.free is not None and not (w.dock or w.max):           # floating: the top rows' edge waits (TOP_ROWS)
+            self.drag.update(edge=y < BAR_ROWS, band=y < TOP_ROWS)
         return "grab"
 
     def right(self, x: int, y: int) -> bool:
@@ -196,14 +206,8 @@ class DeskDragMixin:
                     w.on = next(p for p in w.tabs if p != d["tab"])
                 d["win"] = w = Win([d["tab"]], free=[max(0, d["x"] - 4), y, ww, hh])
                 self._settle()
-            elif w.dock or w.max or (w.flows and w.base[2] >= self.W and w.base[3] >= self.H):
-                # a docked one comes off at its old size, one filling the area (maximized, or alone in the view's
-                # layout) at a loose one: else it could not move at all
-                ww, hh = (w.free or self._loose(w))[2:]
-                ww, hh = min(self.W, max(MIN_W, ww)), min(self.H, max(MIN_H, hh))
-                w.dock, w.max, w.free = None, False, [max(0, d["x"] - ww // 2), d["y"], ww, hh]
             else:
-                w.free = list(w.base)
+                self._come_off(w, d["x"], d["y"])
             self._keep(w)
             self.raise_(w)
             d["rect"] = list(w.base)
@@ -225,6 +229,17 @@ class DeskDragMixin:
         self._keep(w)
         self.raise_(w)
 
+    def _come_off(self, w: Win, x: int, y: int) -> None:
+        """A window about to move floats: a docked one comes off at its old size, one filling the area (maximized, or
+        alone in the view's layout) at a loose one, else it could not move at all; its title at row y, its middle at
+        column x (a drag's pointer). One already floating stays where it is."""
+        if w.dock or w.max or (w.flows and w.base[2] >= self.W and w.base[3] >= self.H):
+            ww, hh = (w.free or self._loose(w))[2:]
+            ww, hh = min(self.W, max(MIN_W, ww)), min(self.H, max(MIN_H, hh))
+            w.dock, w.max, w.free = None, False, [max(0, x - ww // 2), y, ww, hh]
+        else:
+            w.free = list(w.base)
+
     def _loose(self, w: Win) -> list:
         """The rect a window with no place of its own floats at: as it is, at most three fifths of the area."""
         x, y, ww, hh = w.base
@@ -239,6 +254,10 @@ class DeskDragMixin:
             self.cancel()
             return True
         x, y = max(0, min(self.W - 1, x)), max(0, min(self.H - 1, y))
+        if y >= BAR_ROWS:                                          # out of the top rows: their edges count from now on
+            d["edge"] = False
+        if y >= TOP_ROWS:
+            d["band"] = False
         dx, dy = x - d["x"], y - d["y"]
         if not d["moved"]:
             if abs(dx) < (SLIP if d["grip"] == "move" else 1) and not dy:   # a hand's slip during a click moves nothing
@@ -269,23 +288,30 @@ class DeskDragMixin:
 
     def _aim(self, w: Win, x: int, y: int) -> None:
         """What a drop here would do: `hover`, and whether the layouts bar is open. A dialog aims as any window does;
-a group is never stacked and nothing stacks onto one."""
+a group is never stacked and nothing stacks onto one. A drag of a floating window that started in the top rows and has
+not left them (BAR_ROWS, TOP_ROWS) neither maximizes, opens the bar, stacks onto a label on the top row, nor docks into
+a top band; the frame's side edges and corners still count."""
+        d = self.drag or {}
+        top, band = bool(d.get("edge")), bool(d.get("band"))
         onto = None
         for v in reversed(self.view):
             if v is not w and v.rect[0] <= x < v.rect[0] + v.rect[2] and v.rect[1] <= y < v.rect[1] + v.rect[3]:
                 title = self.grip(v, x, y) in ("move", "tab") and not v.members and not w.members
-                if title and (y > 0 or self.tab_at(v, x) is not None):   # at the very top only a label: the rest maximizes
-                    onto = v
+                if title and (y > 0 or (not top and self.tab_at(v, x) is not None)):   # at the very top only a label:
+                    onto = v                                       # the rest maximizes (a drag along the top row from
+                    #                                                there: neither, it moves sideways)
                 break
         zone, box = self.zone(x, y), self.bar(w)
+        if top and zone == "max":
+            zone = None
         side = zone is not None and zone != "max"
-        inside = box is not None and box[0] <= x < box[0] + box[2] and not side and \
+        inside = not top and box is not None and box[0] <= x < box[0] + box[2] and not side and \
             (y == 0 or (y == 1 and onto is None) or (self.fly is not None and y <= box[1] + box[3]))
         self.fly = {"win": w, "pick": None} if inside else None
         self.hover = self.bar_zone(w, x, y) if inside and y > 0 else onto if onto is not None and not side else zone
         if self.hover is None and not inside:                      # another window's edge band: docks into it
             dz = self.dock_zone(x, y, exclude=w)
-            if dz is not None and self.preview_dock(w.on, *dz) is not None:
+            if dz is not None and not (band and dz[2] == "top") and self.preview_dock(w.on, *dz) is not None:
                 self.hover = ("dock", *dz)
 
     def _shift(self, d: dict, dx: int, dy: int) -> None:

@@ -347,8 +347,11 @@ def a_dialog_over_panes(disk, a):
     same((a.frame(" sessions ") or (0, 0))[1], f[1] + 2, "it follows the pointer down to")
     x = was["process tree"][0] + was["process tree"][2] - 1
     a.drag((x, 5), (x + 4, 5), (x + 8, 5))
-    same(a.frame(" sessions "), None, "a press on a border behind closes it")
-    same(frames(a, SIDE), was, "and does nothing else")
+    yes(a.frame(" sessions "), "a press on a border behind closes it (window contract D2: it stays open)")
+    same(frames(a, SIDE)["process tree"], was["process tree"], "the first press on a window behind only focuses it")
+    a.key("s", "esc")                      # its key brings it the keys back, Esc closes it
+    same(a.frame(" sessions "), None, "s then Esc do not close it")
+    same(frames(a, SIDE), was, "and nothing else changed")
     a.key("?")
     yes(a.frame(" help "), "?")
     a.key("esc")

@@ -275,8 +275,9 @@ def hint_pieces(meaning: str, key: str, what: str, icons: str = "symbols") -> li
     return out
 
 
-# a docked dialog's keys row (plan 4.6): its Esc gives the keys back, and a key help does not use goes back and acts
-DOCKED_HINTS = {("", "Esc", "close"): ("", "Esc", "back"), ("", "any other key", "closes"): ("", "any other key", "goes back")}
+# a docked dialog's keys row (plan 4.6): its Esc gives the keys back (docked help passes a key it does not use back
+# too, where it acts)
+DOCKED_HINTS = {("", "Esc", "close"): ("", "Esc", "back")}
 
 
 def screen_key_hints(screen: str, icons: str = "symbols", width: int | None = None,

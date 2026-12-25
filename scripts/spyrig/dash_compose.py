@@ -26,7 +26,7 @@ class ComposeMixin:
         """The - □ X of a window w cells wide, as its top border carries them (windows.buttons says where; the border's
         own space is the last cell), while the mouse is on: minimize, maximize (❐ restore while it is maximized or fills
         the workspace, as the session's alone does), close. A narrow one drops - first, then □, the X last.
-        close=False: a window that is never closed (the session's) has - and □ only."""
+        close=False: a window that is never closed (the session's, while it hosts no member) has - and □ only."""
         if not self.mouse_on():
             return None
         names, held = tuple(windows.buttons(0, w, close)), self.held_button()
@@ -226,7 +226,7 @@ class ComposeMixin:
         home = (desk.member_rects.get(self.DOC) if dw is not None and dw.docked else None) or \
             (tuple(dw.rect) if dw is not None else (0, 0, W, H))
         self._doc_home = home   # (W u: a pane under this row has a label, so it can go)
-        lay = self.doc_layout(ns, home)
+        lay = self.doc_layout(ns, home, dw.rect[1] if dw is not None else None)
         # (a window docked into it and maximized there, or one standing in for it, hides its panes: none drawn, none to click)
         shown = lay.panes if dw is not None and not (dw.docked and self.group_hides(dw, self.DOC)) else {}
         self._rects = {**shown, **{w.on: tuple(w.rect) for w in desk.view if w.on != self.DOC},
@@ -412,8 +412,8 @@ class ComposeMixin:
                 fcrop = c
             crops.append((rect, c))
         title, forms, lit = self.window_title(host, ns)
-        buttons = self.window_buttons(host, WW, close=desk.closable(w))   # (the session's: only while a process
-        #                                                                     stands in, its X closing that process)
+        buttons = self.window_buttons(host, WW, close=desk.closable(w))   # (the session's: only while it hosts a
+        #                                                                     member, its X closing the one with the keys)
         return Workspace(crops, self.base, post=self.window_finish(host, title, forms, lit, labels, buttons, span[1],
                                                                    start=span[0])), boxes
 

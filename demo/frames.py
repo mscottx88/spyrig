@@ -121,13 +121,15 @@ SCENES = [
     ("menu-view", ["right", "down"], "→ ↓", "← → go menu to menu, ↑↓ item to item; Esc closes", 2.4),
     # The session's window is a window too: it opens maximized,
     # and window mode's commands act on it alone as on one of several: x restores it, Ctrl+arrows dock it at a side of
-    # the frame, Ctrl+up maximizes it; z undoes each step.
+    # the frame, Ctrl+up maximizes it, the arrows move it a step; z undoes each step.
     ("windows", ["esc", "W"], "W",
      "Everything is a pane of the session's window, opened maximized. W: window mode, for the window with the keys", 3.0),
     ("windows-tile", ["x"], "x", "x restores it to a window that moves and sizes like any other; x again maximizes it", 3.0),
+    ("windows-move", ["right", "right", "down"], "→ → ↓",
+     "In window mode the arrows move it a step: two columns, one row; window mode stays on", 2.8),
     ("windows-snap", ["ctrl_left"], "Ctrl+←", "Ctrl+← → dock the window at a side of the frame…", 2.8),
     ("windows-fill", ["ctrl_up"], "Ctrl+↑", "…Ctrl+↑ maximizes it", 2.4),
-    ("windows-undo", ["z", "z", "z", "esc"], "z z z Esc", "z undoes, step by step. A layout you keep is saved", 2.4),
+    ("windows-undo", ["z"] * 6 + ["esc"], "z … z Esc", "z undoes, step by step. A layout you keep is saved", 2.4),
     # (Messages: rise, the default)
     ("message", ["W", "w", "esc"], "W w",
      "What a key did rises from above the window list and fades: here W w, as the session's window stays", 2.4),

@@ -94,8 +94,8 @@ class Lines(unittest.TestCase):
     def test_no_double_line_between_parts_in_the_sidebar_grid_and_zoom(self):
         """Every pair of parts that touch shares one line (their rects overlap by it), and no two lines run side by
         side anywhere in the workspace: no two neighboring columns are both lines over three rows, no two neighboring
-        rows both lines over six cells (but the grid's title line and the boxes' label line under it: open question
-        3's hang)."""
+        rows both lines over six cells (but the grid's title line and the boxes' label line under it, beside the
+        sidebar too: open question 3's hang)."""
         for theme, icons in ALL_LOOKS:
             for view, make in VIEWS:
                 dash = make(theme=theme, icons=icons)
@@ -121,8 +121,8 @@ class Lines(unittest.TestCase):
                                 run = run + 1 if r[x] in vert and r[x + 1] in vert else 0
                                 self.assertLess(run, 3, f"two lines side by side at column {x}:\n" + "\n".join(grid))
                         for k in range(len(grid) - 1):
-                            if view == "grid" and k == 0:
-                                continue
+                            if view in ("grid", "side") and k == 0:   # (the sidebar's boxes hang there too: its
+                                continue                                 # title's forms no longer cover it beside ✕)
                             run = 0
                             for x in range(W):
                                 run = run + 1 if grid[k][x] in horiz and grid[k + 1][x] in horiz else 0
@@ -193,9 +193,10 @@ class Lines(unittest.TestCase):
 
 
 class TitleLine(unittest.TestCase):
-    def test_the_title_line_has_the_session_title_and_the_listings_forms_and_no_x(self):
+    def test_the_title_line_has_the_session_title_and_the_listings_forms_and_an_x_only_with_a_member(self):
         """open question 5's default: the main session's forms (the sidebar leaves them as they are). - and +
-        only: the session window is never closed (no ✕ until several sessions)."""
+        only while the session window is alone: it is never closed (no ✕ until several sessions, window contract
+        D1); with the tree docked in it as the sidebar the group's ✕ closes the member with the keys (D6)."""
         for theme, icons in ALL_LOOKS:
             for view, make in VIEWS[:2]:
                 with self.subTest(theme=theme, icons=icons, view=view):
@@ -207,9 +208,12 @@ class TitleLine(unittest.TestCase):
                     flat = lambda t: "".join(t.split())   # (a wide glyph's second cell reads as a space)
                     self.assertTrue(any(flat(f.plain) in flat(row) for f in dash.top_forms(n)), row)   # the fullest that fits
                     raw = cells(lines, dash._ws[0])
-                    for name, (a, b) in windows.buttons(0, 160, close=False).items():   # alone, filling: restore
-                        self.assertEqual(raw[a:b].strip(), "-" if name == "min" else max_glyph(dash, True))
-                    self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)), "")   # nothing after it
+                    member = view == "side"
+                    for name, (a, b) in windows.buttons(0, 160, close=member).items():   # filling: restore
+                        self.assertEqual(raw[a:b].strip(), {"min": "-", "max": max_glyph(dash, True)}.get(name,
+                                                                                 d.icon("close", icons)))
+                    self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)),     # alone: nothing after it
+                                     d.icon("close", icons) if member else "")
                     self.assertEqual(hit_at(lines, 40, dash._ws[0]).get("hit") if dash.mouse_on() else None,
                                      ("wtitle", dash.DOC) if dash.mouse_on() else None)
 
@@ -419,9 +423,9 @@ class Buttons(unittest.TestCase):
                         if y != y0:
                             self.assertNotEqual(got, ("-", "+"), f"{p}: {row}")
                     self.assertEqual(title_row(dash, lines).count("-  +"), 1)
-                    if view == "zoom":   # a process window's own ✕ closes it (redesign phase 2); the session's has none
-                        self.assertIn(f"+  {close}", title_row(dash, lines))
-                    else:
+                    if view != "grid":   # a process window's own ✕ closes it (redesign phase 2); the group's
+                        self.assertIn(f"+  {close}", title_row(dash, lines))   # the member with the keys (D6)
+                    else:                # the session's alone has none (D1)
                         self.assertNotIn(f"+  {close}", title_row(dash, lines))
         dash = dash_in()
         dash.key("o")
@@ -468,7 +472,8 @@ class Docked(unittest.TestCase):
                         row = btn(dash, row)
                         self.assertEqual(row.count("-  +"), 1)
                         self.assertGreater(row.index("-  +"), hx)
-                        self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)), "")   # no ✕
+                        self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)),   # the group's ✕:
+                                         d.icon("close", icons))                              # its member's (D6)
                         for k in range(y0 + 1, y0 + hh - 1):
                             r = cells(lines, k)
                             self.assertIn(r[hx], lines_of(dash), f"row {k}: {r}")
@@ -563,15 +568,16 @@ class Press(unittest.TestCase):
         self.assertEqual(dash.__dict__.get("_parts") or {}, {})
         self.assertIn("b2", dash._rects)
 
-    def test_window_buttons_on_every_title_line_none_past_a_floating_dialog_with_the_keys(self):
-        """- + ✕ act on every window's title line (Desk.grip says where); while a floating dialog has the keys, a press
-        on another window's closes the dialog and does nothing else; with the dialog docked, they act."""
+    def test_window_buttons_on_every_title_line_act_past_a_floating_dialog_with_the_keys(self):
+        """- + ✕ act on every window's title line (Desk.grip says where), whichever has the keys: while a floating
+        dialog has them, a press on another window's acts there and the dialog stays open (window contract D2); with
+        the dialog docked, they act on the group. (The tree docked as the sidebar: the session's ✕ is drawn, D6.)"""
         dash = side_dash(); dash.key("?")
         lines = draw(dash)
-        y0, mx = dash._ws[0], (lambda a: (a[0] + a[1]) // 2)(windows.buttons(0, 160, close=False)["min"])
-        press(dash, lines, mx, y0)                                         # the session's -: help closes, nothing else
+        y0, mx = dash._ws[0], (lambda a: (a[0] + a[1]) // 2)(windows.buttons(0, 160)["min"])
+        press(dash, lines, mx, y0)                                         # the session's -: minimized, help stays
         draw(dash)
-        self.assertEqual((dash.open_overlays(), windows_of(dash)), ([], {dash.DOC: "auto"}))
+        self.assertEqual((dash.open_overlays(), dash.desk().minimized[0].on), (["help"], dash.DOC))
         dash, lines = docked()
         y0 = dash._ws[0]
         press(dash, lines, mx, y0)                                         # the group's -: minimized
@@ -582,15 +588,17 @@ class Press(unittest.TestCase):
         press(dash, lines, (a + b) // 2, y0 + y)                           # a dialog's own ✕
         self.assertNotIn("settings", dash.open_overlays())
 
-    def test_a_docked_dialog_stays_on_a_click_outside_a_floating_one_closes(self):
+    def test_a_dialog_floating_or_docked_stays_on_a_click_outside_it_and_the_keys_move(self):
+        """A click outside a dialog gives the clicked window the keys and leaves the dialog open, floating (window
+        contract D2) or docked alike."""
         dash = side_dash()
-        had = dash.active_pane()
         dash.key("?")
         lines = draw(dash)
         cx, cy = 1, dash._ws[0] + 2                                        # the tree's, left of help (it is big)
         self.assertLess(cx, dash._rects["help"][0])
         press(dash, lines, cx, cy)
-        self.assertEqual((dash.open_overlays(), dash.active_pane()), ([], had))   # closed, and nothing else
+        self.assertEqual((dash.open_overlays(), dash.active_pane()), (["help"], "tree"))  # it stays; the keys move
+        # (the session's window flows here, under every floating window; maximized, as it opens, it comes in front)
         dash, lines = docked()
         press(dash, lines, cx, cy)
         self.assertEqual((dash.open_overlays(), dash.active_pane()), (["help"], "tree"))  # it stays; the keys move

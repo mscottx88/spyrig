@@ -20,7 +20,7 @@
     "info": "The info screen lists background tasks, workflow runs and monitors, with the output of the one you select.",
     "settings": "Settings are searchable too. | Change a value, and the dashboard behind it changes as you watch.",
     "themes": "There are thirteen themes, | from retro terminals to modern palettes, | and even a light one for bright rooms.",
-    "windows": "Every box is a pane of one window, | and that window is a window like any other: restore it, dock it at a side, maximize it. | Drag the line between two panes to resize them, or a pane's name to dock it at a side. | And the menus hold every command.",
+    "windows": "Every box is a pane of one window, | and that window is a window like any other: restore it, dock it at a side, maximize it, | or move it a step with the arrows. | Drag the line between two panes to resize them, or a pane's name to dock it at a side. | And the menus hold every command.",
     "messages": "When a key does something, | a short message rises above the window list, | and fades away. | In settings, it can be a toast or a marquee instead.",
     "help": "If you forget a key, press the question mark. | Help opens on any screen.",
     "record": "You can record the screen, too, | and the play option shows it again. | This film was made from a recording of the dashboard itself.",

@@ -289,10 +289,14 @@ class Beside(unittest.TestCase):
         self.assertEqual((dash.sel, dash.front_window()), ("a1", ""))
         self.assertIn("a1", dash._rects)
 
-    def test_v_closes_the_tree_and_the_process_stays_esc_then_brings_the_boxes(self):
+    def test_view_process_tree_closes_the_tree_and_the_process_stays_esc_then_brings_the_boxes(self):
+        # (the key v did this from the process; it is the tree's key, so it does nothing there now: window contract
+        # C12, G5)
         dash = self.drilled()
         wid = dash.proc_wid("b2")
         dash.key("v"); draw(dash)
+        self.assertTrue(dash.sidebar)
+        dash.menu_do(("main", "v")); draw(dash)
         desk = dash.desk()
         self.assertFalse(dash.sidebar)
         self.assertEqual(standing(dash), wid)
@@ -497,7 +501,14 @@ class Answers(unittest.TestCase):
                 self.assertIsNone(standing(dash))
                 self.assertEqual(dash.proc_windows(), [])
                 self.assertIn(dash.DOC, dash.desk().member_rects, "the session's window stays, the boxes back")
-                self.assertNotIn(dash.ic("close"), plain(lines, dash._ws[0]), "no X on it again")
+                # (hosting the tree it keeps its X, the group's: the member with the keys closes, D6)
+                self.assertIn(dash.ic("close"), plain(lines, dash._ws[0]), "the group's X")
+                self.assertEqual(dash.front_window(), dash.TREE, "the keys back on the tree")
+                self.assertTrue(press(dash, lines, first, y))
+                lines = draw(dash)
+                self.assertFalse(dash.sidebar, "the X again: the tree, the member with the keys")
+                self.assertIsNotNone(dash.desk().win_of(dash.DOC), "the session's window stays")
+                self.assertNotIn(dash.ic("close"), plain(lines, dash._ws[0]), "alone: no X (D1)")
 
 
 from test_saved_layouts import Base as SavedBase, SHAPES, NOW   # noqa: E402
@@ -551,16 +562,18 @@ class KeysRow(unittest.TestCase):
         self.assertEqual(dash.screen_name(), "process:tree:detail")
         dash.key("esc"); draw(dash)                     # Esc in the details: its listing
         self.assertEqual(dash.screen_name(), "process:tree")
-        dash.key("v"); draw(dash)                       # the tree closed, the process still in the boxes' place
-        self.assertEqual(dash.screen_name(), "process")
+        dash.key("v"); draw(dash)                       # v, the tree's key: nothing from the process (C12, G5)
+        self.assertEqual(dash.screen_name(), "process:tree")
+        dash.menu_do(("main", "v")); draw(dash)         # View > Process tree: the tree closed, the process still in
+        self.assertEqual(dash.screen_name(), "process")   # the boxes' place
         dash.key("esc"); draw(dash)
         self.assertEqual(dash.screen_name(), "grid")
 
-    def test_the_rows_say_where_esc_and_tab_go_and_v_hides_the_tree(self):
-        for screen, want, never in (("process:tree", ("Esc boxes", "Tab next", "v hide tree", "W windows", "q close"),
-                                     ("Esc back", "Tab details")),
-                                    ("process:tree:detail", ("Esc back", "Tab next", "v hide tree", "W windows"),
-                                     ("Tab listing",)),
+    def test_the_rows_say_where_esc_and_tab_go_and_leave_v_to_the_tree(self):
+        for screen, want, never in (("process:tree", ("Esc boxes", "Tab next", "W windows", "q close"),
+                                     ("Esc back", "Tab details", "v hide tree")),
+                                    ("process:tree:detail", ("Esc back", "Tab next", "W windows"),
+                                     ("Tab listing", "v hide tree")),
                                     ("tree:process", ("Esc process", "W windows", "w/! waiting", "q quit"), ("Esc boxes",))):
             with self.subTest(screen=screen):
                 row = " · ".join(f"{k} {what}" for _i, k, what in d.KEY_SCREENS[screen])

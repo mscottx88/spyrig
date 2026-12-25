@@ -22,8 +22,9 @@ class MouseMixin:
 
     def mouse(self, ev: "Mouse") -> bool:
         """A mouse event, matched against the frame on screen (ev.hit: hit_at). Left press: a button (button_at), which
-        acts when it is let go; outside the dialog that has the keys: closes it; a title or border or content: its
-        window gets the keys and click() acts (a drag of the title or border may follow: mouse_hold). The same target again within DOUBLE_CLICK: what Enter does there. Other
+        acts when it is let go; a title or border or content: its window gets the keys and click() acts (a drag of the
+        title or border may follow: mouse_hold); a window without the keys, a floating dialog's too, only comes to the
+        front with them (back_press). The same target again within DOUBLE_CLICK: what Enter does there. Other
         buttons do nothing (the layouts are W a and Window > Layouts…). The wheel scrolls the window under the pointer
         (mouse_wheel). Everything here has a key too. A press while the / filter is typed keeps it (as Enter) and then
         acts; the wheel leaves it typing."""
@@ -63,27 +64,27 @@ class MouseMixin:
             if did == "done":
                 self.after_desk()
                 return True
-        # who gets a press, the first that matches (plan 4.8): a button; a click outside the floating dialog with the
-        # keys; a scroll bar; a label; a window's title line; its outer border (while it can be resized); a line
-        # between two members or two parts; content
+        # who gets a press, the first that matches (plan 4.8): a button; a scroll bar (on a window without the keys:
+        # that window to the front, nothing scrolled); a label; a window's title line; its outer border (while it can
+        # be resized); a line between two members or two parts; content. A click outside a floating dialog is one of
+        # these on the window clicked, which comes in front of the dialog with the keys; the dialog stays open behind
+        # it (window contract D2)
         if (b := self.button_at(ev)) is not None:  # acts when it is let go (button_up)
             self.btn, self.held, self._click = {"id": b, "on": True}, None, None
             if b[0] == "pane" and b[2] != self.DOC and b[1] == "max":   # (its - or ✕ leave the keys where they are: a
                 self.focus_pane(b[2])                  # back window given them came back at the next frame, minimized)
             return True
-        desk, ov = self.desk(), self.overlay_name()
+        desk = self.desk()
         over = desk.hit(*at) if at is not None else None
-        fw = self.floating_keys()
-        if fw is not None and (over is None or over[0] is not fw):   # outside the floating dialog with the keys:
-            self.close_overlay(ov)                                    # closes it and does nothing else (a docked one
-            return True                                               # stays)
-        if "bar" in hit:                           # a scroll bar, before moving or resizing its window
-            return self.bar_press(ev, *hit["bar"])
         if over is None:
-            return self.click(ev)
+            return self.bar_press(ev, *hit["bar"]) if "bar" in hit else self.click(ev)
         w, grip = over
         session = w.on == self.DOC or self.DOC in w.docked
         back = w is not self.keys_win()            # a window without the keys (a docked group is one window)
+        if "bar" in hit:                           # a scroll bar, before moving or resizing its window
+            if back:
+                return self.back_press(at, w)      # (a first click only focuses: nothing scrolled)
+            return self.bar_press(ev, *hit["bar"])
         if "label" in hit:
             return self.label_press(ev, at, hit["label"], back)
         if at[1] == w.rect[1] and grip in ("move", "tab", "TL", "TR"):   # its title line
@@ -130,13 +131,6 @@ class MouseMixin:
             m = self.proc_standing() or self.DOC
         self.focus_pane(m)
 
-    def floating_keys(self):
-        """The floating dialog that has the keys (its Win), None: none has (plan 4.6: only a floating one closes on a
-        click outside, and keeps the other windows' buttons from acting)."""
-        ov = self.overlay_name()
-        w = self.desk().win_of(ov) if ov is not None else None
-        return w if w is not None and self.desk().floating_dialog(w) else None
-
     def window_press(self, ev: "Mouse", at: tuple, w, back: bool = False) -> bool:
         """A press the Desk takes: a window's title (a drag moves it), a tab, an edge (a drag resizes it), or its
         content (its keys, then click(); `back`: the window had not the keys, so only them)."""
@@ -178,14 +172,10 @@ class MouseMixin:
         over = desk.hit(*at) if at is not None and not desk.fly and not desk.assist else None
         if over is None or not self.mouse_on():
             return None
-        # every window has - + X on its title line, where windows.buttons puts them (the session's has no X: it is
-        # never closed); a part has none. While a floating dialog has the keys,
-        # only its own act: a press elsewhere closes it (plan 4.8)
+        # every window has - + X on its title line, where windows.buttons puts them (the session's alone has no X: it
+        # is never closed); a part has none. Every window's act, whichever has the keys (window contract D5)
         w, grip = over
-        if grip not in ("min", "max", "close"):
-            return None
-        fw = self.floating_keys()
-        return ("pane", grip, w.on) if fw is None or fw is w else None
+        return ("pane", grip, w.on) if grip in ("min", "max", "close") else None
 
     def held_button(self) -> tuple | None:
         """The button drawn pressed."""
@@ -209,7 +199,8 @@ class MouseMixin:
                 self.desk().command("M")
         elif kind == "win":                        # the status bar's window list
             self.list_click(arg[0])
-        elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home
+        elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home,
+            #                                            a group's closes its member with the keys (close_pane)
             self.close_pane(arg[1])
         else:                                      # - and □ / ❐: the session's too, alone (❐ restores it to a window)
             self.flash(self.desk().command("m" if arg[0] == "min" else "x", arg[1]) or "")

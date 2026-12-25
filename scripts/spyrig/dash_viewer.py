@@ -87,6 +87,7 @@ class ViewerMixin:
         n = (self.__dict__.get("_ns") or {}).get(sel)
         fv = self.open_viewer_file(path, "")
         self.viewer["what"] = ("transcript · " if fv.transcript else "output · ") + (n.title if n is not None else str(sel or ""))
+        self.front("viewer")   # (a window clicked after it may cover it, window contract D2: e brings it forward)
 
     def open_viewer_file(self, path, what: str) -> "FileView":
         """The viewer on `path`, titled `what` (its kind and the process's name), following its new lines: as e opens

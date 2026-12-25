@@ -167,6 +167,7 @@ class Tick(unittest.TestCase):
         frame(idle)
         self.assertEqual(idle.animator().drawn, {"comet"})               # the focus comet: on the selected box always
         idle.a.anim_comet = False
+        idle.a.anim_title = False                                        # (its random due time wakes the loop too)
         frame(idle)
         self.assertEqual(idle.animator().drawn, set())
         self.assertIsNone(idle.frame_tick())                             # nothing moves: no tick, not polling

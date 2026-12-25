@@ -60,9 +60,10 @@ SCENES = [
      [(0.2, "esc"), (0.9, "o"), (1.6, "/"), (2.1, ("text", "style")), (3.6, "enter"), (4.4, "right"), (5.2, "right"),
       (6.2, "down"), (6.8, "right"), (7.6, "right")]),
     ("themes", "Thirteen themes", 12.0, [(0.0, "esc"), (0.2, "esc"), (0.4, "esc"), (1.4, ("theme-run", 13))]),
-    ("windows", "Every box is a pane; the menus hold every command", 9.5,
-     [(0.6, "W"), (1.6, "v"), (3.0, "z"), (3.6, "ctrl_left"), (5.0, "ctrl_up"), (6.2, "z"), (6.5, "z"), (6.8, "esc"), (7.4, "f10"),
-      (8.2, "right"), (9.2, "esc")]),
+    # in window mode the arrows move the window a step; z undoes each move as one step
+    ("windows", "Every box is a pane; the menus hold every command", 10.5,
+     [(0.6, "W"), (1.6, "v"), (3.0, "z"), (3.6, "ctrl_left"), (4.6, "ctrl_up"), (5.4, "right"), (5.8, "right"), (6.2, "down"),
+      (7.0, "z"), (7.2, "z"), (7.4, "z"), (7.6, "z"), (7.8, "z"), (8.1, "esc"), (8.6, "f10"), (9.4, "right"), (10.2, "esc")]),
     # (Messages: rise, the default): W w says the session's window stays
     ("messages", "What a key did rises and fades", 5.0, [(0.8, "W"), (1.6, "w"), (2.2, "esc")]),
     ("help", "Help, on any screen", 4.5, [(0.6, "?"), (2.0, "next"), (3.0, "next")]),

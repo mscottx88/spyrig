@@ -99,7 +99,8 @@ class StaticCostsNoTick(unittest.TestCase):
     def test_a_static_gradient_adds_no_tick_with_motion_off_or_on_and_nothing_moving(self):
         for motion in ("off", "reduced", "full"):
             with self.subTest(motion=motion):
-                dash = gradient_dash(motion=motion, anim_comet=False)
+                # (the title name off: its random due time wakes the loop too, and that is no gradient's tick)
+                dash = gradient_dash(motion=motion, anim_comet=False, anim_title=False)
                 con = frame(dash, color="truecolor")
                 self.assertIn("38;2;", con.export_text(styles=True))
                 self.assertEqual(dash.animator().drawn, set())

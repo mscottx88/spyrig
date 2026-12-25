@@ -333,7 +333,8 @@ class Helpers(unittest.TestCase):
         self.assertEqual(dash.picker["i"], 1)                                  # the list is untouched
         self.assertTrue(dash.key("down")); self.assertTrue(dash.help)          # ↓ ↑ PgUp PgDn scroll it (track F)
         self.assertTrue(dash.key("left")); self.assertTrue(dash.help)          # ← → fold its groups
-        self.assertTrue(dash.key("x")); self.assertFalse(dash.help)            # any other key closes help only
+        self.assertTrue(dash.key("x")); self.assertTrue(dash.help)             # a key it does not use: nothing (D2)
+        self.assertTrue(dash.key("esc")); self.assertFalse(dash.help)          # Esc closes help only
         self.assertIsNotNone(dash.picker); self.assertEqual(dash.picker["i"], 1)
         dash.key("?"); self.assertTrue(dash.key("q")); self.assertFalse(dash.help)   # q closes help (the navigation model)
         dash = _settings_dash(); _proc_window(dash)                         # and over zoom (a process window)
@@ -1022,10 +1023,12 @@ class Settings(unittest.TestCase):
         dash.preview_session = lambda tasks: None
         dash.key("o"); self.assertIsNone(dash.settings); self.assertIsNotNone(dash.picker)
         dash = _settings_dash(); dash.help = True
-        dash.key("o"); self.assertFalse(dash.help); self.assertIsNone(dash.settings)   # o only closed help
+        dash.key("o"); self.assertTrue(dash.help); self.assertIsNone(dash.settings)    # floating help ignores o (D2)
+        dash.key("esc"); self.assertFalse(dash.help)
         dash.key("o"); dash.key("down")
         dash.key("?"); self.assertTrue(dash.help)
-        dash.key("x"); self.assertFalse(dash.help)
+        dash.key("x"); self.assertTrue(dash.help)
+        dash.key("esc"); self.assertFalse(dash.help)
         self.assertEqual((dash.settings["i"], dash.settings.get("head"), dash.settings_searching()), (1, None, False))   # back to it
 
     def test_up_down_select_a_row_and_stop_at_the_ends_tab_wraps(self):

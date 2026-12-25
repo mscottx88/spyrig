@@ -118,7 +118,8 @@ class HelpFolding(unittest.TestCase):
         dash.key("-"); self.assertEqual(dash._help_fold, {g for g, _ in dash.help_groups()})
         dash.key("="); self.assertEqual(dash._help_fold, set())
         self.assertTrue(dash.help)
-        dash.key("x"); self.assertFalse(dash.help)
+        dash.key("x"); self.assertTrue(dash.help)                    # floating, it ignores a key it does not use
+        dash.key("esc"); self.assertFalse(dash.help)
         dash.key("?"); self.assertTrue(dash.key("q")); self.assertFalse(dash.help)   # q closes help, never quits from it
 
     def test_down_moves_the_cursor_row_to_row_and_the_view_follows_it(self):

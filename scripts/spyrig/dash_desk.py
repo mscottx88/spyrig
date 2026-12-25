@@ -104,7 +104,8 @@ class DeskMixin:
 
     def docked_dialog(self, name: str) -> bool:
         """A dialog that is placed: docked into a window, at a frame edge, tiled or stacked (plan 4.6). It stays on
-        Esc and a click outside; a floating one closes."""
+        Esc (which gives the keys back) and passes back a key help does not use; a floating one closes on Esc and
+        ignores such a key (window contract D2)."""
         desk = self.desk()
         w = desk.win_of(name)
         return w is not None and not desk.floating_dialog(w)
@@ -149,7 +150,7 @@ class DeskMixin:
     # a maximized MDI window's is; the frame's sides run its whole height and its lines meet them in tees)
 
     def desk(self) -> "windows.Desk":
-        """The child windows: this session's (never closed: no X; the host of any group that holds it), the dialogs over
+        """The child windows: this session's (never closed; the host of any group that holds it, whose X closes the member with the keys), the dialogs over
         it, and the parts torn off it (part windows, which this class opens and closes: transient)."""
         desk = self.__dict__.get("_desk")
         if desk is None:
@@ -278,11 +279,13 @@ class DeskMixin:
         still do: W m or W x brings the one with the keys back, never a pane of a window not drawn."""
         return self.child_count() >= 1 or bool(self.desk().minimized)
 
+    MOVE_STEPS = {"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}   # W, then an arrow (window contract D7)
+
     def window_key(self, k: str) -> bool:
         """A key in window mode (W): a command (windows.COMMANDS), d docks the window with the keys into the previous
-        one, u undocks, Tab the next pane or window, Shift+arrows its size; Esc, W or q leave. False: not one of these
-        (the arrows stay the content's). a c s t v o m x w e act on the windows (the one with the keys), the session's
-        alone too (the count rule of plan 4.10 had them act on its
+        one, u undocks, Tab the next pane or window, the arrows move it a step (Desk.move: 2 columns, 1 row, as
+        Shift+arrows size it; window mode stays on); Esc, W or q leave. False: not one of these. a c s t v o m x w e act
+        on the windows (the one with the keys), the session's alone too (the count rule of plan 4.10 had them act on its
         panes while it was alone). r resets the windows and the panes, one step; z undoes."""
         desk, p = self.desk(), self.active_pane()
         if k in ("esc", "W", "q", "Q"):
@@ -294,6 +297,8 @@ class DeskMixin:
         elif k == "u":
             if said := self.undock_pane():   # (a part that cannot go said why itself)
                 self.flash(said)
+        elif k in self.MOVE_STEPS:            # move: the window with the keys (a box: the session's window, as
+            desk.move(*self.MOVE_STEPS[k], self.front_child())   # Shift+arrows size it); the keys stay where they are
         elif k in ("a", "c", "s", "e", "t", "v", "o"):
             self.flash(desk.command(k, self.front_child()))
             self.after_desk()
@@ -306,7 +311,7 @@ class DeskMixin:
                     desk.command("r")
                     self.procs_home()
                 self.flash(self.arrange_panes(k))
-        elif k == "w":                        # the window with the keys closes; the session's never does (no X)
+        elif k == "w":                        # the window with the keys closes; the session's never does
             me = self.front_child()
             if me == self.DOC:
                 self.flash("the session window stays: q quits")
@@ -387,7 +392,7 @@ class DeskMixin:
         a label: out as a window of its own), "member" (a window docked into another: out at its place), else None."""
         desk, rect, home = self.desk(), (self.__dict__.get("_rects") or {}).get(p), self.__dict__.get("_doc_home")
         if p in self.doc_panes() and not self.labelless(p) and rect is not None \
-                and home is not None and rect[1] > home[1]:
+                and home is not None and (rect[1] > home[1] or not self.__dict__.get("_doc_hang", True)):
             return "part"
         host = desk.host_of(p)
         if host is not None and not (p == host and desk.is_host(p)) and desk.member_rects.get(p) is not None:

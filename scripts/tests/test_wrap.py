@@ -88,13 +88,15 @@ class Keys(unittest.TestCase):
         self.assertNotIn("Alt+Z", d.HINT_KEYS)
         self.assertFalse(any(k == "Alt+Z" for _, rows in d.HELP for k, _ in rows))
 
-    def test_in_help_u_closes_help_as_any_other_key(self):
+    def test_in_floating_help_u_does_nothing_as_any_other_key_it_does_not_use(self):
         dash = dash_in()
         dash.key("?")
         self.assertEqual(dash.overlay_name(), "help")
-        dash.key("u")
+        wrap = dash.opt("wrap_details")
+        dash.key("u")                                        # (window contract D2: help stays open)
+        self.assertEqual((dash.overlay_name(), dash.opt("wrap_details")), ("help", wrap))
+        dash.key("esc")
         self.assertIsNone(dash.overlay_name())
-        self.assertTrue(dash.opt("wrap_details"))
 
     def test_u_typed_into_a_search_is_the_letter(self):
         dash = dash_in()

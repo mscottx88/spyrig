@@ -96,7 +96,7 @@ class KeysRow(unittest.TestCase):
         for overlay in ("settings", "info", "sessions", "overview", "timeline", "waits", "viewer"):   # q closes these (it does not quit), so Esc is the way out
             self.assertTrue(row(overlay).endswith("Esc back" if overlay == "sessions" else "Esc close"), overlay)
             self.assertNotIn("quit", row(overlay))   # the session list: Esc goes back to the session it opened on
-        self.assertEqual(row("help"), "↑↓ move · Tab group · ←→ fold · space fold · -/= all · / search · PgUp/PgDn page · any other key closes")
+        self.assertEqual(row("help"), "↑↓ move · Tab group · ←→ fold · space fold · -/= all · / search · PgUp/PgDn page · Esc close")
         self.assertIn("←→ change", row("settings"))
         self.assertEqual(d.screen_keys("settings", "ascii"), "? help · up/down move · Tab group · left/right change · space fold · -/= all · / search · Esc close")
 

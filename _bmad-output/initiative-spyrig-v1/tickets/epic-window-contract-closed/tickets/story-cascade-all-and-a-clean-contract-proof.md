@@ -50,3 +50,7 @@ Verify: Open help and settings, choose cascade all: every window, tree and sessi
 
 - parent — _bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/epic-window-contract-closed.md, section Requirements
 - contract — _bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md
+
+## Notes
+
+- From 2.3: at 78 columns a session window coming off its full size floats at 46 columns (_loose's 3/5), hiding the docked tree; the proof's process tree/C2/keys at 78x24 is listed C16 for this (deferred-work.md).
