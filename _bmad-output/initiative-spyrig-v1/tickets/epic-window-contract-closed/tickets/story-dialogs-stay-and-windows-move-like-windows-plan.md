@@ -3,7 +3,7 @@ title: 'Dialogs stay open and windows move like windows'
 type: feature
 ticket: '3'
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: 'c9e19292081302352a475e0475737b60ba4db98b'
 route: full
 route_source: auto
