@@ -175,7 +175,7 @@ class ComposeMixin:
     def workspace(self, ns: dict[str, Node], W: int, H: int, fresh: bool = False) -> "Workspace":
         """The session's window (its boxes, and the process tree docked into it when it is open) and the dialogs over it,
         in a workspace of W x H cells."""
-        saved = self.open_saved_group() if "_group_loaded" not in self.__dict__ else None   # (the first frame)
+        saved = self.open_saved_group(ns) if "_group_loaded" not in self.__dict__ else None   # (the first frame)
         desk, open_ = self.desk(), self.open_overlays()
         self.reopen_waiting(ns)
         floats = {n: self.overlay_place(n, W, H) for n in open_}
@@ -199,11 +199,12 @@ class ComposeMixin:
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         # (the session's window alone stays where it was put, as any window does dropped the rule
         # that sent it back to filling the workspace, plan 4.10; W r and reset bring it back)
-        # the docked dialogs saved when they changed: a change the Desk remembered (dirty), or a dialog opened or closed;
-        # never in the middle of a drag (its drop is the change)
-        if (desk.dirty or open_ != self.__dict__.get("_group_open")) and desk.drag is None and desk._gdrag is None \
+        # the docked dialogs saved when they changed: a change the Desk remembered (dirty), or a dialog, a box's window
+        # or a process window opened or closed; never in the middle of a drag (its drop is the change)
+        now = (open_, parts, procs)
+        if (desk.dirty or now != self.__dict__.get("_group_open")) and desk.drag is None and desk._gdrag is None \
                 and not self.__dict__.get("doc_drag"):
-            desk.dirty, self._group_open = False, open_
+            desk.dirty, self._group_open = False, now
             self.save_group()
         # a window opened since the last frame (or asked for) is shown and in front: one in _recent that was not open
         # then; the part windows count as open from their tear-off on (plan 4.12: else each would be activated again

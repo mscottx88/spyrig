@@ -201,11 +201,14 @@ class Extras(Base):
         self.assertEqual(set(windows), set(d.SAVED_WINDOWS) - {"treewin"})
         for key in ("grid", "sidebar", "zoom"):
             self.assertNotEqual(windows[key], NOW[key])
-        self.assertEqual(windows["group"], GROUP)         # (the tree's room is the session's: help's split as it was)
+        group = {k: v for k, v in windows["group"].items() if k != "procs"}   # (the process window open: saved in the
+        self.assertEqual(group, GROUP)                    # group, where an older build ignores it; the tree's room is
+        self.assertEqual(set(windows["group"]["procs"]), {wid})   # the session's: help's split as it was)
         self.assertEqual(d.load_prefs(self.prefs)["windows"], windows)
 
     def test_a_torn_off_box_taken_back_is_home_after_a_restart(self):
-        """Part windows are never saved: torn off, W z, a restart: no part window, the box home."""
+        """A torn-off box taken back is not saved as pulled out: torn off, W z, a restart: no part window, the box
+        home."""
         dash = self.start(SHAPES["S1"])
         dash.sel = "b2"
         self.assertTrue(dash.tear_off("b2", ("float",), (20, 6, 60, 14), dash.pane_undo()))

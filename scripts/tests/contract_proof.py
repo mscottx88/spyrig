@@ -759,6 +759,8 @@ def change(c):
         a.key("ctrl_left")
     else:
         a.key("W", "ctrl_left", "esc")
+        if "a layouts" in a.line(a.h - 2):   # (that Esc closed the offer to fill beside it: window mode is still on)
+            a.key("esc")
     st = c.st()
     yes(c.rect(st), f"{k.label} is not on screen after it was moved")
     return (c.entry(st) or {}).get("state"), c.rect(st)
@@ -857,9 +859,6 @@ EXPECTED = table("""
     box pulled out/C6/keys          C6    box pulled out did not open again
     box pulled out/C6/menu          C6    box pulled out did not open again
     box pulled out/C12/keys         C12   Esc did not give the keys back to the window behind
-    box pulled out/C13/keys         G7    box pulled out did not come back after a restart
-    box pulled out/C14/keys         C14   reset did not restore its default
-    box pulled out/C14/menu         C14   the reset was not undone
     box pulled out/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
     process tree/C2/keys            D7    W then arrows did not move it
     process tree/C3/keys            C3    its size did not change
@@ -875,44 +874,29 @@ EXPECTED = table("""
     process window/C2/keys          D7    W then arrows did not move it
     process window/C9/mouse         C9    process window is not a window of its own
     process window/C12/keys         G5    v changed another window
-    process window/C13/keys         C13   process window did not come back after a restart
-    process window/C14/keys         G8    reset did not restore its default
-    process window/C14/menu         G8    reset did not restore its default
     process window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
     settings/C1/mouse               D2    a click outside settings closed it
     settings/C1/keys                C1    settings does not have the keys
     settings/C1b/menu               C1b   the setting did not change
     settings/C2/mouse               G9    dragged by (#, #)
     settings/C2/keys                D7    W then arrows did not move it
-    settings/C6/mouse               G4    closed docked, it did not open again where it was
-    settings/C6/keys                G4    closed docked, it did not open again where it was
-    settings/C6/menu                G4    closed docked, it did not open again where it was
     settings/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
     info/C1/mouse                   D2    a click outside info closed it
     info/C1/keys                    C1    info does not have the keys
     info/C1b/menu                   C1b   info did not open the task's window
     info/C2/mouse                   G10   dragged by (#, #)
     info/C2/keys                    D7    W then arrows did not move it
-    info/C6/mouse                   G4    closed docked, it did not open again where it was
-    info/C6/keys                    G4    closed docked, it did not open again where it was
-    info/C6/menu                    G4    closed docked, it did not open again where it was
     info/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
     sessions/C1/mouse               D2    a click outside sessions closed it
     sessions/C1/keys                C1    sessions does not have the keys
     sessions/C1b/menu               C1b   the sessions did not close on the choice, or the session was not chosen
     sessions/C2/keys                D7    W then arrows did not move it
-    sessions/C6/mouse               G4    closed docked, it did not open again where it was
-    sessions/C6/keys                G4    closed docked, it did not open again where it was
-    sessions/C6/menu                G4    closed docked, it did not open again where it was
     sessions/C12/keys               C12   ↓ changed another window
     sessions/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
     waiting list/C1/mouse           D2    a click outside waiting list closed it
     waiting list/C1/keys            C1    waiting list does not have the keys
     waiting list/C1b/menu           C1b   the waiting list did not jump to the process waiting
     waiting list/C2/keys            D7    W then arrows did not move it
-    waiting list/C6/mouse           G4    closed docked, it did not open again where it was
-    waiting list/C6/keys            G4    closed docked, it did not open again where it was
-    waiting list/C6/menu            G4    closed docked, it did not open again where it was
     waiting list/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
     history/C1/mouse                D2    a click outside history closed it
     history/C1/keys                 C1    history does not have the keys
@@ -921,35 +905,22 @@ EXPECTED = table("""
     history/C1b/menu                C1b   history did not open the row's process
     history/C2/mouse                G10   dragged by (#, #)
     history/C2/keys                 D7    W then arrows did not move it
-    history/C6/mouse                G4    closed docked, it did not open again where it was
-    history/C6/keys                 G4    closed docked, it did not open again where it was
-    history/C6/menu                 G4    closed docked, it did not open again where it was
     history/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
     live sessions/C1/mouse          D2    a click outside live sessions closed it
     live sessions/C1/keys           C1    live sessions does not have the keys
     live sessions/C1b/menu          C1b   the live sessions did not close on the choice
     live sessions/C2/mouse          G10   dragged by (#, #)
     live sessions/C2/keys           D7    W then arrows did not move it
-    live sessions/C6/mouse          G4    closed docked, it did not open again where it was
-    live sessions/C6/keys           G4    closed docked, it did not open again where it was
-    live sessions/C6/menu           G4    closed docked, it did not open again where it was
     live sessions/C15/mouse         C15   no saved layouts in the Window menu (C#, built in E#)
     help/C1/mouse                   D2    a click outside help closed it
     help/C1/keys                    C1    help does not have the keys
     help/C2/mouse                   G10   dragged by (#, #)
     help/C2/keys                    D7    W then arrows did not move it
-    help/C6/mouse                   G4    closed docked, it did not open again where it was
-    help/C6/keys                    G4    closed docked, it did not open again where it was
-    help/C6/menu                    G4    closed docked, it did not open again where it was
     help/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
     transcript viewer/C1/mouse      D2    a click outside transcript viewer closed it
     transcript viewer/C1/keys       C1    transcript viewer does not have the keys
     transcript viewer/C2/mouse      G10   dragged by (#, #)
     transcript viewer/C2/keys       D7    W then arrows did not move it
-    transcript viewer/C6/mouse      G4    closed docked, it did not open again where it was
-    transcript viewer/C6/keys       G4    closed docked, it did not open again where it was
-    transcript viewer/C6/menu       G4    closed docked, it did not open again where it was
-    transcript viewer/C13/keys      D3    transcript viewer did not come back after a restart
     transcript viewer/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
 """)
 

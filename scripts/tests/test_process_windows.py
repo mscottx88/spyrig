@@ -281,7 +281,7 @@ class Lifetime(unittest.TestCase):
         self.assertIn("no longer listed", plain(lines, top))
         self.assertTrue(any("b2 line 79" in plain(lines, y) for y in range(top, top + 40)))
 
-    def test_w_r_floats_them_and_a_closed_one_never_comes_back_by_undo(self):
+    def test_w_r_maximizes_them_and_a_closed_one_never_comes_back_by_undo(self):
         dash = proc_dash()
         wid = dash.open_proc("b2")
         dash.desk().command("x", wid)
@@ -291,9 +291,8 @@ class Lifetime(unittest.TestCase):
         self.assertTrue(dash.desk().win_of(wid).dock)
         window_keys(dash, "r")
         draw(dash)
-        w = dash.desk().win_of(wid)
-        self.assertTrue(w.free and not w.dock and not w.max)
-        self.assertEqual(tuple(w.rect), tuple(dash._procs[wid]["rect"]))
+        w = dash.desk().win_of(wid)                              # its default: maximized (window contract G8)
+        self.assertTrue(w.max and not w.dock)
         window_keys(dash, "z")                                   # W z: docked at the left again
         draw(dash)
         self.assertTrue(dash.desk().win_of(wid).dock)

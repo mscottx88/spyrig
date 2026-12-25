@@ -100,7 +100,7 @@ HELP.insert(len(HELP) - 1, ("Panes", [
     # docked one is saved in the layout"
     ("dialogs", "settings, help, info, the lists, the viewer open floating, centered; a click outside, Esc or q closes "
                 "one. Docked (W d, Ctrl+arrows, a drag to an edge) it stays until q, its key or W w; Esc and a key "
-                "help does not use give the keys back; it is saved (not the viewer)")]))
+                "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
     ("click", "a window without the keys: to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
               "a waiting item, an info task; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "

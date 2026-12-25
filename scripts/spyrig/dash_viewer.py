@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io, shlex, time
+from pathlib import Path
 from rich.console import Console
 from rich.text import Text
 from rich.cells import cell_len
@@ -82,12 +83,18 @@ class ViewerMixin:
         if path is None:
             self.flash("nothing to show here")
             return
-        fv = FileView(path)
-        fv.poll()
         sel = getattr(self, "sel", None)
         n = (self.__dict__.get("_ns") or {}).get(sel)
-        what = ("transcript · " if fv.transcript else "output · ") + (n.title if n is not None else str(sel or ""))
+        fv = self.open_viewer_file(path, "")
+        self.viewer["what"] = ("transcript · " if fv.transcript else "output · ") + (n.title if n is not None else str(sel or ""))
+
+    def open_viewer_file(self, path, what: str) -> "FileView":
+        """The viewer on `path`, titled `what` (its kind and the process's name), following its new lines: as e opens
+        it, and at the next start for a viewer saved docked (open_saved_group). Returns its file's reader."""
+        fv = FileView(path)
+        fv.poll()
         self.viewer = {"fv": fv, "what": what, "top": 0, "follow": True, "wrap": False, "room": 10, "total": 0}
+        return fv
 
     def viewer_lines(self, width: int) -> list[Text]:
         """The viewer's lines at this text width: a log's lines, or a transcript's steps (one line each, as in its box)

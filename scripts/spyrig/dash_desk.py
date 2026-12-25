@@ -120,12 +120,16 @@ class DeskMixin:
             rec.append("")
 
     def close_overlay(self, name: str) -> None:
+        """A dialog closed (its X, W w, Window > Close): a floating one forgets its place; a docked one keeps it and
+        opens there again (window contract G4)."""
+        docked = self.docked_dialog(name)
         if name == "help":
             self.close_help()
         else:
             setattr(self, name, None)
         TEXT_ENTRY.clear()   # closed with the mouse: a search being typed ends too
-        self.desk().forget(name)
+        if not docked:
+            self.desk().forget(name)
 
     def front(self, name: str = "") -> None:
         """An open screen (or the main view, "", or a part window) to the front, with the keys; minimized, it comes
@@ -300,6 +304,7 @@ class DeskMixin:
             with self.one_undo():             # (r: the windows and the panes, one step)
                 if k == "r":
                     desk.command("r")
+                    self.procs_home()
                 self.flash(self.arrange_panes(k))
         elif k == "w":                        # the window with the keys closes; the session's never does (no X)
             me = self.front_child()
@@ -323,6 +328,12 @@ class DeskMixin:
         else:
             return False
         return True
+
+    def procs_home(self) -> None:
+        """After W r: each open process window back to its default place, maximized (window contract section 2, G8)."""
+        desk = self.desk()
+        for wid in (self.proc_windows() if self.__dict__.get("_procs") else []):
+            desk.place_free(wid, [0, 0, 1, 1], max_=True)
 
     def previous_child(self, me: str) -> str | None:
         """The child window that had the keys before `me` (W d docks into it, plan 4.9): the last of _recent that is

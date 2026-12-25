@@ -12,17 +12,13 @@ class DeskGroupsMixin:
     """Part of windows.Desk: methods only; the state is the Desk's own (Desk.__init__)."""
 
     def _regroup(self, here: set) -> None:
-        """Groups after panes came and went: a dialog not there now is closed, so it leaves its group (a host hands
-        the group on); a group whose host is not there now is handed to a member that is, the host staying in it as a
-        member, so nothing there is hidden behind it; members not there now are closed in the group's grid until they
-        come back. A group with no window, or of one, is no group."""
+        """Groups after panes came and went: a group whose host is not there now is handed to a member that is, the
+        host staying in it as a member, so nothing there is hidden behind it; members not there now (a docked dialog
+        closed too: it opens there again, G4) are closed in the group's grid until they come back. A group with no
+        window, or of one, is no group."""
         for host in list(self.groups):
             if host in self.groups and self._win(host) is None:
                 self._dissolve(host)
-        for host in list(self.groups):
-            g = self.groups.get(host)
-            for m in [m for m in (g.panes if g else ()) if m not in here and m in self.dialogs]:
-                self._ungroup(m)
         for host in list(self.groups):
             g = self.groups[host]
             if host not in here and (new := self._heir(host, here)) is not None:
@@ -504,7 +500,8 @@ class DeskGroupsMixin:
     # ---------- saving ----------
     # The Desk itself is never saved (places, stacks, cascades). The caller saves the dialogs that are docked (owner
     # "DIALOGS ARE WINDOWS": "only a docked one is saved"): into its own window's group (group_json) and at
-    # a frame edge (edge_docked), and puts them back at the next start (load_group, place_edge), after it opened them.
+    # a frame edge (edge_docked), and puts them back at the next start (load_group, place_edge), after it opened them;
+    # it saves the places of the pulled-out boxes and the process windows too, and puts them back the same way (G7).
     def group_json(self, host, keep, to_host=()) -> tuple | None:
         """The group `host` hosts with only the members in `keep` (and the host): (its grid's to_json(), those members
         in reading order), None when there is no such group or none of `keep` is in it. The room of a member in

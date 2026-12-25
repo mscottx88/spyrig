@@ -14,8 +14,9 @@ stored place for when they come back.
 A dialog (`dialogs`: a pane the caller opens over the others) opens floating, centered, in front; once docked (into a
 window or at an edge), tiled or stacked it is a window like any other (superseding "never docked, tabbed or saved"). Only a floating one (floating_dialog: alone in
 its window, floating, or maximized from a float) sorts in front of the others and is not undone, so a dialog moved about
-over the windows never buries one and never fills the undo list. Closing a dialog forgets its place. to_json() never
-holds a dialog: the caller saves the docked ones itself.
+over the windows never buries one and never fills the undo list. Closing a floating dialog forgets its place; a placed
+one keeps it, as any pane does, and opens there again (window contract G4). to_json() never holds a dialog: the caller
+saves the docked ones itself.
 Windows dock into one another (windows docked together form one window with one border and
 one title line): a group is the window of its host (the first one) holding other windows, its members, laid out by a
 shared-mode panes.Grid (`groups`). A member is not a tab: it is never in a window's `panes`, so stacks, tabs and the tab
@@ -133,11 +134,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         here = set(self.panes)
         self._lone = {p: w for p, w in self._lone.items() if p in here}
         self._regroup(here)
-        gone = {p for w in self.wins for p in w.panes if p not in here and p in self.dialogs}
-        for w in self.wins:                                        # a dialog not there now is closed: its place goes
-            if gone.intersection(w.panes) and not gone.issuperset(w.panes):
-                w.panes = [p for p in w.panes if p not in gone]    # (a window that goes keeps its panes: a stale view)
-        self.wins = [w for w in self.wins if not gone.issuperset(w.panes)
+        # a floating dialog not there now is closed: its place goes; a placed one keeps it, as any pane does (G4)
+        self.wins = [w for w in self.wins if not (w.panes[0] not in here and self.floating_dialog(w))
                      and (not w.default or w.panes[0] in self.floats) and (w.panes[0] in here or not w.default)]
         held = self._held()
         self.wins += [Win([p], free=list(self.floats[p]), default=True) for p in self.panes if p in self.floats and p not in held]
@@ -181,7 +179,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         if self.assist:                                            # (a window offered that was since docked into
             live = {id(w) for w in (*self.wins, *self._lone.values())}   # another, or taken back, is not one now)
             self.assist["wins"] = [w for w in self.assist["wins"] if here.intersection(w.tabs) and id(w) in live]
-            if not self.assist["wins"]:
+            by = self.assist.get("by")                             # (the window snapped closed: nothing to fill beside)
+            if not self.assist["wins"] or (by is not None and not here.intersection(by.panes)):
                 self.assist = None
         if self.fly and not any(w is self.fly["win"] for w in shown):
             self.fly = None
@@ -231,8 +230,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
 
     def floating_dialog(self, w: Win) -> bool:
         """A dialog alone in its window, floating (or maximized from a float): the only kind that sorts in front, closes
-        on a click outside and is not undone. Docked, tiled, stacked or hosting a group, it is placed."""
-        return len(w.panes) == 1 and w.panes[0] in self.dialogs and not w.members and w.dock is None
+        on a click outside and is not undone. Docked, tiled, stacked or hosting a group, it is placed (a member closed,
+        kept in the group to open there again, hosts nothing meanwhile)."""
+        return len(w.panes) == 1 and w.panes[0] in self.dialogs and w.dock is None \
+            and not [m for m in w.members if m in self.panes]
 
     def is_transient(self, pane) -> bool:
         return pane in self.dialogs or self._transient(pane)

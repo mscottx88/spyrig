@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib, time
+from pathlib import Path
 from rich.cells import cell_len
 from spyrig import panes
 from spyrig import windows
@@ -48,39 +49,67 @@ class PanesMixin:
     # The dialogs that are docked are saved ("only a docked one is saved in the
     # layout"; plan 4.13): a.windows["group"] = {"panes": the session window's group with only its dialog members (its
     # grid's JSON), "dialogs": those members, "edge": {dialog: its dock fractions} for each docked at a frame edge (Tile
-    # docks by fractions too, so a tiled one counts)}. A floating dialog, a stacked one, a group of dialogs apart from
-    # the session's, part windows and the viewer (it needs a file) are not. The lead writes it, as every setting (never with --fresh or --once); at the next start
-    # the saved dialogs open docked where they were, after the first frame's layout, and the session's window keeps the
+    # docks by fractions too, so a tiled one counts)}, open ones only. The viewer docked counts too, with "viewer":
+    # {"file", "what"} (window contract D3). Each box pulled out ("parts": {box: its place}) and each process window
+    # ("procs": {window id: its place}) alone in its window is saved wherever it is, its place as the session window's
+    # (edge, free, max, min; G7). A floating dialog, a stacked one and a group of dialogs apart from the session's are
+    # not. The lead writes it, as every setting (never with --fresh or --once); at the next start
+    # the saved windows open where they were, after the first frame's layout, and the session's window keeps the
     # keys. --once loads the settings but opens none of them.
     REOPEN = ("help", "settings", "info", "waits", "timeline", "overview", "picker")   # dialogs that open with no context
 
     def group_record(self) -> dict | None:
         """What a.windows["group"] holds now (None: no dialog docked, the session's window as it opens): the docked
-        dialogs, and the session's window put somewhere of its own ("session": floating at fractions of the workspace,
-        or docked at an edge; maximized, minimized): it stays where it was put."""
+        dialogs, the session's window put somewhere of its own ("session": floating at fractions of the workspace,
+        or docked at an edge; maximized, minimized): it stays where it was put; the boxes pulled out and the process
+        windows, each where it is."""
         desk, out = self.desk(), {}
         w = desk.win_of(self.DOC)
         beside = desk.stand_in_for(self.DOC)   # (the tree docked in it, a process beside the tree: as alone)
-        alone = w is not None and not [m for m in w.members if m not in (self.TREE, beside)]
-        if w is not None and w in desk.wins and w.panes == [self.DOC] and alone and desk.W and desk.H:
-            st = {}
-            if w.dock:
-                st["edge"] = list(w.dock)
-            elif w.free:
-                st["free"] = [round(v / d, 4) for v, d in zip(w.free, (desk.W, desk.H, desk.W, desk.H))]
-            if w.max:
-                st["max"] = True
-            if w.min:
-                st["min"] = True
-            if st.get("edge") or st.get("free") or st.get("max") or st.get("min"):
-                out["session"] = {k: v for k, v in st.items() if v}
-        got = desk.group_json(self.DOC, self.REOPEN, (self.TREE,))   # (the tree's room the session's, as saved)
+        alone = w is not None and not [m for m in w.members if m not in (self.TREE, beside) and m in desk.panes]
+        if w is not None and w.panes == [self.DOC] and alone and (st := self.place_record(self.DOC)):
+            out["session"] = st
+        open_ = self.open_overlays()
+        keep = [n for n in (*self.REOPEN, "viewer") if n in open_]   # (a dialog closed is not saved as open)
+        got = desk.group_json(self.DOC, keep, (self.TREE,))   # (the tree's room the session's, as saved)
         if got is not None:
             out["panes"], out["dialogs"] = got
-        edge = desk.edge_docked(self.REOPEN)
+        edge = desk.edge_docked(keep)
         if edge:
             out["edge"] = edge
+        v = self.__dict__.get("viewer")
+        if v and ("viewer" in out.get("dialogs", ()) or "viewer" in edge):
+            out["viewer"] = {"file": str(v["fv"].path), "what": v["what"]}
+        parts = {self.part_of(wid): st for wid in self.part_windows() if (st := self.place_record(wid, True))} \
+            if self.__dict__.get("_parts") else {}
+        if parts:
+            out["parts"] = parts
+        procs = {wid: st for wid in self.proc_windows() if (st := self.place_record(wid, True))} \
+            if self.__dict__.get("_procs") else {}
+        if procs:
+            out["procs"] = procs
         return out or None
+
+    def place_record(self, wid: str, alone: bool = False) -> dict | None:
+        """Where a window stored on the desk is, as saved: {"edge": its dock fractions} or {"free": its rect as fractions
+        of the workspace}, and "max" / "min" when so. `alone`: only a window that is that pane alone, in no group. None:
+        not stored, or nothing to say (the session's window as it opens)."""
+        desk = self.desk()
+        w = desk.win_of(wid)
+        if w is None or w not in desk.wins or w.panes != [wid] or not desk.W or not desk.H:
+            return None
+        if alone and ([m for m in w.members if m in desk.panes] or desk.host_of(wid) not in (None, wid)):
+            return None
+        st = {}
+        if w.dock:
+            st["edge"] = list(w.dock)
+        elif w.free:
+            st["free"] = [round(v / d, 4) for v, d in zip(w.free, (desk.W, desk.H, desk.W, desk.H))]
+        if w.max:
+            st["max"] = True
+        if w.min:
+            st["min"] = True
+        return {k: v for k, v in st.items() if v} or None
 
     def save_group(self) -> None:
         """The docked dialogs changed (one docked, moved in the group or along the edges, or left), or the docked tree's
@@ -122,10 +151,12 @@ class PanesMixin:
                           "trees": {"all": {"row": [{"pane": "tree", "w": 4 * share}, {"pane": "boxes", "w": 4 - 4 * share}],
                                             "w": 1.0}}}}
 
-    def open_saved_group(self) -> dict | None:
-        """At the first frame: each dialog saved docked opened (open_dialog), the session's window keeping the keys. What
-        to dock them by once the first layout has them ({"members", "panes", "edge"}), None: nothing to do (nothing
-        saved, --once, not the lead, or not the first frame)."""
+    def open_saved_group(self, ns: dict | None = None) -> dict | None:
+        """At the first frame: each dialog saved docked opened (open_dialog; the viewer on its file, when it is still
+        there), each box pulled out torn off again while it is listed, each process window opened again while its
+        process is listed in this session; the session's window keeping the keys. What to place them by once the first
+        layout has them ({"members", "panes", "edge", "session", "places"}), None: nothing to do (nothing saved,
+        --once, not the lead, or not the first frame)."""
         if "_group_loaded" in self.__dict__:
             return None
         self._group_loaded = True
@@ -133,22 +164,63 @@ class PanesMixin:
         if a is None or getattr(a, "once", False) or self.together()[0] is not self:
             return None
         rec = self.saved_panes("group")
+        v = rec.get("viewer")
+        file = v.get("file") if isinstance(v, dict) else None
+        ok = (*self.REOPEN, "viewer") if isinstance(file, str) and file and Path(file).is_file() else self.REOPEN
         got = rec.get("dialogs")
-        members = [n for n in dict.fromkeys(got) if n in self.REOPEN] if isinstance(got, list) else []
+        members = [n for n in dict.fromkeys(n for n in got if isinstance(n, str)) if n in ok] if isinstance(got, list) else []
         got = rec.get("edge")
-        edge = {n: v for n, v in got.items() if n in self.REOPEN and n not in members and windows.read_dock(v)} \
+        edge = {n: v for n, v in got.items() if n in ok and n not in members and windows.read_dock(v)} \
             if isinstance(got, dict) else {}
         sess = rec.get("session") if isinstance(rec.get("session"), dict) else None
-        if not members and not edge and not sess:
+        places = self.open_saved_windows(rec, ns)
+        if not members and not edge and not sess and not places:
             return None
         was = self.open_overlays()
-        opened = [n for n in [*members, *edge] if n not in was and self.open_dialog(n)]
+        opened = [n for n in [*members, *edge] if n not in was and self.open_saved(n, rec)]
+        opened += [wid for wid in places if wid not in opened]
         rec_ = self.__dict__.setdefault("_recent", [])   # before the session's window in line: it has the keys
         rec_[:] = [*opened, *(n for n in rec_ if n not in opened)]
         if "" not in rec_:
             rec_.append("")
         self._was_open = [*self.__dict__.get("_was_open", []), *opened]   # (not brought to the front as just opened)
-        return {"members": members, "panes": rec.get("panes"), "edge": edge, "session": sess}
+        return {"members": members, "panes": rec.get("panes"), "edge": edge, "session": sess, "places": places}
+
+    def open_saved(self, name: str, rec: dict) -> bool:
+        """A dialog saved docked, opened: the viewer on its saved file, any other as its key opens it."""
+        if name != "viewer":
+            return self.open_dialog(name)
+        what = rec["viewer"].get("what")
+        self.open_viewer_file(Path(rec["viewer"]["file"]), what if isinstance(what, str) else "")
+        return True
+
+    def open_saved_windows(self, rec: dict, ns: dict | None = None) -> dict:
+        """The boxes pulled out and the process windows saved (rec "parts", "procs"), opened again: a box while it is
+        listed and home in the session's window, a process window while its process is listed in this session.
+        {window id: its saved place} of those opened. `ns`: this frame's processes (else the last listed)."""
+        out = {}
+        parts, procs = rec.get("parts"), rec.get("procs")
+        ns = ns or self.__dict__.get("_ns_all") or self.__dict__.get("_ns") or {}
+        if isinstance(parts, dict) and parts and "main" in ns:
+            self.grid_boxes(ns)   # (this frame's boxes: which are listed)
+        for p, st in (parts.items() if isinstance(parts, dict) else ()):
+            wid = f"{self.DOC}/{p}"
+            order = getattr(self, "order", None) or ()
+            listed = p in order or (p == "deploys" and getattr(self, "deploys", None))
+            home = [i for i in order if i != p and self.part_window(i) is None and i not in self.shut()]
+            if isinstance(st, dict) and listed and home and self.part_window(p) is None:   # (the last box stays home)
+                self.__dict__.setdefault("_parts", {})[wid] = "grid"
+                self.__dict__.setdefault("_part_rects", {})[wid] = tuple(self.proc_rect())
+                out[wid] = st
+        sel = getattr(self, "sel", None)
+        for wid, st in (procs.items() if isinstance(procs, dict) else ()):
+            nid = wid.rsplit(":", 1)[-1] if isinstance(wid, str) else None
+            if isinstance(st, dict) and nid in ns and self.proc_wid(nid) == wid and self.proc_of(wid) is None:
+                if self.open_proc(nid, place="max" if st.get("max") else None) == wid:
+                    out[wid] = st
+        if procs:
+            self.sel = sel   # (opening one selects its process: the selection stays as it was)
+        return out
 
     def dock_saved_group(self, got: dict) -> bool:
         """The dialogs open_saved_group opened, docked where they were saved (what cannot be is left floating). Whether
@@ -157,12 +229,23 @@ class PanesMixin:
         done = bool(got["members"]) and desk.load_group(self.DOC, got["panes"], got["members"])
         for n, dock in got["edge"].items():
             done = desk.place_edge(n, dock) or done
-        sess = got.get("session") or {}
-        if sess.get("edge"):
-            done = desk.place_edge(self.DOC, sess["edge"]) or done
-        elif sess.get("free") or sess.get("max") or sess.get("min"):
-            frac = sess.get("free") or [0, 0, 1, 1]   # (maximized or minimized from filling the workspace)
-            done = desk.place_free(self.DOC, frac, sess.get("max"), sess.get("min")) or done
+        for wid in got.get("places") or {}:   # (opened before the first layout: their rects were for the Desk's default size)
+            r = self.proc_rect()
+            if wid in (self.__dict__.get("_part_rects") or {}):
+                self._part_rects[wid] = tuple(r)
+            if wid in (self.__dict__.get("_procs") or {}):
+                self._procs[wid]["rect"] = tuple(r)
+            if (w := desk._win(wid)) is not None:
+                w.free = list(r)
+        for wid, st in [(self.DOC, got.get("session") or {}), *(got.get("places") or {}).items()]:
+            if st.get("edge"):
+                done = desk.place_edge(wid, st["edge"]) or done
+                w = desk.win_of(wid)
+                if w is not None and (st.get("max") or st.get("min")):
+                    w.max, w.min = bool(st.get("max")), bool(st.get("min"))
+            elif st.get("free") or st.get("max") or st.get("min"):
+                frac = st.get("free") or [0, 0, 1, 1]   # (maximized or minimized from filling the workspace)
+                done = desk.place_free(wid, frac, st.get("max"), st.get("min")) or done
         return done
 
     def shut(self) -> dict:
@@ -570,6 +653,10 @@ class PanesMixin:
             self.desk().activate(wid)               # torn off: its window, in front
             self.focus_pane(wid)
             return
+        sw = self.desk().win_of(self.DOC)
+        if sw is not None and sw.min and p in self.doc_panes() and self.proc_standing() is not None:
+            self.desk().activate(self.DOC)   # minimized: its group back whole, the process standing in for the boxes too
+            return                           # (window contract G3)
         if (stand := self.proc_standing()) is not None and p in self.doc_panes():
             self.proc_unstand(stand, keys=False)   # a box chosen: the boxes back, as Esc in the process beside the tree
         self.focus_pane(p)

@@ -85,7 +85,7 @@ class DeskDragMixin:
 
     def _offer(self, w: Win, slots, sit) -> None:
         wins = [v for v in self._others(w) if v not in sit] + list(self.minimized)
-        self.assist = {"slots": slots, "wins": wins} if slots and wins else None
+        self.assist = {"slots": slots, "wins": wins, "by": w} if slots and wins else None
 
     def offer_rows(self) -> list[tuple[int, int, int, int]]:
         """The fill offer's clickable rows, in the first empty slot: (first cell, end, row, number)."""

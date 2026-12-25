@@ -138,8 +138,10 @@ Shift+arrows resize it; Esc, W or q leave. One
 undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,
 the split a process window opens with, wide and narrow apart), one for every session (never with --fresh or --once);
 the window layouts saved before the panes are not used. A dialog
-docked into the session's window or at an edge is saved too and opens there again at the next start (not the viewer,
-which needs a file; not with --once); a floating one never is.
+docked into the session's window or at an edge is saved too and opens there again at the next start (the viewer on its
+file, while it is there; not with --once); a floating one never is. A box pulled out and a process window are saved
+where they are and open there again while their process is listed. A docked dialog closed opens again where it was;
+a floating one opens centered. W r maximizes each process window.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its box comes forward;
