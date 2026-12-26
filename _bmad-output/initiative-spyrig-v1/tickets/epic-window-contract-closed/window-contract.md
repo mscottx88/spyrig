@@ -1,6 +1,6 @@
 # The window contract
 
-Every window kind in spyrig and the capabilities each one must pass, proved in a real terminal. This is E02's companion and the yardstick for E01, E03 and E04.
+Every window kind in spyrig and the capabilities each one must pass, proved in a real terminal. This is E02's companion and the yardstick for E01 and E04.
 
 The owner approved the original contract on 2026-12-13 and revised it on 2026-12-14. That file lived outside the repository and is lost. On 2026-12-22 the owner chose to rebuild it here from [extract-window-contract.md](../../../planning-artifacts/prds/prd-spyrig-2026-12-14/extract-window-contract.md), the record kept with the PRD. This file is now the contract. A change to it is an owner decision, and the change that makes it updates this file.
 
@@ -25,7 +25,7 @@ The yardstick (owner): "an intuitive windows-like experience." Each capability n
 | Box pulled out | A box in its own window | Where it was dropped |
 | Process tree | The tree of the session's processes | Docked left, 1/4 wide (at least 24 columns), hidden under 47 columns |
 | Process window | One process: its list of lines and its details | Tabs beside the tree when the tree shows, newest in front; else maximized (E01) |
-| Details window | One process window's details: command, result, output | Docked in its process window's group (E01) |
+| Details window | One process window's details: command, result, output | Docked in its process window's group (story 2.6) |
 | Dialog | Help, settings, info, waiting list, sessions, live sessions, history, transcript viewer | Floating, centered |
 | Listing | A process window's list of lines, as a window of its own; closing it closes its process window | Docked in its process window, over the details (story 2.4) |
 | Box alone on its page | A box that is the only one on its page, as a window of its own | Its name on the session window's title line (story 2.4) |
@@ -50,7 +50,7 @@ The yardstick (owner): "an intuitive windows-like experience." Each capability n
 | C12 | **Keys follow the front window** | — | A key never acts on another window; app-wide keys (`?`, `s`, `i`, `o`, `m`, `H`, `w`, `W`, `R`, the menus, `q`) stay app-wide; Esc gives the keys back to the window behind | — |
 | C13 | **Remembered** | — | Every window comes back after a restart where it was: placement, size, docked, minimized | — |
 | C14 | **Reset** | — | `W r` restores section 2's defaults in one step, and it can be undone | Window > Reset |
-| C15 | **Saved layouts** | Save under a name, switch, rename, delete; built-in presets; reset always available | — | — (built in E03) |
+| C15 | **Saved layouts** | Save under a name, switch, rename, delete; built-in presets; reset always available | — | — (built in story 2.7) |
 | C16 | **Everywhere** | Every capability by mouse, keys and menu, alone or with others, at 160x45, 78x24 and 46 columns, in every theme (truecolor, mono, terminal) | | |
 
 ## 4. Departures from Windows (all decided by the owner on 2026-12-13)
@@ -82,7 +82,7 @@ Measured at build 74955a9. The proof rebuilt in E02 measures them again, and a g
 | G8 | `W r` leaves a process window restored rather than maximized | C14 | Story 2.2 |
 | G9 | A window whose title is on the workspace's top row cannot be dragged sideways; the drag maximizes it. Decided (owner 2026-12-14): a drag that starts on the top row moves the window sideways, and the top edge counts only after the pointer leaves the top row and comes back | C2, C7 | Story 2.3 |
 | G10 | A title dropped two rows below the top docks into the top half though the pointer never reached the top edge | C7 | Story 2.3 |
-| — | C15 saved layouts are not built | C15 | E03 |
+| — | C15 saved layouts are not built | C15 | Story 2.7 |
 
 Other E02 work from the PRD:
 

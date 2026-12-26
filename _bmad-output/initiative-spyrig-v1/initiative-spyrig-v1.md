@@ -24,7 +24,7 @@ A developer running Claude Code on Linux or WSL installs spyrig from the public 
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Failing window kind × capability checks in the real-terminal contract proof | 36 fail on cf1c327 | 0 fail (owner) | 0 fail, every skip named by the contract | 0 fail at 160x45, 78x24 and 46 columns, in all three test themes | Contract proof run on the release commit | E02, E01 (also E03, E04) |
+| OKR-1 | Failing window kind × capability checks in the real-terminal contract proof | 36 fail on cf1c327 | 0 fail (owner) | 0 fail, every skip named by the contract | 0 fail at 160x45, 78x24 and 46 columns, in all three test themes | Contract proof run on the release commit | E02, E01 (also E04) |
 | OKR-2 | Animation frame median and p99, bench `frame.busy.160x45` | median 4.2 ms | median ≤ 5 ms, p99 < 40 ms (owner) | median ≤ 4 ms, p99 < 20 ms | median ≤ 2 ms, p99 < 10 ms | Bench on every change; below Passable fails the change | E07, E05 |
 | OKR-3 | Busy-session refresh time, capped mode | one refresh seen at 164 ms | median ≤ 50 ms, max ≤ 250 ms | median ≤ 30 ms, max ≤ 150 ms | median ≤ 15 ms, max ≤ 75 ms | Bench on every change; below Passable fails the change | E07 |
 | OKR-4 | Share of one core, idle, Motion reduced | not measured | < 2% (owner) | < 1% | < 0.5% | One-minute average on every change; below Passable fails the change | E07 |
@@ -45,14 +45,14 @@ Counter-metrics (PRD, OKRs): a test that only restates the code does not count t
 | CAP-4 | **Attention and waits** | built | — |
 | CAP-5 | **Process drill-down** (process windows, details, read, search, copy) | E01 | OKR-1 |
 | CAP-6 | **Window system** (contract, every panel a window) | E02, E01 | OKR-1 |
-| CAP-7 | **Layouts and keysets** | E03, E04 | OKR-1 |
+| CAP-7 | **Layouts and keysets** | E02, E04 | OKR-1 |
 | CAP-8 | **Pointer affordances** (hover) | E05 | OKR-2 |
 | CAP-9 | **Customization and messages** (settings, look, Motion, messages) | built; the Messages build | OKR-2 |
 | CAP-10 | **Distribution** (plugin, hook, docs, versioning) | E06 | OKR-8 |
 | CAP-11 | **Performance and proof** | E07 | OKR-2, OKR-3, OKR-4, OKR-5, OKR-6, OKR-7 |
 | E01 | **Many process windows** | epic-many-process-windows | OKR-1 |
 | E02 | **Window contract closed** | epic-window-contract-closed | OKR-1 |
-| E03 | **Named layouts** | epic-named-layouts | OKR-1 |
+| E03 | **Named layouts** | epic-window-contract-closed (story 7) | OKR-1 |
 | E04 | **Keymaps and keymap editor** | epic-keymaps-and-keymap-editor | OKR-1 |
 | E05 | **Hover** | epic-hover | OKR-2 |
 | E06 | **Public readiness** | epic-public-readiness | OKR-8 |

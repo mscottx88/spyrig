@@ -2,7 +2,7 @@
 type: epic
 title: "Window contract closed"
 parent: initiative-spyrig-v1
-covers: [E02, CAP-6]
+covers: [E02, E03, CAP-6, CAP-7]
 okrs: [OKR-1]
 invariants: [INV-1, INV-2, INV-5, INV-6, INV-9, INV-10, INV-11, INV-12, INV-13, INV-14, INV-16, INV-17, INV-18, INV-20, INV-21, INV-22]
 sources:
@@ -30,7 +30,7 @@ A spyrig user moves, resizes, docks, stacks, minimizes, maximizes, closes and re
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Failing window kind × capability checks in the real-terminal contract proof | 36 fail on cf1c327 | 0 fail (owner) | 0 fail, every skip named by the contract | 0 fail at 160x45, 78x24 and 46 columns, in all three test themes | Contract proof run on the release commit | S1, S5 |
+| OKR-1 | Failing window kind × capability checks in the real-terminal contract proof | 36 fail on cf1c327 | 0 fail (owner) | 0 fail, every skip named by the contract | 0 fail at 160x45, 78x24 and 46 columns, in all three test themes | Contract proof run on the release commit | S1, S5, S6, S7 |
 
 ## Invariants
 
@@ -82,6 +82,22 @@ A spyrig user moves, resizes, docks, stacks, minimizes, maximizes, closes and re
 - **E02-REQ-27 — Cascade all:** WHEN the user chooses cascade all, spyrig shall undock and cascade every window on the screen, the tree and session window included.
 - **E02-REQ-28 — Back from a cascade:** WHEN the user presses W r after a cascade, spyrig shall restore the default layout in one step.
 - **E02-REQ-29 (OKR-1) — Zero failures:** WHEN the contract proof runs on the epic's final commit, the proof shall report 0 failing checks.
+- **E02-REQ-30 — Details is a window:** spyrig shall show a process window's details as a window that passes capabilities C1 to C14.
+- **E02-REQ-31 — Details start docked:** WHEN a process window opens, spyrig shall dock its details window where the details pane is today.
+- **E02-REQ-32 — Line opens its details:** WHEN the user opens a line of a process window's listing by mouse, keys or menu, spyrig shall bring the details out as a window of their own, on that line.
+- **E02-REQ-33 — Details follow their process:** WHILE a details window is pulled out, spyrig shall show in it the line selected in its own process's listing.
+- **E02-REQ-34 — Title names the process:** spyrig shall name the process and the line in the details window's title.
+- **E02-REQ-35 — Reading keys stay:** WHEN the details window has the keys, spyrig shall wrap, find and copy with the keys that do so in the details pane today.
+- **E02-REQ-36 — Save a layout:** WHEN the user saves the current layout under a name, spyrig shall store the place, size and state of every window under that name.
+- **E02-REQ-37 — Switch layouts:** WHEN the user chooses a named layout or a preset, spyrig shall arrange the windows as that layout has them.
+- **E02-REQ-38 — Copy a layout:** WHEN the user copies a layout, spyrig shall store the copy under a new name.
+- **E02-REQ-39 — Rename a layout:** WHEN the user renames a named layout, spyrig shall keep its arrangement under the new name.
+- **E02-REQ-40 — Delete a layout:** WHEN the user deletes a named layout, spyrig shall remove that layout from the list.
+- **E02-REQ-41 — Presets alongside:** spyrig shall list its one built-in preset, Default (the layout W r restores), beside the user's named layouts.
+- **E02-REQ-42 — Layouts survive a restart:** WHEN spyrig restarts, spyrig shall list every named layout saved before.
+- **E02-REQ-43 — Reset always there:** WHILE a named layout is in use, spyrig shall restore the default layout on W r.
+- **E02-REQ-44 — Unmatched windows ignored:** IF a chosen layout and the open windows do not match, THEN spyrig shall skip each window that is not there and leave each open window the layout does not name as it is, without a message.
+- **E02-REQ-45 — One list for every session:** spyrig shall offer the same named layouts in every session.
 
 ## Story Coverage Matrix
 
@@ -92,18 +108,22 @@ A spyrig user moves, resizes, docks, stacks, minimizes, maximizes, closes and re
 | **S3** | Dialogs stay open and windows move like windows | E02-REQ-12, E02-REQ-13, E02-REQ-14, E02-REQ-15, E02-REQ-16, E02-REQ-17, E02-REQ-18, E02-REQ-19, E02-REQ-20, E02-REQ-21, E02-REQ-22 | INV-11, INV-12, INV-13, INV-17, INV-18, INV-20, INV-21 | OKR-1 |
 | **S4** | Every panel is a window | E02-REQ-23, E02-REQ-24, E02-REQ-25, E02-REQ-26 | INV-5, INV-6, INV-13, INV-16, INV-17, INV-18, INV-21 | OKR-1 |
 | **S5** | Cascade all, and a clean contract proof | E02-REQ-27, E02-REQ-28, E02-REQ-29 | INV-11, INV-12, INV-14, INV-17, INV-18, INV-22 | OKR-1, OKR-2 |
+| **S6** | A process's details are a window | E02-REQ-30, E02-REQ-31, E02-REQ-32, E02-REQ-33, E02-REQ-34, E02-REQ-35 | INV-5, INV-6, INV-11, INV-12, INV-16, INV-17, INV-18, INV-22 | OKR-1 |
+| **S7** | Saved layouts, and zero failures | E02-REQ-29, E02-REQ-36, E02-REQ-37, E02-REQ-38, E02-REQ-39, E02-REQ-40, E02-REQ-41, E02-REQ-42, E02-REQ-43, E02-REQ-44, E02-REQ-45 | INV-2, INV-5, INV-6, INV-11, INV-12, INV-16, INV-17, INV-18, INV-22 | OKR-1 |
 
 ## Done when
 
 - The contract proof, run from the repository's tests, reports 0 failing checks (OKR-1 Passable).
 - A listing, a box alone on its page, and info's task list and details each pass the contract as windows of their own.
+- A process window's details are a window of their own: docked by default, pulled out by the user, following their process.
+- A layout saved as "review" is listed after a restart, and choosing it puts every window where it was.
 - Cascade all undocks and cascades every window on the screen, and `W r` restores the default layout.
 - Settings and layouts saved by the base commit still load (INV-16), and a fresh start looks the same as before.
 
 ## Boundaries
 
-- Non-goal: many process windows and the details window; owner: epic-many-process-windows.
-- Non-goal: named layouts (contract C15); owner: epic-named-layouts.
+- Non-goal: many process windows at once; owner: epic-many-process-windows.
+- Non-goal: keysets; owner: epic-keymaps-and-keymap-editor, which reuses the layouts' picker and storage shape (story 7).
 - Non-goal: the session window's ✕, which waits on several sessions as child windows (PRD, Later).
 
 ## References
@@ -122,3 +142,8 @@ A spyrig user moves, resizes, docks, stacks, minimizes, maximizes, closes and re
 - Open question: OQ-10 `addendum.md`: cited for state definitions, bounds and import order, but no such file exists; owner. Not blocking: the import order lives in `spyrig/facade.py` and the window states in the contract.
 - Open question: hover (E05) and this epic both change the mouse code with no dependency between them; owner decides whether E05 waits on this epic.
 - Assumption: the existing `z` undo stays as it is; "cascade has no undo of its own" means cascade all adds none.
+- Decision: 2026-12-26 (owner, story 5's plan, Decision 3) the details window and saved layouts are built in this epic, right after story 5, and the epic does not close before the contract proof has 0 failing checks. This moves the details window here from epic-many-process-windows and contract C15 from epic-named-layouts.
+- Decision: 2026-12-26 two stories, the details window first: it adds a window kind, and a saved layout has to hold every kind.
+- Decision: 2026-12-26 (owner) opening a line brings the docked details out as a window of their own.
+- Decision: 2026-12-26 (owner) saved layouts: one built-in preset, Default; windows that do not match are silently ignored; one list serves every session.
+- Decision: 2026-12-26 (owner) epic-named-layouts is dropped, because story 7 builds all of it; this epic owns E03, and epic-keymaps-and-keymap-editor waits on this epic (story 7).

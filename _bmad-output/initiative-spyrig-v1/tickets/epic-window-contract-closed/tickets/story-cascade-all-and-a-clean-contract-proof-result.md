@@ -3,7 +3,7 @@ title: 'Cascade all, and a clean contract proof'
 type: feature
 ticket: '5'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: 'ba48650fa88f5c4b037b7bd9de577fedbe9b35bd'
 route: full
 route_source: auto

@@ -1,4 +1,4 @@
-# E02 stories. Table order is build order; all five share the window code, so they form one ordered lane.
+# E02 stories. Table order is build order; all seven share the window code, so they form one ordered lane.
 
 [[entry]]
 id = 1
@@ -71,6 +71,36 @@ okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-11", "INV-12", "INV-14", "INV-17", "INV-18", "INV-22"]
 context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/windows.py", "scripts/spyrig/windows_base.py", "scripts/spyrig/dash_menus.py", "scripts/spyrig/helptext.py"]
 after = [4]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "A process's details are a window"
+description = "A process window's details become a window of their own: docked where they are today, pulled out by the user, always showing their own process. Opening a line of the listing opens its details, which closes the contract proof's 6 C1b failures."
+verify = "Open a process: its details sit where they do today. Pull them out, select another line in the listing and the details follow; restart, and they are where they were."
+covers = ["E02-REQ-30", "E02-REQ-31", "E02-REQ-32", "E02-REQ-33", "E02-REQ-34", "E02-REQ-35"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-6", "INV-11", "INV-12", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_process.py", "scripts/spyrig/dash_drag.py", "scripts/spyrig/dash_panes.py", "scripts/spyrig/dash_desk.py", "scripts/tests/contract_proof.py"]
+after = [5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Saved layouts, and zero failures"
+description = "A user saves the current layout under a name, switches between named layouts and the built-in Default, and copies, renames or deletes their own. It closes the contract proof's 17 C15 failures, so the proof reports 0."
+verify = "Move the tree, pull a box out, save the layout as \"review\", press W r, restart, choose \"review\": every window is where it was. The contract proof reports 0 failing checks at every size and theme."
+covers = ["E02-REQ-29", "E02-REQ-36", "E02-REQ-37", "E02-REQ-38", "E02-REQ-39", "E02-REQ-40", "E02-REQ-41", "E02-REQ-42", "E02-REQ-43", "E02-REQ-44", "E02-REQ-45"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-5", "INV-6", "INV-11", "INV-12", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/prefs.py", "scripts/spyrig/windows.py", "scripts/spyrig/dash_desk.py", "scripts/spyrig/dash_menus.py", "scripts/spyrig/helptext.py", "scripts/tests/contract_proof.py"]
+after = [6]
 hitl = false
 risk = "medium"
 refine = true

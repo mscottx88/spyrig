@@ -12,6 +12,7 @@ companions: []
 after:
   - epic-window-contract-closed
 refined: false
+status: dropped
 risk: medium
 ---
 
@@ -60,3 +61,7 @@ A spyrig user saves a layout as "review", restarts, and it comes back; the contr
 
 - parent — _bmad-output/initiative-spyrig-v1/initiative-spyrig-v1.md, section Capabilities
 - prd — _bmad-output/planning-artifacts/prds/prd-spyrig-2026-12-14/prd.md, section Epic map, E03 (the "Saved for this epic" list)
+
+## Notes
+
+- Dropped: 2026-12-26 (owner) epic-window-contract-closed builds all of it in its story 7, Saved layouts, and zero failures.

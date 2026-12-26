@@ -5,7 +5,7 @@ id = 2
 slug = "epic-window-contract-closed"
 title = "Window contract closed"
 description = "Every window kind passes every capability in the window contract, proved in a real terminal, and every panel that can be a window is one."
-covers = ["E02", "CAP-6"]
+covers = ["E02", "E03", "CAP-6", "CAP-7"]
 okrs = ["OKR-1"]
 
 [[epic]]
@@ -33,7 +33,7 @@ title = "Keymaps and keymap editor"
 description = "A user edits the keymaps in an editor, saves their own keysets, and restores from them."
 covers = ["E04", "CAP-7"]
 okrs = ["OKR-1"]
-after = [{ epic = 3, needs = "the shared picker and storage shape" }]
+after = [{ epic = 2, needs = "the shared picker and storage shape (story 7)" }]
 
 [[epic]]
 id = 5
@@ -61,7 +61,6 @@ okrs = ["OKR-8"]
 after = [
   { epic = 1, needs = "merged for the release" },
   { epic = 2, needs = "merged for the release" },
-  { epic = 3, needs = "merged for the release" },
   { epic = 4, needs = "merged for the release" },
   { epic = 5, needs = "merged for the release" },
   { epic = 7, needs = "merged for the release" },

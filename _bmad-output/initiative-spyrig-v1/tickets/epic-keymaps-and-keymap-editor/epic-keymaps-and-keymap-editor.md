@@ -10,7 +10,7 @@ sources:
   - _bmad-output/planning-artifacts/prds/prd-spyrig-2026-12-14/prd.md
 companions: []
 after:
-  - epic-named-layouts
+  - epic-window-contract-closed
 refined: false
 risk: medium
 ---
@@ -53,9 +53,13 @@ A spyrig user reassigns a key by pressing it in the editor, saves the keyset, re
 
 ## Boundaries
 
-- Touch point: the layout picker and storage shape; owner: epic-named-layouts.
+- Touch point: the layout picker and storage shape; owner: epic-window-contract-closed (story 7).
 
 ## References
 
 - parent — _bmad-output/initiative-spyrig-v1/initiative-spyrig-v1.md, section Capabilities
 - prd — _bmad-output/planning-artifacts/prds/prd-spyrig-2026-12-14/prd.md, section Epic map, E04 (the "Saved for this epic" list)
+
+## Notes
+
+- Decision: 2026-12-26 (owner) this epic waits on epic-window-contract-closed, whose story 7 builds saved layouts, instead of the dropped epic-named-layouts.

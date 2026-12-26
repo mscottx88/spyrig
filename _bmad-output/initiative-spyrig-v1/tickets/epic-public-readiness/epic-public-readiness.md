@@ -12,7 +12,6 @@ companions: []
 after:
   - epic-many-process-windows
   - epic-window-contract-closed
-  - epic-named-layouts
   - epic-keymaps-and-keymap-editor
   - epic-hover
   - epic-performance-and-proof
