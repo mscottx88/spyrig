@@ -1,7 +1,8 @@
 """The Tab ring (Tab is a ring, not a toggle): one focus
 order for Tab and Shift+Tab, Process > Next / Previous, the keys row and the focus marks: the sidebar (when it is on screen),
 then the boxes as drawn (page by page, within a page top to bottom, then left to right: after boxes were
-dragged Tab follows the screen, so Tab and the arrows agree), then round to the sidebar. Shift+Tab is its exact reverse; a
+dragged Tab follows the screen, so Tab and the arrows agree), then every other window in view (a process window's
+listing and details, a stop each), then round to the sidebar. Shift+Tab is its exact reverse; a
 sidebar that is off or hidden by the width is no stop, so no press is dead."""
 import sys, unittest
 from pathlib import Path
@@ -40,7 +41,7 @@ def screen_ring(dash, W, H):
 
 
 def stop(dash):
-    return "tree" if dash.side_active() else dash.sel
+    return dash.tab_stop()   # ("tree" while the sidebar has the keys, else the selected box, or another window's stop)
 
 
 def press(dash, k, W, H):
@@ -102,6 +103,11 @@ class Ring(unittest.TestCase):
             prep(dash)
         ring = screen_ring(dash, W, H)
         self.assertTrue(ring, name)
+        more = [p for p in dash.tab_ring() if p not in ring]   # every other window in view, after the session's stops
+        if prep is beside:
+            self.assertEqual(more, [p for p in dash.tab_ring() if p.startswith("proc:")], name)
+            self.assertEqual(len(more), 2, "the process window's listing and details: a stop each")
+        ring = ring + more
         dash.sel, dash.side_focus = "main", False
         if name.startswith("boxes dragged"):
             self.assertNotEqual([p for p in ring if p != "tree"], [p for p in dash.order if p in ring],
@@ -125,9 +131,10 @@ class Ring(unittest.TestCase):
                     got.append(stop(dash))
                     # (c) the keys row, the active pane and the lit border name the stop
                     here = ring[at]
-                    self.assertEqual(dash.active_pane(), here if here == "tree" else dash.sel)
-                    self.assertEqual(dash.screen_name(), "tree" if here == "tree" else
-                                     "grid:tree" if "tree" in ring else "grid")
+                    if not here.startswith("proc:"):
+                        self.assertEqual(dash.active_pane(), here if here == "tree" else dash.sel)
+                        self.assertEqual(dash.screen_name(), "tree" if here == "tree" else
+                                         "grid:tree" if "tree" in ring else "grid")
                     # (b) Tab then Shift+Tab goes back to where it was
                     press(dash, "prev", W, H)
                     self.assertEqual(stop(dash), ring[(at - 1) % len(ring)])

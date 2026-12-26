@@ -85,9 +85,11 @@ class MouseMixin:
             if back:
                 return self.back_press(at, w)      # (a first click only focuses: nothing scrolled)
             return self.bar_press(ev, *hit["bar"])
-        if "label" in hit:
-            return self.label_press(ev, at, hit["label"], back)
-        if at[1] == w.rect[1] and grip in ("move", "tab", "TL", "TR"):   # its title line
+        if "label" in hit and not (hit["label"] == w.on and self.grid_of(w.on) is None):   # (a host's own name on
+            return self.label_press(ev, at, hit["label"], back)                            # its title line: the title)
+        if at[1] == w.rect[1] and grip in ("move", "tab", "TL", "TR"):   # its title line (the window chosen again,
+            for m in (w.on, *w.docked):                                  # not a part of it: chosen_part)
+                self.choose_part(m, False)
             if grip == "tab" or not session:
                 return self.window_press(ev, at, w, back)
             return self.title_press(ev, at, w)
@@ -166,7 +168,7 @@ class MouseMixin:
         """The button at an event: ("quit",), ("key", key) a hint, ("frame", "min" | "max"), ("win", pane) of the window
         list, or ("pane", "min" | "max" | "close", pane) of a window, a dialog or a pane."""
         target = (ev.hit or {}).get("hit")
-        if target and target[0] in ("quit", "key", "frame", "win"):
+        if target and target[0] in ("quit", "key", "frame", "win", "pclose"):   # (pclose: a box's X, box_close)
             return tuple(target)
         at, desk = self.on_desk(ev), self.desk()
         over = desk.hit(*at) if at is not None and not desk.fly and not desk.assist else None
@@ -199,6 +201,8 @@ class MouseMixin:
                 self.desk().command("M")
         elif kind == "win":                        # the status bar's window list
             self.list_click(arg[0])
+        elif kind == "pclose":                     # a box's X on its label's line: the box closes
+            self.close_pane(arg[0])
         elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home,
             #                                            a group's closes its member with the keys (close_pane)
             self.close_pane(arg[1])
@@ -550,7 +554,8 @@ class MouseMixin:
         elif ov == "info" and kind == "info":     # a task row: select it (its details show below); double: ⏎
             if self.info.get("i") != arg:
                 self.info["dback"] = 0
-            self.info["i"], self.info["focus"], self.info["head"] = arg, "list", None
+            self.info["i"], self.info["head"] = arg, None
+            self.info_keys_to("list")
             if double:
                 return self.info_key("enter")
         elif ov == "info" and kind == "ihead":     # a section's heading: folds / unfolds it
@@ -558,9 +563,11 @@ class MouseMixin:
             fold.symmetric_difference_update({arg})
             self.info["head"] = arg                # the cursor goes to the heading, as on help and settings
             self._info_rows = None
-        elif ov == "info" and kind == "idetail":  # the details pane: focus it (the keys scroll its output)
-            if self.info_targets():
-                self.info["focus"] = "details"
+        elif ov == "info" and kind == "idetail":  # the details pane: focus it (the keys scroll its output); double:
+            if self.info_targets():               # ⏎ there (its task's window)
+                self.info_keys_to("details")
+                if double:
+                    return self.info_key("enter")
         elif ov == "picker" and kind == "pick":   # a click selects a session; a double-click (or Enter) chooses it (owner
             self.picker["i"] = arg                # "Select; double-click opens", superseding the earlier "one
             if double:                            # click chooses"). Not previewed on a click: loading it behind took

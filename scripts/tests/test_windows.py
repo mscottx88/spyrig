@@ -789,6 +789,42 @@ class Groups(unittest.TestCase):
         self.assertEqual(d.drop(), "moved"); p.draw()
         self.assertEqual((a.members, sorted(c.tabs)), (["b"], ["c", "d"]))
 
+    def test_a_window_with_only_its_own_parts_docked_stacks_with_them(self):
+        """A group whose members are all parts of its own (`home`: info with its details) is one window for stacking:
+        it stacks as a tab and takes tabs, its parts docked while its tab is in front and hidden while another is;
+        unstacked, they go with it. Undone in one step."""
+        p = Play(names=["a", "b", "c", "d"], desk=cw.Desk(home=lambda m: "a" if m == "b" else None))
+        p.floats = {n: r for n, r in zip("abcd", ((2, 2, 60, 24), (70, 2, 40, 12), (70, 16, 40, 12), (64, 30, 50, 6)))}
+        d = p.desk
+        p.draw()
+        d.dock("b", "a", None, "bottom"); p.draw()
+        before = len(d.undo)
+        for way in ("keys", "mouse"):
+            with self.subTest(way=way):
+                if way == "keys":
+                    self.assertEqual(d.command("s", "c"), "stack"); p.draw()
+                else:
+                    a = p.win("a")
+                    c = p.win("c")
+                    p.grab(a, c.rect[0] + 20, c.rect[1])           # its title dropped onto another's: a tab there
+                    p.draw()
+                w = p.win("a")
+                self.assertIn("c", w.tabs)
+                self.assertEqual(w.members, ["b"])
+                for on, docked in (("a", ["b"]), ("c", [])):         # its parts with its tab only
+                    w.on = on; p.draw()
+                    self.assertEqual((p.win("a").docked, "b" in d.member_rects), (docked, bool(docked)))
+                w.on = "a"; p.draw()
+                self.assertEqual(d.command("e", "a"), "unstack"); p.draw()
+                self.assertEqual((p.win("a").members, p.win("a").docked, p.win("c").members), (["b"], ["b"], []))
+                self.assertIn("b", d.member_rects)
+        self.assertGreater(len(d.undo), before)
+        d.command("s", "c"); p.draw()
+        d.command("z"); p.draw()                                   # one undo: apart again, its parts docked in it
+        self.assertIsNot(p.win("a"), p.win("c"))
+        self.assertEqual(p.win("a").docked, ["b"])
+        self.assertTrue(p.whole())
+
     def test_a_session_dropped_on_a_dialog_hosts_the_group(self):
         p = session("help", "info"); d = p.desk
         frost = d.preview_dock("session", "help", None, "right")

@@ -203,7 +203,7 @@ class Find(Base):
     def test_info_details(self):
         dash = opened("info")
         dash.info_output = lambda task, n=400: ("", list(self.LINES))
-        dash.info["focus"] = "details"
+        dash.info_keys_to("details")
         rc.draw(dash, W, H)
         self.find(dash, "rate limit")
         text = "\n".join(frame(dash).text)

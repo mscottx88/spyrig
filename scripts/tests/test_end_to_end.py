@@ -331,8 +331,10 @@ def close_and_reopen_a_pane(disk, a):
         same(pane(b, A2), None, "a2 closed")
         panes_menu(b, A2, "Show")
         same(frames(b, BOXES), was, "back from the View menu")
-        b.key("W", "w", "esc")                  # (W w: the window with the keys, the session's stays)
-        same(frames(b, BOXES), was, "W w")
+        b.key("W", "w")                         # (W w: the box with the keys closes, the session's window stays)
+        yes(b.until(lambda: frames(b, BOXES) != was, 3), "W w does not close the box with the keys")
+        b.key("z", "esc")                       # (W z takes it back)
+        yes(b.until(lambda: frames(b, BOXES) == was, 3), "W z does not bring it back")
     finally:
         b.close()
 

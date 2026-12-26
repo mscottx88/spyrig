@@ -15,7 +15,7 @@ from spyrig.model import progress_text
 from spyrig.render import GaugePanel, FastLayout
 from spyrig.keyboard import Typed, TEXT_ENTRY
 from spyrig.lists import (
-    follow_view, grouped_entries, grouped_stops, grouped_step, fit_keys, range_note, SCROLL_KEYS, scroll_delta,
+    follow_view, grouped_entries, grouped_stops, grouped_step, grouped_wraps, fit_keys, range_note, SCROLL_KEYS, scroll_delta,
     find_matches, light_found, seek_match, find_count, Search)
 
 
@@ -118,27 +118,47 @@ class InfoMixin:
         return out
 
     def info_panel(self, w: int, h: int):
-        """("I can't just see the info"): the list (stories, tasks and monitors, the test lock) on top
-        and the selected task's details below, like a process window's line and its details: selecting a row (a key or one
-        click) shows its details at once, without leaving the overlay. The list takes what it needs up to about half;
-        too short for both, the focused one shows alone."""
+        """("I can't just see the info"): the list (stories, tasks and monitors, the test lock); the selected task's
+        details are a window of their own, info:details (details_panel), docked under it when it opens, like a process
+        window's line and its details: selecting a row (a key or one click) shows its details at once."""
         self._info_rows, self._info_bg, self._info_nav, self._info_name = [], {}, [], {}   # info_lines lists the stops (tasks, folded headings)
         lines = self.info_lines(time.time())
         rows, v = self._info_rows, self.info
         v["i"] = max(0, min(v.get("i", 0), len(rows) - 1))
-        details = v.get("focus") == "details" and bool(rows)
-        if not details:
+        if not (v.get("focus") == "details" and rows):
             v["focus"] = "list"
-        list_h = min(len(lines) + 2, max(5, h // 2))
-        if not rows or h - list_h < 6:   # no task, or too short for two panes: the focused pane alone
-            if details:
-                return self.tagged(self.info_details(rows[v["i"]][1], w, h), pane="details", hit=("idetail",))
-            return self.info_list(lines, rows, w, h)
-        out = FastLayout()
-        out.split_column(Layout(self.info_list(lines, rows, w, list_h), size=list_h),
-                         Layout(self.tagged(self.info_details(rows[v["i"]][1], w, h - list_h), pane="details",
-                                            hit=("idetail",))))
-        return out
+        return self.info_list(lines, rows, w, h)
+
+    def details_panel(self, w: int, h: int):
+        """Info's details (info:details): the task selected in its list."""
+        rows, v = self.info_targets(), self.info
+        if not rows:
+            return GaugePanel(Text(" no task", style=self.th["dim"]), title=Text(" details ", style=self.th["title"]),
+                              title_align="left", border_style=self.frame(self.th["dim"]),
+                              box=getattr(box, self.th["box"]), style=self.base)
+        return self.tagged(self.info_details(rows[max(0, min(v.get("i", 0), len(rows) - 1))][1], w, h), pane="details",
+                           hit=("idetail",))
+
+    def details_place(self) -> bool:
+        """At a frame, info's details open and placed by nobody (info just opened, or after W r): docked at info's
+        bottom, the list taking what it needs up to about half, as before they were a window. Not an undo step. Whether
+        it docked."""
+        desk = self.desk()
+        w = desk.win_of(self.DETAILS)
+        if self.DETAILS not in self.open_overlays() or w is None or not w.default or desk.host_of(self.DETAILS) is not None:
+            return False
+        iw = desk.win_of("info")
+        h = iw.rect[3] if iw is not None else desk.H - 2
+        self._info_rows, self._info_bg, self._info_nav, self._info_name = [], {}, [], {}   # (as info_panel reads them)
+        list_h = min(len(self.info_lines(time.time())) + 2, max(5, h // 2))
+        return desk.join(self.DETAILS, "info", "bottom", max(.1, min(.9, (h - list_h) / max(1, h))))
+
+    def info_keys_to(self, part: str) -> None:
+        """The keys to info's list ("list") or its details ("details", when they are open)."""
+        v = self.info
+        part = part if part == "list" or self.DETAILS in self.open_overlays() else "list"
+        v["focus"] = part
+        self.front(self.DETAILS if part == "details" else "info")
 
     def info_list(self, lines: list, rows: list, w: int, h: int) -> Panel:
         """The info panel's list: its task rows selectable (the highlight and the click area span the row)."""
@@ -398,7 +418,7 @@ class InfoMixin:
         (aged out of the view) focuses the details pane instead, where its output scrolls. Nothing here opens an editor. """
         ns = self.__dict__.get("_ns") or {}
         if tid not in ns:
-            self.info["focus"] = "details"
+            self.info_keys_to("details")
             return
         if self.docked_dialog("info"):   # docked, it stays (plan 4.6): behind the window it opens
             self.give_back("info")
@@ -429,6 +449,21 @@ class InfoMixin:
             return
         copy_to_clipboard(text)
         self.flash(f"copied: {note}")
+
+    def info_wraps(self, k: str) -> bool:
+        """Whether Tab (Shift+Tab) goes on to the next window: from its details, or from its task list where it would
+        go round its sections."""
+        v = self.info
+        if v.get("focus") == "details":
+            return True
+        fold, groups, srch = self.__dict__.setdefault("_info_fold", set()), self.info_groups(), self.info_search()
+        searching = srch is not None and srch.active
+        if not grouped_stops(groups, fold, searching):
+            return True
+        rows = self.info_targets()
+        i = max(0, min(v.get("i", 0), len(rows) - 1)) if rows else 0
+        cur = ("head", v["head"]) if v.get("head") in (self.__dict__.get("_info_heads") or {}) else ("task", i)
+        return grouped_wraps(groups, fold, cur, k, searching)
 
     def info_key(self, k: str) -> bool:
         """the info panel's tasks are selected and drilled into like the other screens' rows, their
@@ -474,7 +509,9 @@ class InfoMixin:
             return True
         if rows and v.get("focus") == "details":
             if k in ("esc", "next", "prev"):
-                v["focus"] = "list"
+                self.info_keys_to("list")
+            elif k in ("enter", "z"):             # the task's own window, as ⏎ on its row
+                self.info_open(rows[max(0, min(v.get("i", 0), len(rows) - 1))][1])
             elif k in SCROLL_KEYS:                # up goes back in the output, down towards the newest
                 step = scroll_delta(k, v.get("oroom", v.get("room", 10)), 10 ** 6)
                 v["dback"] = max(0, v.get("dback", 0) - step)

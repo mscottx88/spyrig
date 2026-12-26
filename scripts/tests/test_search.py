@@ -361,7 +361,7 @@ class InfoDetails(unittest.TestCase):
         sc.key("i")
         screen(sc)
         sc.dash.info["i"] = [tid for _, tid in sc.dash._info_rows].index(self.GATE)
-        sc.dash.info["focus"] = "details"   # as ⏎ on a task with no box, a click or Tab would
+        sc.dash.info_keys_to("details")   # as ⏎ on a task with no box, a click or Tab would
 
     def test_find_lights_the_letters_steps_and_scrolls(self):
         for theme in (None, "mono"):
@@ -412,7 +412,7 @@ class InfoDetails(unittest.TestCase):
             typed(sc, "retry-after"); sc.key("enter")
             text = screen(sc)
             self.assertIn("Run the Playwright e2e gate · running · in output", text)
-            sc.dash.info["focus"] = "details"
+            sc.dash.info_keys_to("details")
             lines, _ = sc.draw(None, W, H, fresh=False)
             text = stage.plain(lines)
             self.assertRegex(text, r"details / retry-after\s+match 1 of \d+")            # found there at once

@@ -82,7 +82,10 @@ class OneDoor(unittest.TestCase):
                 calls = recorded(dash)
                 press(dash, lines, *at)
                 press(dash, lines, *at)
-                self.assertEqual(calls, [("b1", None)])
+                if what == "box":
+                    self.assertEqual(calls, [("b1", None)])
+                else:   # its name: maximized in the session's window, as a window's title (window contract C4)
+                    self.assertEqual((calls, dash.pane_state("b1")), ([], "max"))
 
     def test_process_zoom_infos_enter_and_the_waiting_lists_jump(self):
         dash = proc_dash()

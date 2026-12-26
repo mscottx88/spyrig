@@ -262,8 +262,8 @@ class InfoFolding(unittest.TestCase):
         with unittest.mock.patch.object(d, "copy_to_clipboard") as cp:
             self.dash.key("y")
             self.assertEqual(cp.call_args[0][0], self.h.cmd)            # the list: the full command line
-            self.dash.info["focus"] = "details"
-            self.text()
+            self.dash.info_keys_to("details")
+            self.h._details(self.dash)                                   # (drawn: the output they show)
             self.dash.key("y")
             copied = cp.call_args[0][0]
             self.assertIn("test 59 passed", copied)                     # the output the details pane shows
@@ -279,7 +279,7 @@ class InfoFolding(unittest.TestCase):
         out = self.text()
         self.assertIn("/ lint_", out); self.assertIn("1 of 4", out)
         self.assertIn(" b2 ", out); self.assertNotIn(" b1 ", out)
-        self.assertIn("lint clean", out)                                # the match's details below
+        self.assertIn("lint clean", self.h._details(self.dash))         # the match's details below
         self.dash.key("q")                                              # typed, not closing
         self.assertIsNotNone(self.dash.info)
         self.assertIn("no task matches", self.text())

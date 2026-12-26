@@ -403,6 +403,7 @@ class Shown(SessionCase):
         s.dash.info = {"i": 0, "top": 0}
         out = _render(s.dash.info_panel(140, 30), width=140, height=30)
         self.assertIn("perf-pass", out)
+        out = _render(s.dash.details_panel(140, 20), width=140, height=20)   # (info's details: a window of their own)
         self.assertIn("Workflow", out)
 
     def test_history_has_runs_starting_and_ending(self):

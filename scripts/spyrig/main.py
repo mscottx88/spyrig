@@ -47,13 +47,13 @@ Gauges (main session and agent boxes): ctx = the last reply's context as a share
 auto-compacts, as its "N% until auto-compact" reads (warn ≥ 70 %, fail > 90 %); window from the status line or
 Claude Code's model table, auto-compact window from its settings (autoCompactWindow); out/in = tokens written/read
 over the whole transcript, cache = cache-hit rate.
-Keys: F10 menus · arrows/hjkl select · Enter zoom · Esc back · v process tree · Tab / Shift+Tab round the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details) · n/p page · f active only ·
+Keys: F10 menus · arrows/hjkl select · Enter zoom · Esc back · v process tree · Tab / Shift+Tab the next window or pane, round every window in view: the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details), then each other window (a process window's listing and details, info's tasks and details, each a stop; the lists go row to row first) · n/p page · f active only ·
 u wrap / unwrap the details (a process window's; saved as Wrap details) and the e viewer: unwrapped, ← → scroll them
 sideways and a bar along the bottom shows where ·
 t theme · o (or ,) settings · i info · Z screensaver · A about · R record · ? help · q quit (in a process window: close it). Groups fold (help's key groups, the
 settings and info sections, a tree node's children): ← → (in the process tree, and on a folded heading), Space, or a click on
 ▾ / ▸; - / = fold and unfold all (help, settings, info, the process tree); Tab / Shift+Tab go group to group in help,
-settings and info (one row while a / search shows its matches), PgUp / PgDn a page. Help, settings and info search
+settings and info (one row while a / search shows its matches; past the last group, on to the next window), PgUp / PgDn a page. Help, settings and info search
 with /, as every other screen does. { / } refresh slower / faster.
 / searches the session list (s), the overview (m), history (H), the waiting list (w) and a process window's lines: every word,
 any case, N of M shown, the matched letters marked (underline and bold) as you type; / finds in the e viewer, a
@@ -110,12 +110,15 @@ writes only its saved settings (~/.claude/agent-dashboard/prefs.json) and the ET
 (eta-history.json: each command's last run durations), never with --fresh or --once, and the recordings you ask for.
 Panes: they always fill the session's window, with no gaps and none behind another, two neighbors sharing one line.
 Drag the line between two to resize both (where lines cross, both ways); a double-click on it makes the two sides
-equal. A pane has no buttons (- □ ✕ are the windows'): its name sits on its top
-line. Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
-dock it there, or anywhere else to undock it as a window of its own (not a process window's: they stay in it; a frosted preview shows where; Esc
-takes it back); a double-click on it maximizes or restores the pane (a box's zooms, as Enter does). Ctrl+↓ collapses a
+equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
+right that closes it (W w too; the last box as well: the session's window then says so), as has a window docked below
+a group's title line (info's details). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
+dock it there, or anywhere else to undock it as a window of its own (a process window's listing too, while its details show: closing
+it closes the process window; a frosted preview shows where; Esc takes it back); a double-click on it maximizes or
+restores the pane (a box's too; alone in its window, the window). Ctrl+↓ collapses a
 pane to its name line or a strip, View > Panes closes it: a process's box is only hidden (its process goes
-on; the window list, View > Panes, W then r, or a question or permission prompt on it bring it back). A process window's
+on; the window list, View > Panes, W then r, or a question or permission prompt on it bring it back). Info's task list and details are panes of its window: closing the list closes info, closing the details
+closes them alone. A process window's
 title moves it, as any window's; zoom on one docked into another window maximizes it alone, and Esc or z docks it back
 where it was. In a small terminal the process tree docked as a sidebar gives way first (under 47 columns; a drill-in is maximized then). The title
 bar's - and + minimize and restore all, its ✕ quits. Keys go to the active pane or dialog, and act on its window only:
@@ -134,10 +137,12 @@ own: Esc gives the keys back to the window behind, q closes it. Ctrl+arrows: ←
 ↓ restores or collapses it; in a window of one pane (a dialog, a pane undocked) they move the window: ← → dock it at
 that edge, or at that side of the window it is docked into. W window mode: its commands in the keys row (layouts,
 tile, columns, rows, cascade, stack, unstack, minimize, maximize or restore, close, minimize all, undo, reset), acting on
-the window with the keys, the session's alone too, windows docked together being one (one - □ ✕ in the group's corner:
+the window with the keys, the session's alone too, or on the part a click chose (a box, the listing, info's details:
+x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a press on the window's title line), W x on a
+window docked into a group maximizing or restoring it there, windows docked together being one (one - □ ✕ in the group's corner:
 minimizing one minimizes them all; its ✕ and W w close the member with the keys, never the session's window, which
-alone has no ✕) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane),
-d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys, Tab the
+has no ✕ of its own but while its one box is on its title line, the box's) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane),
+d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys (a process window's listing too, while its details show), Tab the
 next pane or window, the arrows move the window with the keys 2 columns or a row a press (docked or maximized, it comes
 off first; a box: the session's window), each press its own undo (a floating dialog's too); Ctrl+arrows dock it and
 Shift+arrows resize it; Esc, W or q leave. One undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,

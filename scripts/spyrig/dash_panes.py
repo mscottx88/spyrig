@@ -70,11 +70,15 @@ class PanesMixin:
         if w is not None and w.panes == [self.DOC] and alone and (st := self.place_record(self.DOC)):
             out["session"] = st
         open_ = self.open_overlays()
-        keep = [n for n in (*self.REOPEN, "viewer") if n in open_]   # (a dialog closed is not saved as open)
+        keep = [n for n in (*self.REOPEN, "viewer", self.DETAILS) if n in open_]   # (a dialog closed is not saved as open)
         got = desk.group_json(self.DOC, keep, (self.TREE,))   # (the tree's room the session's, as saved)
         if got is not None:
             out["panes"], out["dialogs"] = got
         edge = desk.edge_docked(keep)
+        iw = desk.win_of("info")                  # info at an edge with its details docked in it (its own part: they
+        if "info" in keep and iw is not None and iw.panes == ["info"] and iw.tabs and iw.dock \
+                and {m for m in iw.members if m in desk.panes} <= {self.DETAILS}:   # dock into it again on open)
+            edge["info"] = list(iw.dock)
         if edge:
             out["edge"] = edge
         v = self.__dict__.get("viewer")
@@ -167,6 +171,7 @@ class PanesMixin:
         v = rec.get("viewer")
         file = v.get("file") if isinstance(v, dict) else None
         ok = (*self.REOPEN, "viewer") if isinstance(file, str) and file and Path(file).is_file() else self.REOPEN
+        ok = (*ok, self.DETAILS)   # (info's details placed of their own: info opens with them)
         got = rec.get("dialogs")
         members = [n for n in dict.fromkeys(n for n in got if isinstance(n, str)) if n in ok] if isinstance(got, list) else []
         got = rec.get("edge")
@@ -187,7 +192,10 @@ class PanesMixin:
         return {"members": members, "panes": rec.get("panes"), "edge": edge, "session": sess, "places": places}
 
     def open_saved(self, name: str, rec: dict) -> bool:
-        """A dialog saved docked, opened: the viewer on its saved file, any other as its key opens it."""
+        """A dialog saved docked, opened: the viewer on its saved file, info's details with info, any other as its key
+        opens it."""
+        if name == self.DETAILS:
+            return self.open_dialog("info") and self.DETAILS in self.open_overlays()
         if name != "viewer":
             return self.open_dialog(name)
         what = rec["viewer"].get("what")
@@ -204,11 +212,12 @@ class PanesMixin:
         if isinstance(parts, dict) and parts and "main" in ns:
             self.grid_boxes(ns)   # (this frame's boxes: which are listed)
         for p, st in (parts.items() if isinstance(parts, dict) else ()):
+            if not isinstance(p, str) or p.startswith(self.PROC):
+                continue                  # (a process window's listing: once its window is open, below)
             wid = f"{self.DOC}/{p}"
             order = getattr(self, "order", None) or ()
             listed = p in order or (p == "deploys" and getattr(self, "deploys", None))
-            home = [i for i in order if i != p and self.part_window(i) is None and i not in self.shut()]
-            if isinstance(st, dict) and listed and home and self.part_window(p) is None:   # (the last box stays home)
+            if isinstance(st, dict) and listed and self.part_window(p) is None:   # (the last box too)
                 self.__dict__.setdefault("_parts", {})[wid] = "grid"
                 self.__dict__.setdefault("_part_rects", {})[wid] = tuple(self.proc_rect())
                 out[wid] = st
@@ -220,6 +229,14 @@ class PanesMixin:
                     out[wid] = st
         if procs:
             self.sel = sel   # (opening one selects its process: the selection stays as it was)
+        for p, st in (parts.items() if isinstance(parts, dict) else ()):   # a listing pulled out of its window
+            pw = self.proc_of(p) if isinstance(p, str) and p.startswith(self.PROC) else None
+            g = self.grid_of(pw) if pw is not None and pw in out and p != pw else None
+            if isinstance(st, dict) and g is not None and self.proc_part(p) == "list" and len(g.open_panes()) > 1:
+                g.close(p)
+                self.__dict__.setdefault("_parts", {})[p] = pw
+                self.__dict__.setdefault("_part_rects", {})[p] = tuple(self.proc_rect())
+                out[p] = st
         return out
 
     def dock_saved_group(self, got: dict) -> bool:
@@ -317,9 +334,10 @@ class PanesMixin:
         shut = self.shut()
         ids = [*self.order, *(["deploys"] if getattr(self, "deploys", None) and "deploys" not in shut else [])]
         if self.__dict__.get("_parts"):   # a box torn off into its own window is drawn there, not tiled
-            ids = [i for i in ids if self.part_window(i) is None] or [self.NO_BOX]
-            # (a filter leaving only boxes in windows of their own: one page saying so, never the last page's grid,
-            # whose boxes the filter took away; random play seed 127, main torn off and "/ W" matching nothing)
+            ids = [i for i in ids if self.part_window(i) is None]
+        ids = ids or [self.NO_BOX]   # every box in a window of its own or closed: one page saying so
+        # (a filter leaving only boxes in windows of their own: one page saying so, never the last page's grid, whose
+        # boxes the filter took away; random play seed 127, main torn off and "/ W" matching nothing)
         rect = self._box_rect = tuple(rect)   # (what screen_boxes lays the other pages out in)
         W, H = rect[2], rect[3]
         cols = max(1, min(3, W // 70))
@@ -436,6 +454,9 @@ class PanesMixin:
         was, page, data, shut, *both = step
         if both:                              # a part torn off, or W r: the part windows as they were
             self._parts, self._part_rects = dict(both[0][0]), dict(both[0][1])
+        for wid, js in (both[1] if len(both) > 1 else {}).items():   # W r: the process windows' parts too
+            if (pg := self.grid_of(wid)) is not None:
+                pg.from_json(js)
         if isinstance(was, str) and was.startswith(self.PROC):   # a process window's (gone since: nothing)
             if (g := self.grid_of(was)) is not None:
                 g.from_json(data)
@@ -461,10 +482,10 @@ class PanesMixin:
         g = self.grid_of(owner) if owner is not None else self.doc_grid()
         if g is None or p not in g.panes:
             return "no pane"
-        if op == "close" and self.proc_part(p) == "list" and (self.proc_maxed(owner) or self.proc_standing() == owner):
-            self.close_proc(owner)   # a maximized process window's listing: the whole window ("close
-            return "closed"          # the whole window"; it closed the listing alone, the window left with its details;
-            #                          beside the tree too: its listing names it on the title line as when maximized)
+        if op == "close" and self.proc_part(p) == "list":
+            self.close_proc(owner)   # a process window's listing: the whole window, wherever it is (maximized, beside
+            return "closed"          # the tree, restored, or the listing pulled out into a window of its own); the
+            #                          details alone close alone
         before, did = self.pane_undo(owner=owner), True
         if op == "min":
             did = g.expand(p) if p in g.collapsed else g.collapse(p)
@@ -475,10 +496,8 @@ class PanesMixin:
             said = "maximized" if g.max == p else "restored"
         else:
             said = "closed"
-            if owner == self.DOC:
-                did = len([i for i in self.order if i != p]) > 0
-                if did:
-                    self.shut()[p] = None
+            if owner == self.DOC:   # the last box too: the session's window then says it has none (NO_BOX)
+                self.shut()[p] = None
             else:
                 did = g.close(p)
         if not did:
@@ -505,15 +524,20 @@ class PanesMixin:
             return "no pane"
         before = self.pane_undo()
         if k == "r":
+            procs = {wid: r["grid"] for wid, r in (self.__dict__.get("_procs") or {}).items()}
+            # the part windows and the process windows' parts as they were: one undo step with the boxes
+            before = (*before, (dict(self.__dict__.get("_parts") or {}), dict(self.__dict__.get("_part_rects") or {})),
+                      {wid: pg.to_json() for wid, pg in procs.items()})
             g.reset()
+            for wid, pg in procs.items():   # each process window's parts as a new one has them (the split saved for
+                pg.reset(all=True)           # the next one too)
+                self.save_panes(wid)
             a = getattr(self, "a", None)   # the tree's width back to a quarter: it docks afresh (the Desk was reset)
             if isinstance(getattr(a, "windows", None), dict) and a.windows.get("sidebar"):
                 a.windows = {**a.windows, "sidebar": {}}
             self.shut().clear()
-            if self.__dict__.get("_parts"):   # every part torn off goes home (plan 4.10); z brings the windows back
-                before = (*before, (dict(self._parts), dict(self._part_rects)))
-                for wid in list(self._parts):
-                    self.close_part(wid, home=True)
+            for wid in list(self.__dict__.get("_parts") or {}):   # every part torn off goes home (plan 4.10); z brings
+                self.close_part(wid, home=True)                   # the windows back
         else:
             names = [p for p in self.doc_panes() if p in g.open_panes()]
             cols = {"t": max(1, round(len(names) ** .5 + .2)), "v": len(names), "o": 1}[k]
@@ -576,12 +600,58 @@ class PanesMixin:
         wid = self.proc_standing()
         return self.proc_focus(wid) if wid is not None and self.front_window() == wid else self.sel
 
+    # Tab's ring reaches every window in view (window contract C1): the session window's stops (focus_ring), then each
+    # other window shown, in the window list's order (a group's members after their host; a process window's listing
+    # and details, each a stop; a stack's shown tab), round at both ends. Minimized and closed ones are not in it. With
+    # nothing else open it is the session window's own, as before; a dialog's own Tab (a grouped one's, through its
+    # groups) hands on to it at the dialog's end, and a plain list's Tab is the ring's.
+    def tab_ring(self) -> list[str]:
+        """Every stop of Tab, in order (above)."""
+        ring, desk = list(self.focus_ring()), self.desk()
+        standing = self.proc_standing()
+        for w in desk.windows():
+            win = desk.win_of(w["on"])
+            if w["state"] in ("min", "closed") or win is None or win not in desk.view:
+                continue
+            g_ = desk.groups.get(w["on"])   # (a member collapsed in its group is skipped, as a minimized window is)
+            folded = set(g_.collapsed) - {g_.max} if g_ is not None else set()
+            for n in (w["on"], *w["members"]):
+                if n in (self.DOC, standing, self.TREE) or n in ring or n in folded:   # (the tree: focus_ring's, when
+                    continue                                                       # it shows)
+                if self.proc_of(n) == n:   # a process window: its parts at home in it
+                    g = self.grid_of(n)
+                    drawn = g.tree().names() if g else []   # (as drawn: the listing over its details, or where moved)
+                    ring += [p for p in sorted(g.panes, key=lambda p: drawn.index(p) if p in drawn else len(drawn))
+                             if p not in g.closed and self.part_window(p) is None] if g else [n]
+                elif self.proc_of(n) is not None and self.part_window(n) != n:
+                    continue
+                else:
+                    ring.append(n)
+        return ring
+
+    def tab_stop(self) -> str:
+        """The stop of tab_ring the keys are at."""
+        fw = self.front_window()
+        if not fw or fw == self.TREE or fw == self.proc_standing():
+            return self.focus_stop()
+        if self.proc_of(fw) == fw:
+            return self.proc_focus(fw)
+        if fw == "info" and (self.__dict__.get("info") or {}).get("focus") == "details":
+            return "info:details"
+        return fw
+
     def focus_step(self, back: bool = False) -> None:
-        """Tab / Shift+Tab: the next (previous) stop of the ring, round at both ends; a box's page comes forward."""
-        ring = self.focus_ring()
-        if ring:
-            at = ring.index(self.focus_stop()) if self.focus_stop() in ring else 0
-            self.focus_pane(ring[(at + (-1 if back else 1)) % len(ring)])
+        """Tab / Shift+Tab: the next (previous) stop of the ring, round at both ends; a box's page comes forward. It
+        clears the chosen parts (chosen_part): after Tab the window commands act on the window, as before the ring,
+        until a part is clicked."""
+        (self.__dict__.get("_chosen") or set()).clear()
+        ring = self.tab_ring()
+        if not ring:
+            return
+        stop = self.tab_stop()
+        at = ring.index(stop) if stop in ring else 0
+        p = ring[(at + (-1 if back else 1)) % len(ring)]
+        self.focus_pane(p)
 
     def next_pane(self, back: bool = False) -> None:
         """Window mode's Tab (plan 4.9): the session's panes drawn, then each other window and each window docked into
@@ -611,13 +681,17 @@ class PanesMixin:
         if p is None:
             return
         if p in self.OVERLAYS:
-            if p in self.open_overlays() and self.overlay_name() != p:
+            if p in self.open_overlays() and self.front_window() != p:
                 self.front(p)
+            if p in ("info", self.DETAILS) and self.__dict__.get("info") is not None:   # (info's or its details' keys)
+                self.info["focus"] = "details" if p == self.DETAILS and p in self.open_overlays() else "list"
             return
         if (wid := self.proc_of(p)) is not None:   # a process window or a part of it: the window, that part's keys
             rec = self._procs[wid]
             if rec["tasks"] != self.__dict__.get("tasks"):
                 return                                # (parked with its session)
+            if p != wid and self.part_window(p) == p:   # its listing pulled out: that window
+                wid = p
             self.desk().raise_(wid)
             if self.front_window() != wid:
                 self.front(wid)
@@ -651,6 +725,9 @@ class PanesMixin:
             self._show_pane(p)
 
     def _show_pane(self, p: str) -> None:
+        if p == self.DETAILS and self.__dict__.get("info") is not None:   # info's details closed: open again (where
+            self.info.pop("shut", None)                                    # they were, docked into info)
+            self.info_targets()
         if (wid := self.part_window(p) or (p if self.part_of(p) is not None else None)) is not None:
             if wid in (self.__dict__.get("_parked") or ()):
                 self._parked.discard(wid)
@@ -664,6 +741,10 @@ class PanesMixin:
             return                           # (window contract G3)
         if (stand := self.proc_standing()) is not None and p in self.doc_panes():
             self.proc_unstand(stand, keys=False)   # a box chosen: the boxes back, as Esc in the process beside the tree
+        desk = self.desk()
+        host = desk.host_of(p)
+        if host not in (None, p) and host in desk.groups and p in desk.groups[host].collapsed:
+            desk.step("up", p)                    # a member collapsed in its group: expanded
         self.focus_pane(p)
         if p in self.OVERLAYS:
             self.__dict__.setdefault("_show", []).append(p)
@@ -700,7 +781,9 @@ class PanesMixin:
             return
         was, n = state(), self.__dict__.get("_undo_n")
         w = next((w for w in self.window_rows() if w["on"] == p), None)
-        if w is not None and self.active_pane() in w["panes"] and w["state"] not in ("min", "closed"):
+        act = self.active_pane()   # (a part of a window with the keys, at home there: that window has them)
+        if w is not None and (act in w["panes"] or self.part_window(act) is None and self.proc_of(act) in w["panes"]) \
+                and w["state"] not in ("min", "closed"):
             self.flash(self.entry_op("min", p))
         else:
             self.show_pane(p)
@@ -713,10 +796,14 @@ class PanesMixin:
         expands), as Ctrl+arrows do; a window docked into a group the same within its group; any other window
         minimizes, or maximizes or restores."""
         desk = self.desk()
-        if p in self.doc_panes():
-            g = self.doc_grid()
+        if p in self.doc_panes() or (self.proc_part(p) is not None and self.part_window(p) is None):
+            g = self.grid_of(self.owner_of(p)) if self.proc_part(p) is not None else self.doc_grid()
             if g is None or p not in g.panes:
                 return "no pane"
+            if len(g.open_panes()) < 2 and p in g.open_panes():   # alone in its window: the window
+                said = desk.command("m" if op == "min" else "x", self.owner_of(p))
+                self.after_desk()
+                return said or ""
             if op == "min":
                 return self.pane_op("max" if g.max == p else "min", p)
             return self.pane_op("min" if p in g.collapsed else "max", p)
@@ -745,6 +832,8 @@ class PanesMixin:
         elif p == self.DOC and (wid := self.proc_standing()) is not None:
             self.close_proc(wid)   # the X on the session's title line while a process stands in: that process, never
             #                        the session (Q4: "closes the process (never the session)")
+        elif p == self.DOC and (b := self.lone_box()) is not None:
+            self.close_pane(b)     # its one box on its title line: that box (the session's window shows it has none)
         elif p == self.DOC:
             self.flash("the session window stays: q quits")
         elif p == self.TREE:                         # the process tree: closed, as v closes it (v opens it again)
@@ -774,9 +863,10 @@ class PanesMixin:
 
     def pane_name(self, p: str) -> str:
         """A window's name in the window list and on a tab (a part window's: its part's; a process window's: its
-        process's, its parts "listing" and "details")."""
+        process's, its parts "listing" and "details"; its listing pulled out into a window of its own: the process's,
+        as that window's title says)."""
         if (wid := self.proc_of(p)) is not None:
-            if p != wid:
+            if p != wid and self.part_window(p) != p:
                 return "listing" if self.proc_part(p) == "list" else "details"
             n = self.proc_node(wid)
             name = n.title if n is not None else self._procs[wid]["nid"]
@@ -792,7 +882,7 @@ class PanesMixin:
         """A process box's state mark ahead of its name on a tab and in the window list (the spinner while it runs), so
         one that is minimized, closed or behind another still shows it; none for the other panes (a process window's: its process's)."""
         if (wid := self.proc_of(p)) is not None:
-            n = self.proc_node(wid) if p == wid else None
+            n = self.proc_node(wid) if p == wid or self.part_window(p) == p else None
             return "" if n is None else f"{self.spin_mark(n) or state_icon(n.state, self.icon_set(), n.kind)} "
         p = self.part_of(p) or p
         n = None if p in self.PANE_NAMES else (self.__dict__.get("_boxes") or {}).get(p) or (self.__dict__.get("_ns") or {}).get(p)

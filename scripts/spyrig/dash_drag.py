@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from spyrig import panes
 from spyrig import windows
+from spyrig.windows_drag import BAR_ROWS
 
 
 class DragMixin:
@@ -30,6 +31,7 @@ class DragMixin:
             return True
         if not h.splitters:
             self.focus_pane(p)
+            self.choose_part(owner)
             if "region" in hit:
                 hit["_top"] = self._ws[0] + y
             return self.click(ev)
@@ -48,30 +50,32 @@ class DragMixin:
         """A press on the line between two members of a group (the group's own splitter, before the parts' inside a
         member): held, it drags live; a double-click evens it. False: not such a line."""
         desk = self.desk()
-        g = desk.groups.get(w.panes[0]) if w.docked else None
+        host = desk.group_host(w)
+        g = desk.groups.get(host) if w.docked else None
         h = g.hit(*at) if g is not None else None
         if h is None or not h.splitters:
             return False
-        if self.double(("msplit", w.panes[0], h.splitters[0].path, h.splitters[0].i)):
+        if self.double(("msplit", host, h.splitters[0].path, h.splitters[0].i)):
             if not self.tree_width_reset(at):   # the docked tree's line: back to a quarter; any other: even
                 desk.group_even(*at)
             return True
         if desk.group_press(*at):
             self.doc_drag = {"pane": h.pane, "x": at[0], "y": at[1], "moved": False, "split": True,
-                             "level": "member", "grid": g, "owner": w.panes[0], "before": None}
+                             "level": "member", "grid": g, "owner": host, "before": None}
         return True
 
     def label_press(self, ev: "Mouse", at: tuple, qid: str, back: bool = False) -> bool:
         """A left press on a label (plan 4.8): its part (or docked member) gets the keys and click() acts on the tags
         there (a box's label selects the box); a second press within DOUBLE_CLICK is the label's double-click (one
-        detector per press: click() does not look for its own): on a grid box's what Enter does (zoom), on another part
-        maximize or restore it in its window (a collapsed one expands), on a member the same in its group. Held, it
-        may be dragged: doc_pull. `back`: its window had not the keys: it gets them and nothing else, though a drag
+        detector per press: click() does not look for its own): on a part, a box too, it maximizes or restores it in
+        its window (a collapsed one expands; one alone there: its window), as a window's title does (Enter zooms a
+        box); on a member the same in its group. Held, it may be dragged: doc_pull. `back`: its window had not the keys: it gets them and nothing else, though a drag
         may still follow (a click on a window without the keys brings it to the front)."""
         desk, hit = self.desk(), ev.hit or {}
         owner = self.owner_of(qid)
         g = self.grid_of(owner) if owner is not None else None
         if g is not None and qid in g.panes:                  # a part of a window with parts (the session's)
+            self.choose_part(owner)                           # (the window commands act on it: chosen_part)
             if back:
                 self._click = None
                 self.raise_keys(owner)
@@ -79,9 +83,9 @@ class DragMixin:
                 self.focus_pane(qid)
             if not back and self.double(("label", qid)):
                 self.doc_drag = None
-                if qid in (self.__dict__.get("_boxes") or {}) and qid != "deploys":
-                    self.sel = qid
-                    self.drill(qid)                           # a box's label: what Enter does there
+                if len(g.open_panes()) < 2:                   # alone in its window: the window
+                    self.flash(desk.command("x", owner) or "")
+                    self.after_desk()
                     return True
                 said = self.pane_op("min" if qid in g.collapsed and g.max != qid else "max", qid)
                 if said == "the last one stays":
@@ -144,7 +148,39 @@ class DragMixin:
         if not d["moved"] and abs(x - d["x"]) < windows.SLIP and y == d["y"]:
             return False
         d["moved"], self._click = True, None
+        if self.to_the_top(d, x, y):
+            return True
         d["hover"], d["rect"] = self.tear_hover(d, g, x, y)
+        return True
+
+    # A label dragged up to the workspace's top row, once it has been below the top rows (as a window's title drag:
+    # BAR_ROWS), takes its part out as a window of its own there, and the drag goes on as that window's: the
+    # layouts bar opens, as for any window's title (window contract C11).
+    def to_the_top(self, d: dict, x: int, y: int) -> bool:
+        """Whether the label held went to the top row and its part is now a window dragged (the Desk's drag)."""
+        if y >= BAR_ROWS:
+            d["left"] = True
+        if y > 0 or not d.get("left") or d.get("split"):
+            return False
+        desk, p = self.desk(), d["pane"]
+        rect = self.loose_rect(p, x, y)
+        if d["level"] == "member":
+            if desk.host_of(p) != d["owner"] or not desk.undock(p, rect):
+                return False
+            wid = p
+        elif self.tear_off(p, ("float",), rect, d["before"]):
+            wid = self.part_window(p)
+        else:
+            return False
+        w = desk.win_of(wid)
+        self.doc_drag = None
+        if w is None:
+            return True
+        w.free = desk.fit([max(0, x - min(4, w.free[2] // 2)), 0, w.free[2], w.free[3]]) if w.free else w.free
+        desk.drag = {"win": w, "grip": "move", "x": x, "y": y, "rect": list(w.free or rect), "tab": None,
+                     "moved": True, "before": desk._snapshot(), "edge": False, "band": False}
+        desk._touch()
+        desk._aim(w, x, y)
         return True
 
     def window_under(self, x: int, y: int):
@@ -160,11 +196,12 @@ class DragMixin:
         """Where a drop of the label held at (x, y) would put its part (plan 4.8), in this order: a frame edge (a part
         window docked there); its own window (re-docked: the pointer on a part's edge band, or the outer two columns or
         row; past the grid's edge within the window counts as on it); another window's edge band (docked into it);
-        else floating as a window of its own at the pointer. A process window's parts only re-dock. Returns
-        (hover, the rect to show)."""
+        else floating as a window of its own at the pointer. A process window's details only re-dock; its listing goes
+        anywhere a box goes while its details are beside it. Returns (hover, the rect to show)."""
         desk, p, owner = self.desk(), d["pane"], d["owner"]
-        zoom = owner != self.DOC   # a process window's parts
-        wid = f"{owner}/{p}"
+        g_ = self.grid_of(owner)
+        zoom = owner != self.DOC and (self.proc_part(p) != "list" or g_ is None or len(g_.open_panes()) < 2)
+        wid = f"{self.DOC}/{p}" if owner == self.DOC else p
         if not zoom and (z := desk.zone(x, y)) is not None:
             return ("edge", z), [0, 0, desk.W, desk.H] if z == "max" else desk.place(desk.edge(z, windows.Win([wid]))[0])
         w, m = self.window_under(x, y)
@@ -177,17 +214,20 @@ class DragMixin:
                 return (("grid", zone), rect) if rect is not None else (None, None)
             if zoom:
                 return None, None
-        elif (dz := desk.dock_zone(x, y)) is not None and (rect := desk.preview_dock(wid, *dz)) is not None:
+        # another window's edge band (over its own window off its bands: a window that one covers, as a window dragged
+        # over it docks into one under it; a maximized process window covers a dialog its label's press raised it over)
+        if (dz := desk.dock_zone(x, y, w if home else None)) is not None and \
+                (rect := desk.preview_dock(wid, *dz)) is not None:
             return ("dock", *dz), rect
         return ("float",), self.loose_rect(p, x, y)
 
     def loose_rect(self, p: str, x: int, y: int) -> list:
-        """Where a part torn off at (x, y) floats: as big as it is, at most three fifths of the workspace, its title
-        under the pointer."""
+        """Where a part torn off at (x, y) floats: as big as it is, at most three fifths of the workspace and down to the
+        workspace's bottom, its title under the pointer."""
         desk = self.desk()
         _x, _y, w, h = self.__dict__.get("_rects", {}).get(p, (0, 0, windows.MIN_W, windows.MIN_H))
         w = max(windows.MIN_W, min(w, desk.W * 3 // 5))
-        h = max(windows.MIN_H, min(h, desk.H * 3 // 5))
+        h = max(windows.MIN_H, min(h, desk.H * 3 // 5, desk.H - y))
         return desk.fit([x - min(4, w // 2), y, w, h])
 
     def member_pull(self, d: dict, x: int, y: int) -> bool:
@@ -207,6 +247,8 @@ class DragMixin:
         if not d["moved"] and abs(x - d["x"]) < windows.SLIP and y == d["y"]:
             return False
         d["moved"], self._click = True, None
+        if self.to_the_top(d, x, y):
+            return True
         hover = rect = None
         if (z := desk.zone(x, y)) is not None:
             hover, rect = ("edge", z), [0, 0, desk.W, desk.H] if z == "max" else desk.place(desk.edge(z, windows.Win([m]))[0])
@@ -271,22 +313,30 @@ class DragMixin:
         return True
 
     def tear_off(self, p: str, hover: tuple, rect, before: tuple) -> bool:
-        """A part out of the session's window, as a window of its own (`<home>/<part>`): it
-        leaves its grid (closed there, a box no longer tiled), then floats at `rect`, docks into the window the hover
-        names, or snaps to a frame edge. The last box stays. One undo step takes it all back (W z)."""
+        """A part out of its window, as a window of its own (`<home>/<part>`): it leaves its grid (closed there, a box
+        no longer tiled), then floats at `rect`, docks into the window the hover names, or snaps to a frame edge. A box
+        of the session's window, the last one too (the session's window then says it has none: NO_BOX); a process
+        window's listing while its details are beside it (alone, it is the window: its title line moves it). One undo
+        step takes it all back (W z)."""
         desk = self.desk()
-        wid = f"{self.DOC}/{p}"
+        home = self.owner_of(p)
+        if home is None and self.proc_of(p) is None and p in self.order:
+            home = self.DOC                       # (a box on another page of the session's window)
+        if home is None or (home != self.DOC and self.proc_part(p) != "list"):
+            return False
+        wid = f"{self.DOC}/{p}" if home == self.DOC else p
         parts = self.__dict__.setdefault("_parts", {})
-        if wid in parts or self.proc_of(p) is not None:
+        g = self.grid_of(home)
+        if wid in parts or (home != self.DOC and (g is None or len(g.open_panes()) < 2 or p not in g.open_panes())):
             return False
         snap, was = desk._snapshot(), (dict(parts), dict(self.__dict__.get("_part_rects", {})))
-        if not [i for i in self.order if i != p and self.part_window(i) is None and i not in self.shut()]:
-            self.flash("the last one stays")
-            return False
         with self.one_undo():                     # one W z takes it all back (plan 4.9: "both")
             desk.remember(snap)                   # (the windows as they were: first, so it is the step kept)
-            parts[wid] = "grid"                 # (the layout it was torn off: the boxes')
+            parts[wid] = "grid" if home == self.DOC else home   # (the layout it was torn off: the boxes', or its window's)
             self.__dict__.setdefault("_part_rects", {})[wid] = tuple(rect)
+            if home != self.DOC:
+                g.close(p)                        # (its window keeps its details)
+                self._procs[home]["z"]["focus"] = "list"
             w = desk.add(wid, rect)
             if hover[0] == "dock":
                 desk.dock(wid, *hover[1:])
@@ -304,6 +354,13 @@ class DragMixin:
         torn = parts.pop(wid, None) is not None
         self.__dict__.get("_part_rects", {}).pop(wid, None)
         (self.__dict__.get("_parked") or set()).discard(wid)
+        if (pw := self.proc_of(wid)) is not None and pw != wid:   # a process window's listing
+            if home:
+                if (g := self.grid_of(pw)) is not None and wid in g.closed:
+                    g.open(wid)                   # (W r: back in its window, over its details)
+                return
+            self.close_proc(pw)                   # closing the listing closes its process window
+            return
         if home:
             return
         self.desk().forget(wid)

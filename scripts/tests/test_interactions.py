@@ -282,9 +282,16 @@ def grid_sloppy_click_on_a_title_does_not_tear_the_window_out(a):
 
 
 @check()
-def grid_double_click_title_zooms(a):
+def grid_double_click_title_maximizes_and_again_restores(a):
+    # (a box's name double-clicked maximizes it in the session's window, as a window's title does; Enter and a
+    # double-click on its lines zoom)
+    was = a.frame(A1)
     a.double(*title(a, A1))
-    yes(zoomed(a, A1), "not zoomed")
+    x, _y, w, h = a.frame(A1)
+    yes((x, w) == (0, a.w) and h > was[3] and not a.frame(MAIN) and not zoomed(a, A1), "not maximized")
+    time.sleep(.5)
+    a.double(*title(a, A1))
+    same(a.frame(A1), was, "a second double-click does not restore it")
 
 
 @check()
@@ -378,8 +385,11 @@ def grid_close_hides_and_the_list_brings_back(a):
     a.click(*listed(a, A1))
     yes(a.frame(A1), "the window list does not bring it back")
     a.click(*title(a, A1))
-    a.key("W", "w", "esc")                         # the window with the keys: the session's, which stays
-    yes(a.frame(A1), "W w closed a pane of the session's window")
+    a.key("W", "w", "esc")                         # the box with the keys closes (the session's window stays)
+    same(a.frame(A1), None, "W w did not close the box with the keys")
+    yes(listed(a, A1), "a box W w closed leaves the window list")
+    panes_menu(a, A1, "Show")
+    yes(a.frame(A1), "View > Panes > Show after W w")
     panes_menu(a, A1, "Close")
     same(a.frame(A1), None, "View > Panes > Close again")
     panes_menu(a, A1, "Show")
@@ -1618,9 +1628,14 @@ def menu_window_commands(a):
     a.key("alt_w")
     a.click(*item(a, "Reset"))
     same(a.frame(A1), was, "Reset")
+    a.click(*title(a, A1))
     a.key("alt_w")
     a.click(*item(a, "Close"))
-    same(a.frame(A1), was, "Close: the session's window stays")
+    same(a.frame(A1), None, "Close: the box with the keys (the session's window stays)")
+    yes(a.frame(MAIN), "Close: the session's window stays")
+    a.key("alt_w")
+    a.click(*item(a, "Undo"))
+    same(a.frame(A1), was, "Undo: the box closed is back")
     a.key("alt_w")
     a.click(*item(a, "Minimize"))
     same(a.frame(MAIN), None, "Minimize")
@@ -2073,25 +2088,26 @@ def the_line_between_two_members_drags_both(a):
 
 
 @check()
-def a_label_double_click_on_a_box_zooms(a):
+def a_label_double_click_on_a_box_maximizes_it(a):
     a.double(*title(a, A1))
-    yes(zoomed(a, A1), "a box's label")
+    x, _y, w, _h = a.frame(A1)
+    yes((x, w) == (0, a.w) and not zoomed(a, A1), "a box's label did not maximize it (Enter and its lines zoom)")
 
 
 # ---------- messages (Messages: rise, the default) ----------
 @check(motion="full")
 def a_window_commands_message_rises_above_the_window_list_and_goes(a):
-    """W w on the session's window says it stays: the message rises from just above the window list, in the middle,
-    never on the keys row, and is gone after its 3 s."""
+    """W e on the session's window says there is nothing to unstack: the message rises from just above the window
+    list, in the middle, never on the keys row, and is gone after its 3 s."""
     a.resize(160, 45)
-    said = "the session window stays"
+    said = "nothing to unstack"
     a.key("W")
     t0 = time.monotonic()
-    a.send("w", settle=False)                      # (settling waits out the frames while it moves)
+    a.send("e", settle=False)                      # (settling waits out the frames while it moves)
     yes(a.until(lambda: a.find(said), 2.0), "no message")
     at = a.find(said)                              # (it rises motion_fx.RISE_ROWS, 3 rows)
     yes(a.h - 4 - 3 <= at[1] <= a.h - 4, f"not just above the window list (row {a.h - 3}): row {at[1]}")
-    width = len(said + ": q quits") + 2
+    width = len(said) + 2
     yes(abs(at[0] - 1 - (a.w - width) // 2) <= 1, f"not in the middle: column {at[0]}")
     yes(said not in menu(a), "on the keys row")
     yes(a.until(lambda: not a.find(said), 5.0), "still there after 5 s")
@@ -2099,7 +2115,7 @@ def a_window_commands_message_rises_above_the_window_list_and_goes(a):
     yes(2.4 <= gone <= 4.0, f"gone after {gone:.1f} s, not about 3")
 
 
-def watch(a, said, key="w", secs=3.6, look=None):
+def watch(a, said, key="e", secs=3.6, look=None):
     """W then `key` (sent without settling: settling waits out the frames while a message moves, up to 1.5 s, so the
     clock would start late); where `said` is on the terminal every frame: [(seconds since the key, (x, y) or None)].
     `look(at)`, if given, is called on each frame that shows it (to read cells around it while it is there)."""
@@ -2121,7 +2137,7 @@ def a_rising_message_climbs_three_rows_on_the_terminal_and_shows_for_its_three_s
     """Read from the terminal, frame by frame (Messages: rise): from the row just above the window
     list it climbs 3 rows, never down, and shows until its last moment."""
     a.resize(160, 45)
-    seen = [(t, at) for t, at in watch(a, "the session window stays") if at]
+    seen = [(t, at) for t, at in watch(a, "nothing to unstack") if at]
     yes(seen, "no message")
     ys = [at[1] for _, at in seen]
     same(ys[0], a.h - 4, "its first row")
@@ -2134,7 +2150,7 @@ def a_rising_message_climbs_three_rows_on_the_terminal_and_shows_for_its_three_s
 def a_toast_sits_at_the_bottom_right_inside_the_windows_and_stays_put(a):
     """Messages: toast ( one row up, inside the windows, its bottom line clear of theirs)."""
     a.resize(160, 45)
-    said = "the session window stays: q quits"
+    said = "nothing to unstack"
     edges = set()
     seen = [(t, at) for t, at in watch(a, said, look=lambda at: edges.add(
         (a.cell(at[0] - 2, at[1] - 1), a.cell(at[0] - 2, at[1] + 1), a.cell(at[0] - 2, at[1] + 2)))) if at]
@@ -2150,12 +2166,12 @@ def a_toast_sits_at_the_bottom_right_inside_the_windows_and_stays_put(a):
 def a_marquee_crosses_the_status_line_and_leaves_it_as_it_was(a):
     """Messages: marquee: on the status line (the frame's bottom row), right to left, once; then the line is back."""
     a.resize(160, 45)
-    seen = [(t, at) for t, at in watch(a, "the session window stays") if at]
+    seen = [(t, at) for t, at in watch(a, "nothing to unstack") if at]
     yes(seen, "no marquee")
     same({at[1] for _, at in seen}, {a.h - 1}, "its row")
     xs = [at[0] for _, at in seen]
     yes(xs == sorted(xs, reverse=True) and xs[0] - xs[-1] > a.w // 2, f"it does not cross: {xs[0]} -> {xs[-1]}")
-    yes(a.until(lambda: "quits" not in a.line(a.h - 1), 1.0), "still on the status line")
+    yes(a.until(lambda: "unstack" not in a.line(a.h - 1), 1.0), "still on the status line")
     yes("every" in a.line(a.h - 1), "the status line is not back")
 
 

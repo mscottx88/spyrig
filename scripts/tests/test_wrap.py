@@ -185,7 +185,7 @@ class Details(unittest.TestCase):
         dash = long_zoom()
         dash.key("right"); dash.key("right")
         self.assertGreater(proc_z(dash)["dx"], 0)
-        dash.key("next"); dash.key("up"); dash.key("next")   # the listing: the line above, then the details again
+        dash.key("prev"); dash.key("up"); dash.key("next")   # the listing: the line above, then the details again
         draw(dash, W, H)
         self.assertEqual(proc_z(dash)["dx"], 0)
 

@@ -97,8 +97,12 @@ class CountRule(unittest.TestCase):
         win(dash, "v")                                                              # columns of windows, not of panes
         self.assertEqual(dash.doc_grid().to_json(), grid)
         self.assertEqual({s for s in states(dash).values()}, {"dock"})
-        dash.key("W"); dash.key("w")
-        self.assertEqual(dash.flash_text(), "the session window stays: q quits")
+        box = dash.sel
+        dash.key("W"); dash.key("w")                                                # the box with the keys closes, the
+        self.assertIn(box, dash.shut())                                             # session's window never does
+        self.assertIsNotNone(dash.desk().win_of(dash.DOC))
+        dash.key("z"); draw(dash)                                                   # W z takes it back
+        self.assertNotIn(box, dash.shut())
         dash.key("esc")
         self.assertEqual(set(dash._rects) >= {"main", "b1", "b2"}, True)
         win(dash, "x")

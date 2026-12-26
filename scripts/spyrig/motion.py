@@ -543,6 +543,12 @@ def _lit(style: Style | None, lit, plain_bg) -> Style | None:
     return (style + add) if style else add
 
 
+def paint_letters(line: list[Segment], lcols: dict, chars: set, plain_bg=None) -> list[Segment]:
+    """One row's text lit where `lcols` says ({column: lit}, as paint's letters): the line characters left as
+    they are."""
+    return _paint_line(line, {}, chars, lcols, plain_bg)
+
+
 def _paint_line(line: list[Segment], cols: dict[int, Style], chars: set, lcols: dict | None = None,
                 plain_bg=None) -> list[Segment]:
     lcols = lcols or {}

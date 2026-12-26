@@ -288,7 +288,7 @@ class DeskDragMixin:
 
     def _aim(self, w: Win, x: int, y: int) -> None:
         """What a drop here would do: `hover`, and whether the layouts bar is open. A dialog aims as any window does;
-a group is never stacked and nothing stacks onto one. A drag of a floating window that started in the top rows and has
+a group is never stacked and nothing stacks onto one (but for one of its own parts: stackable). A drag of a floating window that started in the top rows and has
 not left them (BAR_ROWS, TOP_ROWS) neither maximizes, opens the bar, stacks onto a label on the top row, nor docks into
 a top band; the frame's side edges and corners still count."""
         d = self.drag or {}
@@ -296,7 +296,7 @@ a top band; the frame's side edges and corners still count."""
         onto = None
         for v in reversed(self.view):
             if v is not w and v.rect[0] <= x < v.rect[0] + v.rect[2] and v.rect[1] <= y < v.rect[1] + v.rect[3]:
-                title = self.grip(v, x, y) in ("move", "tab") and not v.members and not w.members
+                title = self.grip(v, x, y) in ("move", "tab") and self.stackable(v) and self.stackable(w)
                 if title and (y > 0 or (not top and self.tab_at(v, x) is not None)):   # at the very top only a label:
                     onto = v                                       # the rest maximizes (a drag along the top row from
                     #                                                there: neither, it moves sideways)
@@ -377,9 +377,11 @@ a top band; the frame's side edges and corners still count."""
         if isinstance(hover, (str, tuple)):
             if self.snap_to(w, hover, self._returns(d)):
                 what = "docked"
-        elif isinstance(hover, Win) and hover is not w and hover.tabs and not hover.min and not (hover.members or w.members):
+        elif isinstance(hover, Win) and hover is not w and hover.tabs and not hover.min and self.stackable(hover) \
+                and self.stackable(w):
             self._keep(hover)
             hover.panes += [p for p in w.panes if p not in hover.panes]
+            hover.members += [m for m in w.members if m not in hover.members]   # (its own parts go with it)
             hover.on = w.on
             self.wins = [v for v in self.wins if v is not w]
             self.raise_(hover)

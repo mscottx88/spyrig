@@ -8,12 +8,14 @@ from spyrig.theme import THEMES, icon, icon_sp
 
 HELP = [
     ("Move", [("↑ ↓ ← →  or  h j k l", "select a box, or a row while the process tree has the keys"),
-              ("Tab / Shift+Tab", "cycle focus round, as the screen shows it: with the process tree on, the tree, then "
-                                  "each box (left to right, top to bottom, page by page; a process beside the tree: its "
-                                  "listing, details), then the tree again; "
-                                  "Shift+Tab goes back the same way; with it off or too narrow to show, box to box "
-                                  "the same way (it follows the screen after boxes were dragged too); wraps at the "
-                                  "ends (sessions list too)"),
+              ("Tab / Shift+Tab", "the next window or pane, round every window in view, as the screen shows it, "
+                                  "starting with the session's window (with the process tree on, the tree, then each box, left to "
+                                  "right, top to bottom, page by page; a process beside the tree: its listing, details; "
+                                  "it follows the screen after boxes were dragged too), then each other window shown, "
+                                  "in the window list's order (a process window's listing and details, info's tasks and "
+                                  "details, each a stop; a dialog's own Tab, group to group or row to row, hands on "
+                                  "at its end); Shift+Tab goes back the same way; minimized and closed windows are "
+                                  "skipped; round again at the ends"),
               ("n / p", "next / previous page (the boxes; in the process tree, a page of rows)"),
               ("Home  or  <  /  G  or  End", "first / last process (g is the token gauge key: see Arrange)"),
               ("← →  /  - =", "the process tree, while it has the keys: ← folds the selected node (folded, or without children: goes to its parent), "
@@ -25,13 +27,16 @@ HELP = [
                                "maximizes it, Esc puts it back beside the tree), else maximized (one docked into another "
                                "window alone, Esc or z docks it back); Esc or z goes back, its ❐ makes it a normal window"),
               ("i", "info: background tasks, workflow runs, monitors, stories and the test-lock queue; ↑↓ select a task, its details "
-                    "and output below; ⏎ zooms it, in its process window (no box: focuses the details: ↑↓ scroll, End newest, Tab or Esc "
-                    "back); Tab group, "
+                    "and output below; ⏎ zooms it, in its process window (no box: focuses the details: ↑↓ scroll, End newest, Esc "
+                    "back); the task list and the details are panes of info's window (each pulls out by its name, "
+                    "✕ on the details closes them alone, closing the list closes info); Tab group, "
                     "← → / Space fold a section, - / = all; / searches tasks and output (details: finds, ] next); y copies the command "
                     "(details focused: the output shown), Y the output path"),
               ("↑ ↓ / PgUp PgDn", "in a process window: move the line cursor a line or a page; the line's full text shows in "
                                   "the details"),
-              ("Tab", "in a process window: switch between the listing and the details (↑↓ PgUp PgDn scroll them, Esc back)"),
+              ("Tab", "in a process window: the listing, then the details (↑↓ PgUp PgDn scroll them, Esc back), then the next "
+                     "window; the listing pulls out by its name into a window of its own while the details show, and "
+                     "closing it closes the process window"),
               ("Home / End", "in a process window: the oldest line / the newest (following new lines again); in the details "
                              "their top / bottom"),
               ("u", "wrap / unwrap the details (a process window's; the Wrap details setting, saved) and the e viewer; "
@@ -69,8 +74,8 @@ HELP = [
                      "↑↓ PgUp PgDn scroll, Home the newest, End the oldest; / searches them"),
                ("/", "filter the boxes and tree rows by text (title, description, command); ↑↓ still move while you type; "
                      "⏎ or a click done, Esc clear")]),
-    ("General", [("?  ·  - / =", "this help, on every screen: ↑↓ move row to row, PgUp PgDn a page, Tab group (a row while "
-                                 "searching), ← → Space fold a group, - / = all (settings, info, the process tree too), / search; "
+    ("General", [("?  ·  - / =", "this help, on every screen: ↑↓ move row to row, PgUp PgDn a page, Tab group, past the last on to the next "
+                                 "window (a row while searching), ← → Space fold a group, - / = all (settings, info, the process tree too), / search; "
                                  "Esc, q or ? close it, other keys do nothing"),
                  ("Z", "screensaver now: Matrix rain and comets (Motion full); any key returns"),
                  ("A", "about spyrig: a boot log with this run's figures, then the big logo with the version, license, "
@@ -91,16 +96,19 @@ HELP.insert(len(HELP) - 1, ("Panes", [
                     "it; in a window of one pane (a dialog, a pane undocked) the window: ← → dock it at that edge, or at "
                     "that side of the window it is docked into"),
     ("W", "window mode, its commands in the keys row: " + ", ".join(f"{k} {name}" for k, name in windows.COMMANDS)
-          + ", each on the window with the keys (the session's alone too); d docks the window with the keys into the "
-            "previous one, u undocks the pane or window with the keys; Tab the next pane or window; the arrows move it "
+          + ", each on the window with the keys (the session's alone too), or on the part a click chose (a box, "
+            "the listing, info's details: x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a "
+            "press on the window's title line); x on a window docked into a group maximizes or restores it there; d docks the window with the keys into the "
+            "previous one, u undocks the pane or window with the keys (a box, the listing, info's details too); Tab the next pane or window; the arrows move it "
             "2 columns or a row a press (docked or maximized, it comes off first; a box: the session's window), each "
             "press its own undo (a floating dialog's too), "
             "Ctrl+arrows dock it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m "
-            "minimizes them all, w closes the member with the keys (never the session's window)"),
+            "minimizes them all, w closes the member with the keys (never the session's window; on it, the box with "
+            "the keys, the last one too: the session's window then says so)"),
     ("window list", "at the bottom: every pane, then after │ every other window (- collapsed or minimized, + maximized, ✕ "
                     "closed); a click shows it, on the one with the keys collapses or minimizes it, a double-click "
-                    "maximizes or restores it. A closed box only hides: the list, View > Panes (also collapse, maximize, "
-                    "close, undock), W then r, or a question on it bring it back"),
+                    "maximizes or restores it. A closed box only hides, the last one too: the list, View > Panes (also "
+                    "collapse, maximize, close, undock), W then r, or a question on it bring it back"),
     # (superseding the earlier never docked); "only a
     # docked one is saved in the layout"
     ("dialogs", "settings, help, info, the lists, the viewer open floating, centered, windows like any other: a "
@@ -113,12 +121,15 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
               "a waiting item, an info task; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), switch, jump to it, change the setting; a pane's name maximizes or restores it "
-                     "(a box's zooms); a window's title maximizes or restores it"),
+                     "(a box's too; alone in its window, the window); a window's title maximizes or restores it"),
     ("-  □  ✕", "on every window's title line: minimize, maximize, close; □ is ❐ while the window is maximized and "
-                "restores it (ASCII + and =; the session's alone has no ✕, and its ❐ restores it from filling the "
+                "restores it (ASCII + and =; the session's has no ✕ of its own (while its one box is on its title line, the "
+                "✕ there closes that box), and its ❐ restores it from filling the "
                 "workspace to a window of its own); docked windows share one (- minimizes them all, ✕ closes the "
-                "member with the keys, never the session's window: q quits); a pane "
-                "has none: double-click its name, Ctrl+arrows, View > Panes); a process window's ❐ makes it a normal "
+                "member with the keys, never the session's window: q quits); a box "
+                "and a window docked below a group's title line (info's details too) have only ✕, at the right of "
+                "their name, closing them; other panes have none (- and □: double-click the name, Ctrl+arrows, View "
+                "> Panes); a process window's ❐ makes it a normal "
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (a crossing both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
@@ -315,7 +326,8 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 # - A scroll bar's thumb drags the view, a list's selection kept in it, and its track pages.
 # Plain lists (the session list s, the overview m, the waiting list w, the tree's rows, a process window's lines,
 # info's tasks):
-# - ↑↓ one row, clamped at the ends; Tab / Shift+Tab one row, wrapping (list_step); Home / End the ends; PgUp / PgDn a
+# - ↑↓ one row, clamped at the ends; Tab / Shift+Tab one row (list_step), past the last (first) on to the next window
+#   (tab_ring, plain_wraps); Home / End the ends; PgUp / PgDn a
 #   page; Enter acts on the row (open, switch, jump, zoom); digits 1-9 pick a numbered row and act on it.
 # Grouped lists: help (?), settings (o) and info (i) navigate and look alike, and the tree's folds follow the same
 # keys:
@@ -326,7 +338,8 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   (help_key), so that every line, the blank and heading between groups included, can be reached.
 # - One stepper for all three (grouped_step, on top of list_step): PgUp / PgDn a page from wherever the cursor is (a
 #   heading included), Home / End the first / last item.
-# - Tab / Shift+Tab go to the next / previous group's heading, wrapping; the view scrolls to it. While a / search shows
+# - Tab / Shift+Tab go to the next / previous group's heading, past the last (first) on to the next window (tab_ring,
+#   the *_wraps); the view scrolls to it. While a / search shows
 #   its matches (unfolded; no heading is a stop then) they move one item, wrapping, as on a plain list.
 # - On a heading: ← folds, → unfolds (on an open heading: enters its first item), Space or Enter toggle. On an item:
 #   Space folds its group and the cursor goes to the heading; ← does too in info. A click on a heading toggles it and
@@ -353,7 +366,8 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 # Exceptions, each an owner decision kept on purpose:
 # - settings: ←→ (and Enter) on a row change its value, so a section folds from its heading (Tab) or with Space;
 # - the main screen: Tab / Shift+Tab cycle the focus round (the process tree when it is on screen, then the boxes as
-#   drawn; a process shown beside the tree: the tree, its listing, its details), Space pauses, ← → in the grid move
+#   drawn; a process shown beside the tree: the tree, its listing, its details), then every other window in view
+#   (tab_ring; a grouped list's own Tab hands on to it at the list's end), Space pauses, ← → in the grid move
 #   between boxes; in the tree ← → fold and unfold, as on a heading;
 # - a full text, the e viewer and info's details: Enter or ] go to the next match of a kept find, [ to the
 #   previous (n is PgDn); elsewhere ] [ switch session.
@@ -367,18 +381,18 @@ KEY_SCREENS = {
     "process": [("", "?", "help"), ("", "Esc", "back"), ("", "@updown", "move"), ("key_cycle", "Tab", "details"),
                 ("", "/", "search"), ("key_zoom", "z", "zoom"), ("", "Home/End", "oldest/newest"), ("", "PgUp/PgDn", "page"),
                 ("key_settings", "o", "settings"), ("", "space", "pause"), ("key_theme", "t", "theme"), ("", "q", "close")],
-    # its details focused (Tab): they scroll, / finds in them, Esc goes back to the lines
+    # its details focused (Tab): they scroll, / finds in them, Esc goes back to the lines, Tab on to the next window
     "process:detail": [("", "?", "help"), ("", "@updown", "scroll"), ("", "/", "find"), ("", "PgUp/PgDn", "page"),
-                       ("", "u", "wrap"), ("", "Home/End", "top/bottom"), ("key_cycle", "Tab", "listing"), ("", "space", "pause"),
+                       ("", "u", "wrap"), ("", "Home/End", "top/bottom"), ("key_cycle", "Tab", "next"), ("", "space", "pause"),
                        ("key_theme", "t", "theme"), ("", "Esc", "back")],
     "settings": [("", "?", "help"), ("", "@updown", "move"), ("key_cycle", "Tab", "group"), ("", "@leftright", "change"),
                  ("", "space", "fold"), ("", "-/=", "all"), ("", "/", "search"), ("", "Esc", "close")],
     "info": [("", "?", "help"), ("", "@updown", "move"), ("key_cycle", "Tab", "group"), ("", "@leftright", "fold"),
              ("", "-/=", "all"), ("", "/", "search"), ("key_zoom", "@enter", "zoom"), ("", "y/Y", "copy/path"),
              ("", "PgUp/PgDn", "page"), ("", "Esc", "close")],
-    # the info details focused: their output scrolls and / finds in them
+    # the info details focused: their output scrolls and / finds in them; Esc back to the list, Tab on to the next window
     "info:details": [("", "?", "help"), ("", "@updown", "scroll"), ("", "/", "find"), ("", "PgUp/PgDn", "page"),
-                     ("", "End", "newest"), ("", "y/Y", "copy/path"), ("key_cycle", "Tab", "list"), ("", "Esc", "back")],
+                     ("", "End", "newest"), ("", "y/Y", "copy/path"), ("key_cycle", "Tab", "next"), ("", "Esc", "back")],
     "sessions": [("", "?", "help"), ("", "@updown", "preview"), ("", "@enter", "keep"), ("", "1–9", "jump"),
                  ("", "/", "search"), ("", "d", "dead"), ("", "PgUp/PgDn", "page"), ("", "Esc", "back")],
     # the overview (m): every live session, one row each

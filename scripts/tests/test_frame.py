@@ -137,7 +137,7 @@ class TheFrame(unittest.TestCase):
     def test_the_parts_tile_the_workspace_and_only_the_window_carries_buttons(self):
         """Plan 4.3: the session window's minimize and maximize buttons sit on its title line (alone it is never closed:
         no close mark; hosting the tree, its close mark closes the member with the keys, window contract D6); its parts
-        have no buttons of their own. It opens maximized, so the middle one is restore."""
+        have no - or □ of their own (a box has its ✕, box_close). It opens maximized, so the middle one is restore."""
         for theme, icons in LOOKS:
             for make in (dash_in, side_dash, zoom_dash):
                 with self.subTest(theme=theme, icons=icons, view=make.__name__):
@@ -160,8 +160,9 @@ class TheFrame(unittest.TestCase):
                             got = dash.button_at(ev)
                             if pane == host:
                                 self.assertEqual(got, ("pane", name, host), row)
-                            elif y:
-                                self.assertIsNone(got, f"{pane}: {name} at row {y}")
+                            elif y:   # (a box's own ✕ at its name's right end, where a window's is: box_close)
+                                self.assertIn(got, (None,) + ((("pclose", pane),) if name == "close" else ()),
+                                              f"{pane}: {name} at row {y}")
                             else:                                                     # on the title line: the window's
                                 self.assertNotEqual(got and got[2], pane, f"{pane}: {name} at row {y}")
 
@@ -256,8 +257,12 @@ class Buttons(unittest.TestCase):
         lines = draw(dash)
         self.assertLess(dash._rects["main"][3], dash._ws[1])
         dash._click = None
+        for _ in range(2):                                                        # its name: maximized, as a window's
+            press(dash, draw(dash), *at(dash, "main", 4))                         # title (Enter and its lines zoom)
+        self.assertEqual(dash.pane_state("main"), "max")
+        dash._click = None
         for _ in range(2):
-            press(dash, draw(dash), *at(dash, "main", 4))
+            press(dash, draw(dash), *at(dash, "main", 4, 2))
         self.assertEqual(shown(dash), "zoom")
 
     def test_x_on_each_kind_of_window(self):
@@ -576,13 +581,15 @@ class Keys(unittest.TestCase):
 
     def test_w_in_window_mode_closes_the_active_window_only(self):
         """W w closes the window with the keys: a dialog, a process window (redesign phase 2: zoom stayed until then);
-        the session's never (no X; q quits)."""
+        on the session's, the box with the keys (REQ-26), never the window itself (no X; q quits)."""
         dash = zoom_dash()
         draw(dash)
         dash.key("W"); dash.key("w"); draw(dash)
         self.assertEqual((dash.front_proc(), dash.proc_windows()), (None, []))
-        dash.key("w")
-        self.assertEqual(dash.flash_text(), "the session window stays: q quits")
+        box = dash.sel
+        dash.key("w"); draw(dash)
+        self.assertIn(box, dash.shut())
+        self.assertNotEqual(dash.flash_text(), "the session window stays: q quits")
         dash.key("esc")
         dash = zoom_dash()
         draw(dash)

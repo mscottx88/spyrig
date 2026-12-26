@@ -335,7 +335,8 @@ class Drawn(unittest.TestCase):
                 self.assertIn("details · line 80", plain(lines, dy))
                 labels = [m for r in range(top, top + 40) for s in lines[r] if s.style is not None and s.style.meta
                           for m in (s.style.meta.get("label"),) if m]
-                self.assertNotIn(f"{wid}/list", labels)
+                self.assertIn(f"{wid}/list", labels)              # its label on the title line: the grip that pulls
+                self.assertIn(" listing ", plain(lines, top))      # it out while its details are beside it
                 self.assertIn(f"{wid}/detail", labels)
 
     def test_the_focused_part_shows_without_color_too(self):
@@ -402,7 +403,8 @@ class Drawn(unittest.TestCase):
                         self.assertNotIn("b2 line 7", text, session)       # the grid's test:all box
                         self.assertFalse({"b2", "a1"} & set(dash._rects), session)   # nor its boxes to click
                         check_sides(self, dash, lines, 160, 45, f"{what} maximized in the group, {session}")
-                        window_keys(dash, "x")                     # the session's window (the group's) restored
+                        dash.desk().command("x", dash.DOC)         # the session's window (the group's) restored (W x
+                        dash.after_desk()                          # on the member: maximized or restored in its group)
 
     def test_the_window_list_has_it_lit_while_it_has_the_keys(self):
         dash = proc_dash()

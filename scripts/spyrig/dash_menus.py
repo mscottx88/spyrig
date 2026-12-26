@@ -78,6 +78,8 @@ class MenusMixin:
         if k == "W":
             self.winmode = True
             return True
+        if k == "z" and ov is not None:   # Process > Zoom on a dialog's row: what its Enter does (it opens the row)
+            return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.screen_key(ov, "enter")
         if k not in ("q", "Q") and (pw := self.front_proc()) is not None and (got := self.proc_key(pw, k)) is not None:
             return got   # a process window has the keys: as its key does there (Process > Zoom: back; File > Quit quits)
         return self.main_key(k)
@@ -172,11 +174,14 @@ class MenusMixin:
                       lambda: self.flash(self.entry_op("min", p)), enabled=shown),
                     I("Ma&ximize or restore", "Ctrl+↑" if pane else "W x", lambda: self.flash(self.entry_op("max", p)),
                       enabled=shown),
-                    # (W w closes the window with the keys: a pane of the session's window has no key)
-                    I("C&lose", "" if w.get("doc") else "W w", lambda: self.close_pane(p), enabled=shown),
+                    # (W w closes the window with the keys, and a box of the session's window with the keys: REQ-26)
+                    I("C&lose", "W w", lambda: self.close_pane(p), enabled=shown),
                     I("&Undock", "W u", lambda: self.flash(self.undock(p)), enabled=lambda: self.undockable(p) is not None)]
+        rows = []   # (a process window's listing and details under it, as a group's members)
+        for w in self.window_rows():
+            rows += [w, *(self.proc_part_rows(w["on"]) if self.proc_of(w["on"]) == w["on"] else [])]
         return [I(self.entry_label(w), submenu=lambda w=w: sub(w), check=w["state"] not in ("closed", "min"))
-                for w in self.window_rows()]
+                for w in rows]
 
     def arrange_items(self) -> list:
         """Window > Arrange panes: Tile, Columns, Rows and Reset for the panes of the session's window, also while other
@@ -202,9 +207,10 @@ class MenusMixin:
         return True
 
     def undock_target(self) -> str:
-        """What W u acts on: the pane with the keys in the session's window, else the window with the keys."""
+        """What W u acts on: the pane with the keys in the session's window, else the part chosen in the window with the
+        keys (chosen_part), else that window."""
         me = self.front_child()
-        return self.active_pane() if me == self.DOC else me
+        return self.active_pane() if me == self.DOC else self.chosen_part() or me
 
     WINDOW_ITEMS = [("a", "&Layouts…"), ("t", "&Tile"), ("v", "&Columns"), ("o", "R&ows"), ("c", "Casca&de"), ("s", "&Stack"),
                     ("e", "Unstac&k"), ("m", "&Minimize"), ("x", "Ma&ximize or restore"), ("w", "Close"),

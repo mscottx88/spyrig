@@ -58,6 +58,22 @@ class ProcessMixin:
         wid = self.proc_of(p)
         return p.rpartition("/")[2] if wid is not None and p != wid else None
 
+    def proc_alone(self, wid) -> bool:
+        """Whether a process window's listing is alone in it (its details closed, or the listing pulled out)."""
+        g = self.grid_of(wid)
+        return g is None or len(g.open_panes()) < 2
+
+    def proc_part_rows(self, wid) -> list[dict]:
+        """A process window's parts at home in it, as window_rows has a group's members ("member": the window): its
+        listing and its details, each closed, min (collapsed there, or the window minimized), max or auto."""
+        g, w = self.grid_of(wid), self.desk().win_of(wid)
+        if g is None:
+            return []
+        state = lambda p: "closed" if p in g.closed else "min" if (w is not None and w.min) or p in g.collapsed \
+            else "max" if g.max == p else "auto"
+        return [{"panes": [p], "on": p, "state": state(p), "member": wid}
+                for p in g.panes if self.part_window(p) is None]
+
     def proc_maxed(self, wid) -> bool:
         """Whether process window `wid` is maximized (as zoom opens it, or docked and maximized alone)."""
         w = self.desk().win_of(wid) if wid is not None else None
@@ -288,6 +304,7 @@ class ProcessMixin:
         procs = self.__dict__.setdefault("_procs", {})
         rec = procs.get(wid)
         if rec is None:
+            self.choose_part(wid, False)   # (a window opened: the window commands act on it)
             rec = procs[wid] = {"nid": nid, "tasks": self.__dict__.get("tasks"), "grid": self.proc_grid(wid),
                                 "z": dict(cursor=None, top=0, follow=True, focus="list", dscroll=0, total=len(getattr(ns[nid], "lines", None) or ())),
                                 "born_max": place == "max", "rect": self.proc_rect(), "last": ns[nid], "docked": None}
@@ -324,8 +341,13 @@ class ProcessMixin:
             TEXT_ENTRY.clear()
         self.desk().forget(wid)
         rec_ = self.__dict__.get("_recent") or []
-        if wid in rec_:
-            rec_.remove(wid)
+        lst = f"{wid}/list"
+        (self.__dict__.get("_parts") or {}).pop(lst, None)   # its listing pulled out: that window goes with it
+        self.__dict__.get("_part_rects", {}).pop(lst, None)    # (forgotten even when close_part took it off _parts)
+        self.desk().forget(lst)
+        for n in (wid, lst):
+            if n in rec_:
+                rec_.remove(n)
         (self.__dict__.get("_proc_titles") or {}).pop(wid, None)
 
     def park_procs(self) -> None:
@@ -418,6 +440,9 @@ class ProcessMixin:
         session's commands), which acts on its process (the selection follows it)."""
         rec = self._procs[wid]
         z = rec["z"]
+        torn = self.part_window(f"{wid}/list")   # its listing pulled out: which of the two has the keys
+        if torn is not None:
+            z["focus"] = "list" if self.proc_focus(wid) == torn else "detail"
         if k in ("[", "]") and self.find_kept(z):
             return self.text_search_key(z, k) or True    # ] / [ step through the details' matches (else: sessions)
         if k in self.PROC_PASS:
@@ -429,16 +454,16 @@ class ProcessMixin:
             return True
         sk = scroll_key(k)
         detail = z["focus"] == "detail" and f"{wid}/detail" not in rec["grid"].closed
-        if k == "esc" and detail:
+        if k == "esc" and torn is not None:
+            self.give_back(torn if z["focus"] == "list" else wid)   # (two windows: each gives the keys back)
+        elif k == "esc" and detail:
             z["focus"] = "list"   # Esc steps back one level: the details → the listing (as info's details)
         elif k == "esc":
             self.proc_back(wid)
         elif k in ("enter", "z"):
             self.proc_zoom(wid)
-        elif k in ("next", "prev") and self.proc_standing() == wid and self.side_shown():
-            self.focus_step(back=k == "prev")   # beside the tree: the ring, tree → listing → details (focus_ring)
-        elif k in ("next", "prev"):
-            z["focus"] = "detail" if z["focus"] == "list" and f"{wid}/detail" not in rec["grid"].closed else "list"
+        elif k in ("next", "prev"):   # Tab's ring: listing → details → the next window (beside the tree: the tree
+            self.focus_step(back=k == "prev")   # first, focus_ring)
         elif detail:   # the details scroll: a line, a page, Home / End their top and bottom
             if sk in ("left", "right"):
                 self.hscroll(z, sk)   # unwrapped: sideways
@@ -454,15 +479,21 @@ class ProcessMixin:
         return True
 
     def front_proc(self) -> str | None:
-        """The process window with the keys, None: none has them."""
+        """The process window with the keys (its listing pulled out into a window of its own having them too: its
+        keys are the process window's), None: none has them."""
         fw = self.front_window()
+        if fw and self.part_of(fw) is not None and (pw := self.proc_of(fw)) is not None:
+            return pw
         return fw if fw and self.proc_of(fw) == fw else None
 
     def proc_focus(self, wid: str) -> str:
-        """The part of a process window that has its keys."""
+        """The part of a process window that has its keys (its listing pulled out: the listing while its own window
+        has them, else the details)."""
         rec = self._procs[wid]
-        det = f"{wid}/detail"
-        return det if rec["z"].get("focus") == "detail" and det not in rec["grid"].closed else f"{wid}/list"
+        det, lst = f"{wid}/detail", f"{wid}/list"
+        if self.part_window(lst) is not None:
+            return lst if self.front_window() == lst or det in rec["grid"].closed else det
+        return det if rec["z"].get("focus") == "detail" and det not in rec["grid"].closed else lst
 
     def draw_proc(self, p: str, w: int, h: int):
         """What draws a part of a process window, w x h cells."""
@@ -575,7 +606,11 @@ class ProcessMixin:
                           "Esc clear" if search is not None and search.active else "Esc back", width - 6, where)
         else:
             hint = " · ".join(p for p in where.split(" · ") if p)
-        title = Text(f" {n.title} ", style=self.th["title"])   # (on its window's title line: the window's)
+        # its window's title line names the process: the listing's label there is its own name, "listing" (docked into
+        # another window, or pulled out into a window of its own, it names the process)
+        own = self.part_window(f"{wid}/list") is None and self.desk().host_of(wid) in (None, wid) \
+            and not self.proc_alone(wid) and self.desk().stand_in_for(self.DOC) != wid
+        title = Text(" listing " if own else f" {n.title} ", style=self.th["title"])
         lst = self.overlay_box(txt, win=f"{wid}/list", rate_of=n.id,
                     title=title, title_align="left",
                     subtitle=Text(f" {hint} ", style=self.th["dim"]) if hint else None,

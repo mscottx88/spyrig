@@ -87,6 +87,16 @@ def text_at(lines, needle, start_row=0):
     return None
 
 
+def in_tree(dash, lines, needle, start_row=0):
+    """(x, y) of the first cell of `needle` in the tree's columns (a narrow tree cuts its rows short)."""
+    x0, _y, w, _h = dash._rects["tree"]
+    for y in range(start_row, len(lines)):
+        i = plain(lines, y)[x0:x0 + w].find(needle)
+        if i >= 0:
+            return xterm_width(plain(lines, y)[:x0 + i]), y
+    return None
+
+
 def tree_top(dash) -> int:
     """The screen row of the tree pane's top line: the session window's title line, where the tree has no label (owner
     labels on lines; the tree and the listing have none), so it is found by its rect, not its title."""
@@ -444,8 +454,8 @@ class Held(unittest.TestCase):
         before, idle = (dash.sel, shown(dash)), dash.animator().idle_since
         press(dash, lines, 5, 5, "drag")                                     # were it to reach key() alone
         self.assertEqual(((dash.sel, shown(dash)), dash.animator().idle_since), (before, idle))
-        press(dash, lines, x, y); press(dash, lines, x, y)
-        self.assertEqual(shown(dash), "zoom")                                  # still a double-click
+        press(dash, lines, x, y + 2); press(dash, lines, x, y + 2)
+        self.assertEqual(shown(dash), "zoom")                                  # still a double-click (on a line)
 
     def test_a_drag_neither_ends_the_screensaver_nor_counts_for_the_focusing_click(self):
         dash, lines, x, y = self.box()
@@ -536,7 +546,7 @@ class Grid(unittest.TestCase):
         dash = grid_dash()
         lines = draw(dash)
         x, y = find(lines, lambda m: m.get("hit") == ("node", "finished"))
-        press(dash, lines, x + 4, y); press(dash, lines, x + 4, y)               # its title
+        press(dash, lines, x + 4, y + 1); press(dash, lines, x + 4, y + 1)       # a line in it (its name maximizes it)
         self.assertTrue(dash.sidebar)                                           # (the tree is the sidebar since phase 3)
 
     def test_the_wheel_over_a_box_scrolls_that_box_not_the_selection(self):
@@ -606,11 +616,11 @@ class Tree(unittest.TestCase):
                     dash = grid_dash(icons); dash.sidebar = True
                     lines = draw(dash, width, 70)
                     row = tree_top(dash) + 1                                    # past the title line over the tree
-                    at = text_at(lines, "Stuck agent", start_row=row)
-                    press(dash, lines, *at)
+                    at = in_tree(dash, lines, "Stuck", row)                     # (its row, not a box's name:
+                    press(dash, lines, *at)                                    # a box's name double-clicked maximizes)
                     self.assertEqual((dash.sidebar, dash.sel), (True, "a3"))
                     lines = draw(dash, width, 70)
-                    press(dash, lines, *text_at(lines, "Stuck agent", start_row=row))
+                    press(dash, lines, *in_tree(dash, lines, "Stuck", row))
                     # (its window beside the tree, standing in for the boxes; it was maximized)
                     self.assertEqual((dash.desk().stand_in_for(dash.DOC), dash.sel), (dash.proc_wid("a3"), "a3"))
                     dash.key("esc"); lines = draw(dash, width, 70)              # its window closes: the boxes again
@@ -732,7 +742,8 @@ class Overlays(unittest.TestCase):
                 at = find(lines, lambda m: m.get("hit", ("",))[0] == "node" and m["hit"][1] != dash.sel and not m.get("area"))
                 was = dash.sel
                 press(dash, lines, *at)
-                self.assertEqual((dash.open_overlays(), dash.overlay_name(), dash.sel, shown(dash)), ([name], None, was, "grid"))
+                opened_ = [name, dash.DETAILS] if name == "info" else [name]   # (info's details open with it)
+                self.assertEqual((dash.open_overlays(), dash.overlay_name(), dash.sel, shown(dash)), (opened_, None, was, "grid"))
         dash = opened("help")                                                   # a click on its blank space: nothing
         lines = draw(dash, 160, 45)
         y = next(y for y in range(len(lines)) if "Attention hooks" in plain(lines, y)) + 1

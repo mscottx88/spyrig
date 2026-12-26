@@ -131,8 +131,8 @@ SCENES = [
     ("windows-fill", ["ctrl_up"], "Ctrl+↑", "…Ctrl+↑ maximizes it", 2.4),
     ("windows-undo", ["z"] * 6 + ["esc"], "z … z Esc", "z undoes, step by step. A layout you keep is saved", 2.4),
     # (Messages: rise, the default)
-    ("message", ["W", "w", "esc"], "W w",
-     "What a key did rises from above the window list and fades: here W w, as the session's window stays", 2.4),
+    ("message", ["W", "w", "z", "esc"], "W w z",
+     "What a key did rises from above the window list and fades: here W w closed the box with the keys and z took it back", 2.4),
     # A dialog is a window too: with help floating, W d
     # docks it into the session's window, one border and one title line; Esc leaves window mode, help keeping the keys.
     ("dock-help-open", ["?", "W"], "? W", "A dialog is a window too, with the same commands: cascade, stack, dock…", 2.8),

@@ -42,12 +42,18 @@ class Skip(Exception):
 class Kind:
     """A window kind: how a cell brings it on screen and finds it again. `wid`: its id in the window state; `name`: its
     title on screen; `entry`: its name in the window list and the menus; `role`: session, pane (a box of the session's
-    window), member (docked into the session's window), window (one of its own) or dialog; `reopen`: the keys that
-    open it again after a close (none: its entry in the window list, D4)."""
+    window), part (a part of another window with parts, `home`: that window's id: a process window's listing), member
+    (docked into another window, `home`: its group's host when that is not the session's window), window (one of its
+    own) or dialog; `reopen`: the keys that open it again after a close (none: its entry in the window list, D4);
+    `item`: its name in View > Panes when it is not `entry`; `lone`: it runs on LoneDisk (the session's one box), so
+    the window that takes the keys away from it is the waiting list; `out`: a member that takes a place of its own out
+    of its group, so it is moved and snapped as a window is (W Ctrl+←, Window > Dock the window left)."""
 
-    def __init__(self, label, wid, name, entry, role, view="grid", keys=(), reopen=(), bring=None, lines=False):
+    def __init__(self, label, wid, name, entry, role, view="grid", keys=(), reopen=(), bring=None, lines=False,
+                 home=None, item=None, lone=False, out=False):
         self.label, self.wid, self.name, self.entry, self.role = label, wid, name, entry, role
         self.view, self.keys, self.reopen, self._bring, self.lines = view, keys, reopen, bring, lines
+        self.home, self.item, self.lone, self.out = home, item, lone, out
 
     def bring(self, c):
         c.a.key(*self.keys)
@@ -65,6 +71,24 @@ def pull_out_a1(c):
     c.a.key("W", "u", "esc")
 
 
+def select_main(c):
+    """The session's one box (LoneDisk) chosen: a click on its label, on the session window's title line."""
+    c.a.click(*c.grab(wid="main", name=MAIN))
+    time.sleep(.5)
+
+
+def select_part(c):
+    """A part chosen in its window: a click on its label (the window commands act on it then, not on its window)."""
+    c.a.click(*c.grab())
+    time.sleep(.5)
+
+
+def select_details(c):
+    """Info's details given the keys: a click on them."""
+    c.a.click(*c.spot())
+    time.sleep(.5)
+
+
 _DIALOG = {  # DIALOGS' name: (window state id, the contract's name, window list entry)
     "help": ("help", "help", "help"), "settings": ("settings", "settings", "settings"), "info": ("info", "info", "info"),
     "waits": ("waits", "waiting list", "waiting"), "sessions": ("picker", "sessions", "sessions"),
@@ -76,7 +100,13 @@ KINDS = [Kind("session window", "session", SESSION_TITLE, MAIN, "session"),
          Kind("process tree", "tree", "Process tree", "Process tree", "member", view="tree", reopen=("v",), lines=True),
          Kind("process window", PROC + "main", MAIN, MAIN, "window", keys=("enter",), reopen=("enter",))] + \
         [Kind(_DIALOG[n][1], _DIALOG[n][0], DIALOGS[n][1], _DIALOG[n][2], "dialog", keys=(DIALOGS[n][0],),
-              reopen=(DIALOGS[n][0],), lines=n == "sessions") for n in DIALOGS]
+              reopen=(DIALOGS[n][0],), lines=n == "sessions") for n in DIALOGS] + \
+        [Kind("listing", PROC + "main/list", "listing", MAIN, "part", keys=("enter",), reopen=("enter",), bring=select_part,
+              lines=True, home=PROC + "main", item="listing"),
+         Kind("box alone on its page", "main", MAIN, MAIN, "pane", bring=select_main, lines=True, lone=True),
+         Kind("info's task list", "info", DIALOGS["info"][1], "info", "dialog", keys=("i",), reopen=("i",)),
+         Kind("info's details", "info:details", " details ", "details", "member", keys=("i",), bring=select_details,
+              lines=True, home="info", out=True)]
 BY_LABEL = {k.label: k for k in KINDS}
 BG = "bq1x2y3z4"   # the background command RowsDisk adds: info's row
 
@@ -110,7 +140,19 @@ class RowsDisk(Disk):
              "message": "Claude needs your permission to use Bash"}) + "\n")
 
 
-ON_ROWS = {("info", "C1b"), ("waiting list", "C1b")}   # the cells RowsDisk is for
+ON_ROWS = {("info", "C1b"), ("waiting list", "C1b"), ("info's task list", "C1b"), ("info's details", "C1b")}   # RowsDisk's
+
+
+class LoneDisk(Disk):
+    """Disk with no agents: the first session's one box (its main session) alone on its page."""
+
+    def __init__(self):
+        super().__init__()
+        for f in self.agents[1:]:
+            f.unlink()
+        for f in (self.session / "tasks").iterdir():
+            f.unlink()
+        self.agents = self.agents[:1]
 
 
 # ---------- one cell: its app, and the window state it reads (SPYRIG_STATE) ----------
@@ -136,14 +178,15 @@ class Cell:
 
     def entry(self, st=None, wid=None) -> dict | None:
         """A window or pane in the state (default: the kind's; a box torn off: its part window's): {"state", "rect"
-        (the workspace's), "member" (its group's host), …}; None: not there."""
+        (the workspace's), "member" (its group's host), "home" (a part's window, while it is at home there), …}; None:
+        not there."""
         st = st or self.st()
         ids = [wid] if wid else [self.k.wid] + ([f"session/{self.k.wid}"] if self.k.role == "pane" else [])
         for i in ids:
             for w in st["windows"]:
                 if w["on"] == i or i in w["panes"]:
                     return {**w, "pane": i, "member": None}
-            for p in st["panes"]:
+            for p in st["panes"] + st.get("parts", []):
                 if p["pane"] == i:
                     return p
         return None
@@ -195,8 +238,10 @@ class Cell:
         """A cell inside the kind, off its lines and title, that no other window covers."""
         st = st or self.st()
         x, y, w, h = self.screen(self.rect(st), st)
-        cover = [self.screen(o["rect"], st) for o in st["windows"] if o.get("rect") and o["on"] not in ("session", self.k.wid)
-                 and o["state"] not in ("min", "closed")]
+        cover = [self.screen(o["rect"], st) for o in st["windows"] if o.get("rect")
+                 and o["on"] not in ("session", self.k.wid, self.k.home) and o["state"] not in ("min", "closed")]
+        cover += [self.screen(p["rect"], st) for p in st["panes"] if p.get("member") == self.k.wid and p.get("rect")
+                  and p["state"] not in ("min", "closed")]   # (a window docked into it: info's details under its list)
         for dy in (h // 2, h // 3, 2 * h // 3, 1, h - 2):
             for dx in (w // 2, w // 4, 3 * w // 4, 2, w - 3):
                 px, py = x + max(1, min(w - 2, dx)), y + max(1, min(h - 2, dy))
@@ -258,20 +303,21 @@ def panes_menu(a, entry, what, last=False):
 
 
 def window_list(c, entry=None):
-    """An entry in the window list (default: the kind's; a process window's is the last, after its box's)."""
+    """An entry in the window list (default: the kind's; a process window's is the last, after its box's: a listing's
+    too, its window's)."""
     a, name = c.a, entry or c.k.entry
     row = a.line(a.h - 3)
-    i = row.rfind(name[:10]) if entry is None and c.k.role == "window" and name == MAIN else row.find(name[:10])
+    i = row.rfind(name[:10]) if entry is None and c.k.role in ("window", "part") and name == MAIN else row.find(name[:10])
     if i < 0:
         return listed(a, name)
     return a.column(a.h - 3, i) + 1, a.h - 3
 
 
 def away(c):
-    """The keys to another window, the kind left open: A2's entry in the window list, or for the session's window the
-    waiting list opened over it."""
+    """The keys to another window, the kind left open: A2's entry in the window list, or for the session's window (and a
+    box alone, LoneDisk: there is no A2) the waiting list opened over it."""
     a = c.a
-    if c.k.role == "session":
+    if c.k.role == "session" or c.k.lone:
         a.key(DIALOGS[OTHER][0])
     else:
         a.click(*window_list(c, A2))
@@ -282,8 +328,14 @@ def away(c):
 
 
 def other(c):
-    """The second window for the session's window or a box: the waiting list, floating; its id."""
-    c.a.key(DIALOGS[OTHER][0])
+    """The second window for the session's window or a box: the waiting list, floating; its id. A part of info: by
+    Tools > Waiting on you (info floating ignores a key it does not use, D2)."""
+    if c.k.home == "info":
+        c.a.click(*menu_title(c.a, "Tools"))
+        dots = "..." if "aiting on you..." in c.a.text() else "…"   # (the ascii icons draw … as ...)
+        c.a.click(*menu_item(c.a, "Waiting on you" + dots))
+    else:
+        c.a.key(DIALOGS[OTHER][0])
     yes(c.rect(None, OTHER), "the waiting list did not open")
     return OTHER
 
@@ -300,6 +352,13 @@ def toggled(c, before, what):
     st = c.st()
     yes(c.maxed(st) != before, f"{what} did not {'restore' if before else 'maximize'} it: {c.entry(st)}")
     return st
+
+
+def elsewhere(c, st):
+    """The middle of another box than the kind (a drop there is on no edge band: the kind floats there): main's, or
+    A2's for main; with none on screen (LoneDisk), the kind's own middle."""
+    other_ = "main" if c.k.wid != "main" else A2
+    return c.middle_of(other_ if c.rect(st, other_) else None, st)
 
 
 def docked_to(c, st):
@@ -360,6 +419,8 @@ ROWS = {
     "live sessions": ("00000000", "the live sessions did not close on the choice"),
     "waiting list": ("permission", "the waiting list did not jump to the process waiting"),
     "info": (BG, "info did not open the task's window"),
+    "info's task list": (BG, "info did not open the task's window"),
+    "info's details": ("build line", "info's details did not open the task's window"),
     "history": ("agent started", "history did not open the row's process"),
     "settings": ("Wrap details", "the setting did not change"),
 }
@@ -369,7 +430,7 @@ def row_of(c, st):
     """A cell on a row to choose: a dialog's (ROWS), a tree row for a1, else a line near the kind's bottom."""
     a, k = c.a, c.k
     x, y, w, h = c.screen(c.rect(st), st)
-    want = ROWS[k.label][0] if k.role == "dialog" else A1[:2] if k.role == "member" else None
+    want = ROWS[k.label][0] if k.label in ROWS else A1[:2] if k.role == "member" else None
     if want is None:
         return x + 12, y + h - 3
     r = next((y2 for y2 in range(y + 1, y + h - 1) if want in a.line(y2)[x:x + w]), None)
@@ -387,7 +448,7 @@ def chosen(c, st, was, picked):
         return not c.shown(st) and st["front"] == ""
     if k.label == "waiting list":
         return not c.shown(st) and st["keys"] == "main"
-    if k.label == "info":
+    if k.label in ("info", "info's task list", "info's details"):
         return opened_process(st, BG)
     if k.label == "history":
         return opened_process(st, A1[:2]) or st["keys"] == A1
@@ -397,7 +458,7 @@ def chosen(c, st, was, picked):
     if k.wid.startswith(PROC):   # a line of a process window opens beside it, the window staying (E01: its details)
         return c.shown(st) and len([w for w in st["windows"] if w["state"] != "closed"]) > \
             len([w for w in was["windows"] if w["state"] != "closed"])
-    return opened_process(st, A1[:2])
+    return opened_process(st, "main" if k.wid == "main" else A1[:2])
 
 
 def c1b(c, way):
@@ -423,7 +484,7 @@ def c1b(c, way):
         a.click(*menu_title(a, "Process"))
         a.click(*menu_item(a, "Zoom"))
     now = c.st()
-    yes(chosen(c, now, st, picked), ROWS[k.label][1] if k.role == "dialog" else
+    yes(chosen(c, now, st, picked), ROWS[k.label][1] if k.label in ROWS else
         f"a row of {k.label} did not open: keys {now['keys']!r}, front {now['front']!r}")
 
 
@@ -435,8 +496,8 @@ def c2(c, way):
     if way == "mouse":
         x, y = c.grab(st)
         full, maxed = c.full(st), c.maxed(st)
-        if k.role in ("pane", "member"):   # dropped in the middle of another pane (no edge band) it floats there
-            to = c.middle_of("main" if k.wid != "main" else A2, st)
+        if k.role in ("pane", "member", "part"):   # dropped in the middle of another pane (no edge band) it floats there
+            to = elsewhere(c, st)
         elif maxed:                        # (it comes off maximized, under the pointer)
             to = (x + 8, y + 4)
         else:                              # as far as the area lets it go, up to 8 columns and 4 rows
@@ -446,7 +507,7 @@ def c2(c, way):
         st = c.st()
         r = c.rect(st)
         yes(r and c.shown(st), f"{k.label} is gone after the drag")
-        if k.role in ("pane", "member") or maxed:
+        if k.role in ("pane", "member", "part") or maxed:
             yes(r[1] + st["ws"][0] == to[1], f"its title is not where it was dropped: {was} -> {r}, dropped on row {to[1]}")
         else:
             same(r, (was[0] + to[0] - x, was[1] + to[1] - y, was[2], was[3]), f"dragged by {(to[0] - x, to[1] - y)}")
@@ -481,7 +542,8 @@ def border_drag(c, st, n=4):
 def c3(c, way):
     a, k = c.a, c.k
     st = c.st()
-    if c.maxed(st) and k.role not in ("pane", "member"):   # maximized, a window has no border to drag: restored first
+    # maximized, a window has no border to drag: restored first (a box alone filling the workspace: its window)
+    if c.maxed(st) and (k.role not in ("pane", "member", "part") or c.rect(st) == c.full(st)):
         a.click(*a.button(k.name, "max")) if way == "mouse" else a.key("W", "x", "esc")
         st = c.st()
         yes(not c.maxed(st), "it did not restore to be resized")
@@ -502,7 +564,7 @@ def c4(c, way):
     a, k = c.a, c.k
     st = c.st()
     before, was = c.maxed(st), c.rect(st)
-    pane = k.role in ("pane", "member")   # Ctrl+↑ ↓ act on the pane with the keys (the contract's keys for C4)
+    pane = k.role in ("pane", "member", "part")   # Ctrl+↑ ↓ act on the pane with the keys (the contract's keys for C4)
 
     def act(n):
         if way == "mouse":   # its □ or ❐; a pane has none (a group's are the group's): its title double-clicked
@@ -512,7 +574,8 @@ def c4(c, way):
                 at = None
             a.click(*at) if at else a.double(*c.grab())
         elif way == "keys":
-            a.key(("ctrl_down" if n else "ctrl_up") if pane else "W", *(() if pane else ("x", "esc")))
+            # (a pane that fills the workspace, a box alone there, is maximized: ↓ restores it first, then ↑)
+            a.key(("ctrl_down" if n != before else "ctrl_up") if pane else "W", *(() if pane else ("x", "esc")))
         else:
             win_menu(a, "Maximize or restore")
     act(0)
@@ -526,7 +589,7 @@ def c5(c, way):
     a, k = c.a, c.k
     st = c.st()
     was = c.rect(st)
-    pane = k.role in ("pane", "member")
+    pane = k.role in ("pane", "member", "part")
     if way == "mouse":
         if pane:
             a.click(*window_list(c))   # (its entry, the kind with the keys: a click minimizes it)
@@ -554,8 +617,8 @@ def c6(c, way):
         a.click(*a.button(k.name, "close"))
     elif way == "keys":
         a.key("W", "w", "esc")
-    elif k.role in ("pane", "member"):
-        panes_menu(a, k.entry, "Close")
+    elif k.role in ("pane", "member", "part"):
+        panes_menu(a, k.item or k.entry, "Close")
     else:
         win_menu(a, "Close")
     st = c.st()
@@ -585,7 +648,7 @@ def c6(c, way):
 def c7(c, way):
     a, k = c.a, c.k
     st = c.st()
-    whole = k.role in ("session", "window")   # (the menu's item for a pane or dialog: Dock left)
+    whole = k.role in ("session", "window") or k.out   # (the menu's item for a pane or dialog: Dock left)
     if way == "mouse":
         x, y = c.grab(st)
         a.drag((x, y), (x + 1, y + 2), (2, a.h // 2), (0, a.h // 2))
@@ -603,10 +666,10 @@ def c7(c, way):
 def c8(c, way):
     a, k = c.a, c.k
     st = c.st()
-    if k.role in ("session", "pane"):
+    if k.role in ("session", "pane", "part"):
         host = other(c)
     else:
-        host = "session"
+        host = k.home or "session"   # (a member: back into its home, the window it was docked into)
         if k.role == "member":   # out first (to the middle of a box), then docked back
             a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), c.middle_of("main", st))
             yes(docked_to(c, c.st()) is None, f"{k.label} did not come out to be docked again")
@@ -640,16 +703,16 @@ def c9(c, way):
     c.mark()
     if way == "mouse":
         x, y = c.grab(st)
-        to = c.middle_of("main" if k.wid != "main" else A2, st) if k.role == "pane" else c.middle_of(A2, st)
+        to = elsewhere(c, st) if k.role in ("pane", "part") else c.middle_of(A2, st)
         a.drag((x, y), (x + 2, y + 3), (to[0] + 2, to[1]), to)
     elif way == "keys":
-        focus(c) if k.role == "pane" else None
+        focus(c) if k.role in ("pane", "part") else None
         a.key("W", "u", "esc")
     else:
-        panes_menu(a, k.entry, "Undock", last=k.role == "window")
+        panes_menu(a, k.item or k.entry, "Undock", last=k.role == "window")
     st = c.st()
     e = c.entry(st)
-    alone = e and e.get("rect") and docked_to(c, st) is None and \
+    alone = e and e.get("rect") and docked_to(c, st) is None and not e.get("home") and \
         (k.role != "pane" or e["pane"] == f"session/{k.wid}")
     yes(alone, f"{k.label} is not a window of its own: {e}")
 
@@ -657,12 +720,14 @@ def c9(c, way):
 def c10(c, way):
     a, k = c.a, c.k
     st = c.st()
-    target = other(c) if k.role in ("session", "pane") else "session"
+    target = other(c) if k.role in ("session", "pane", "part") else "session"
     if k.role == "member":   # out first
         a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), c.middle_of("main", st))
-    if k.role == "pane":     # a box stacks as its own window
+    if k.role in ("pane", "part"):   # a box (or a listing) stacks as its own window
         focus(c)
         a.key("W", "u", "esc")
+    if k.role == "part" and way == "mouse":   # (its window, maximized, came in front of the waiting list: it is
+        a.click(*window_list(c, _DIALOG[OTHER][2]))   # brought back to be seen)
     st = c.st()
     c.mark()
     if way == "mouse":
@@ -691,7 +756,7 @@ def c10(c, way):
 
 def c11(c, way):
     a, k = c.a, c.k
-    if k.role in ("session", "pane", "member"):   # beside a second window
+    if k.role in ("session", "pane", "member", "part"):   # beside a second window
         other(c)
         focus(c)
     st = c.st()
@@ -745,7 +810,7 @@ def c12(c, way):
         raise Skip("C12: the sessions list previews the highlighted session in the session window (owner's skip)")
     if k.role != "member":   # (the tree's selection is the boxes' too)
         same(others(st, k), was, "↓ changed another window")
-    if k.role == "window":   # G5: v, which the session window uses, from a window of its own
+    if k.role in ("window", "part"):   # G5: v, which the session window uses, from a window of its own
         a.key("v")
         st = c.st()
         same(others(st, k), was, "v changed another window")
@@ -758,9 +823,9 @@ def change(c):
     """The kind moved away from its default place: docked left (a box in its window), or for the tree its border
     dragged. Returns its state and rect."""
     a, k = c.a, c.k
-    if k.role == "member":
+    if k.role == "member" and not k.out:
         border_drag(c, c.st())
-    elif k.role in ("pane", "dialog"):
+    elif k.role in ("pane", "dialog", "part"):
         a.key("ctrl_left")
     else:
         a.key("W", "ctrl_left", "esc")
@@ -841,58 +906,36 @@ def reason(text) -> str:
 # one fails another way, skips, or passes (take it out then), as when any other cell fails. At 160x45, the look the
 # suite runs (mono and terminal judge alike there).
 EXPECTED = table("""
-    session window/C1/keys          C1    session window does not have the keys
     session window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    box/C3/keys                     C3    its size did not change
-    box/C4/mouse                    C4    mouse did not maximize it
-    box/C4/menu                     C4    menu did not maximize it
-    box/C6/mouse                    C6    a# has no close button
-    box/C6/keys                     G2    box is not closed
-    box/C7/keys                     C7    not snapped to the left edge
-    box/C8/keys                     C8    box is not docked into waits
-    box/C8/menu                     C8    box is not docked into waits
-    box/C11/mouse                   C11   the layouts bar did not open
     box/C15/mouse                   C15   no saved layouts in the Window menu (C#, built in E#)
-    box pulled out/C1/keys          C1    box pulled out does not have the keys
     box pulled out/C6/mouse         C6    box pulled out did not open again
     box pulled out/C6/keys          C6    box pulled out did not open again
     box pulled out/C6/menu          C6    box pulled out did not open again
     box pulled out/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    process tree/C3/keys            C3    its size did not change
-    process tree/C4/menu            C4    menu did not maximize it
-    process tree/C5/mouse           C5    the window list did not restore it
-    process tree/C11/mouse          C11   the layouts bar did not open
     process tree/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    process window/C1/keys          C1    process window does not have the keys
     process window/C1b/mouse        C1b   a row of process window did not open
     process window/C1b/keys         C1b   a row of process window did not open
     process window/C1b/menu         C1b   a row of process window did not open
     process window/C9/mouse         C9    process window is not a window of its own
     process window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    settings/C1/keys                C1    settings does not have the keys
-    settings/C1b/menu               C1b   the setting did not change
     settings/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    info/C1/keys                    C1    info does not have the keys
-    info/C1b/menu                   C1b   info did not open the task's window
     info/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    sessions/C1/keys                C1    sessions does not have the keys
-    sessions/C1b/menu               C1b   the sessions did not close on the choice, or the session was not chosen
     sessions/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    waiting list/C1/keys            C1    waiting list does not have the keys
-    waiting list/C1b/menu           C1b   the waiting list did not jump to the process waiting
     waiting list/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    history/C1/keys                 C1    history does not have the keys
     history/C1b/mouse               C1b   history did not open the row's process
     history/C1b/keys                C1b   history did not open the row's process
     history/C1b/menu                C1b   history did not open the row's process
     history/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
-    live sessions/C1/keys           C1    live sessions does not have the keys
-    live sessions/C1b/menu          C1b   the live sessions did not close on the choice
     live sessions/C15/mouse         C15   no saved layouts in the Window menu (C#, built in E#)
-    help/C1/keys                    C1    help does not have the keys
     help/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    transcript viewer/C1/keys       C1    transcript viewer does not have the keys
     transcript viewer/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
+    listing/C1b/mouse               C1b   a row of listing did not open
+    listing/C1b/keys                C1b   a row of listing did not open
+    listing/C1b/menu                C1b   a row of listing did not open
+    listing/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
+    box alone on its page/C15/mouse  C15   no saved layouts in the Window menu (C#, built in E#)
+    info's task list/C15/mouse      C15   no saved layouts in the Window menu (C#, built in E#)
+    info's details/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
 """)
 
 # At 78x24 and 46 columns (SPYRIG_CONTRACT=all), the cells that fail there and not at 160x45, or fail another way: C16
@@ -927,13 +970,33 @@ SMALL = {78: table("""
     live sessions/C9/menu           C16   no menu item Undock
     help/C9/menu                    C16   no menu item Undock
     transcript viewer/C9/menu       C16   no menu item Undock
+    process tree/C3/keys            C16   its size did not change
+    listing/C1/menu                 C16   listing does not have the keys
+    listing/C5/mouse                C16   listing is not minimized
+    listing/C5/keys                 C16   the window list did not restore it
+    listing/C5/menu                 C16   the window list did not restore it
+    listing/C6/menu                 C16   no menu item Close
+    listing/C8/keys                 C16   its entry in the window list did not give listing the keys
+    listing/C8/menu                 C16   its entry in the window list did not give listing the keys
+    listing/C9/menu                 C16   no menu item Undock
+    listing/C10/mouse               C16   its entry in the window list did not give listing the keys
+    listing/C10/keys                C16   its entry in the window list did not give listing the keys
+    listing/C10/menu                C16   its entry in the window list did not give listing the keys
+    listing/C11/mouse               C16   its entry in the window list did not give listing the keys
+    listing/C11/keys                C16   its entry in the window list did not give listing the keys
+    listing/C11/menu                C16   its entry in the window list did not give listing the keys
+    box alone on its page/C6/menu   C16   no menu item Close
+    box alone on its page/C9/menu   C16   no menu item Undock
+    info's task list/C9/menu        C16   no menu item Undock
+    info's details/C6/menu          C16   no menu item Close
+    info's details/C9/menu          C16   no menu item Undock
 """), 46: table("""
     session window/C2/mouse         C16   its title is not where it was dropped
     session window/C8/mouse         C16   session window is not docked into waits
     session window/C8/menu          C16   no menu item Dock into the previous window
     session window/C11/mouse        C16   the layouts bar did not open
     box/C6/menu                     C16   no menu item Close
-    box/C7/keys                     C16   box is gone
+    box/C7/keys                     C16   not snapped to the left edge
     box/C7/menu                     C16   not snapped to the left edge
     box/C8/mouse                    C16   box is not docked into waits
     box/C8/menu                     C16   no menu item Dock into the previous window
@@ -1022,10 +1085,58 @@ SMALL = {78: table("""
     transcript viewer/C8/menu       C16   no menu item Dock into the previous window
     transcript viewer/C9/menu       C16   no menu item Undock
     transcript viewer/C11/mouse     C16   the layouts bar did not open
+    box/C11/mouse                   C16   the layouts bar did not open
+    sessions/C1b/menu               C16   the sessions did not close on the choice, or the session was not chosen
+    listing/C1/menu                 C16   listing does not have the keys
+    listing/C5/mouse                C16   listing is not minimized
+    listing/C5/keys                 C16   the window list did not restore it
+    listing/C5/menu                 C16   the window list did not restore it
+    listing/C6/menu                 C16   no menu item Close
+    listing/C7/keys                 C16   not snapped to the left edge
+    listing/C7/menu                 C16   not snapped to the left edge
+    listing/C8/keys                 C16   its entry in the window list did not give listing the keys
+    listing/C8/menu                 C16   its entry in the window list did not give listing the keys
+    listing/C9/menu                 C16   no menu item Undock
+    listing/C10/mouse               C16   its entry in the window list did not give listing the keys
+    listing/C10/keys                C16   its entry in the window list did not give listing the keys
+    listing/C10/menu                C16   its entry in the window list did not give listing the keys
+    listing/C11/mouse               C16   its entry in the window list did not give listing the keys
+    listing/C11/keys                C16   its entry in the window list did not give listing the keys
+    listing/C11/menu                C16   its entry in the window list did not give listing the keys
+    listing/C14/keys                C16   listing did not move from its default to be reset
+    listing/C14/menu                C16   listing did not move from its default to be reset
+    box alone on its page/C2/mouse  C16   its title is not where it was dropped
+    box alone on its page/C3/mouse  C16   TypeError
+    box alone on its page/C6/mouse  C16   TypeError
+    box alone on its page/C6/menu   C16   no menu item Close
+    box alone on its page/C8/mouse  C16   box alone on its page is not docked into waits
+    box alone on its page/C8/keys   C16   box alone on its page is not docked into waits
+    box alone on its page/C8/menu   C16   no menu item Dock into the previous window
+    box alone on its page/C9/mouse  C16   box alone on its page is not a window of its own
+    box alone on its page/C9/menu   C16   no menu item Undock
+    box alone on its page/C11/mouse  C16   the layouts bar did not open
+    info's task list/C1/menu        C16   info is not in the window list
+    info's task list/C5/mouse       C16   info is not in the window list
+    info's task list/C5/keys        C16   info is not in the window list
+    info's task list/C5/menu        C16   info is not in the window list
+    info's task list/C8/menu        C16   no menu item Dock into the previous window
+    info's task list/C9/menu        C16   no menu item Undock
+    info's task list/C11/mouse      C16   the layouts bar did not open
+    info's details/C1/menu          C16   details is not in the window list
+    info's details/C5/mouse         C16   details is not in the window list
+    info's details/C5/keys          C16   details is not in the window list
+    info's details/C5/menu          C16   details is not in the window list
+    info's details/C6/mouse         C16   details is not in the window list
+    info's details/C6/keys          C16   details is not in the window list
+    info's details/C6/menu          C16   no menu item Close
+    info's details/C8/menu          C16   no menu item Dock into the previous window
+    info's details/C9/menu          C16   no menu item Undock
+    info's details/C11/mouse        C16   details is not in the window list
+    info's details/C11/keys         C16   details is not in the window list
+    info's details/C11/menu         C16   details is not in the window list
 """)}
-OFF_SMALL = {78: {("box", "C11", "mouse")},
-             46: {("process tree", "C3", "keys"), ("process tree", "C4", "menu"), ("process tree", "C5", "mouse"),
-                  ("process tree", "C11", "mouse"), ("process tree", "C15", "mouse")}}
+OFF_SMALL = {78: set(),
+             46: {("process tree", "C15", "mouse")}}
 
 
 def expected(look) -> dict:
@@ -1113,15 +1224,19 @@ def run_cell(disk, cell, look):
 
 def run_all(looks, names=None, jobs=None):
     """{(cell, look): (result, text)}"""
-    disk, rows = Disk(), RowsDisk()
+    disk, rows, lone = Disk(), RowsDisk(), LoneDisk()
     try:
         todo = [(cell, look) for look in looks for cell in cells(names)]
+        pick = lambda cell: lone if BY_LABEL[cell[0]].lone else rows if cell[:2] in ON_ROWS or BY_LABEL[cell[0]].home == "info" \
+            or cell[0] == "info's task list" else disk   # (info's details show while it lists a task: RowsDisk's; its
+        #                                                  task list with them docked under it, unlike the info kind)
         with ThreadPoolExecutor(jobs or min(12, max(4, (os.cpu_count() or 4) - 2))) as pool:
-            got = list(pool.map(lambda t: run_cell(rows if t[0][:2] in ON_ROWS else disk, *t), todo))
+            got = list(pool.map(lambda t: run_cell(pick(t[0]), *t), todo))
         return dict(zip(todo, got))
     finally:
         disk.close()
         rows.close()
+        lone.close()
 
 
 MARK = {"pass": "✓", "fail": "✗", "skip": "-"}
@@ -1132,11 +1247,11 @@ def report(results) -> str:
     lines = []
     for look in dict.fromkeys(l for _, l in results):
         w, h, theme, icons = look
-        lines += [f"{w}x{h} {theme} {icons}", f"  {'':18}" + " ".join(cap.ljust(3) for cap in CAPS)]
+        lines += [f"{w}x{h} {theme} {icons}", f"  {'':22}" + " ".join(cap.ljust(3) for cap in CAPS)]
         for k in KINDS:
             marks = ["".join(MARK[results[((k.label, cap, way), look)][0]] if ((k.label, cap, way), look) in results
                              else " " for way in WAYS[cap].split()).ljust(3) for cap in CAPS]
-            lines.append(f"  {k.label:18}" + " ".join(marks))
+            lines.append(f"  {k.label:22}" + " ".join(marks))
         n = {r: sum(1 for (_, l), (got, _) in results.items() if l == look and got == r) for r in MARK}
         lines.append(f"  {n['pass']} pass, {n['fail']} fail, {n['skip']} skipped")
     lines.append("each column: mouse, keys, menu, as the contract lists them")

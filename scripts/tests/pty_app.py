@@ -304,12 +304,15 @@ class App:
         return self.frame(label, y0)
 
     def button(self, title: str, name: str, y0=2):
-        """The cell of a window's - + X ("min", "max", "close") on its title line. Panes have none,
-        and the session's window has no X."""
+        """The cell of a window's - + X ("min", "max", "close") on its title line. A box of the session's window has
+        its X alone on its label's line; the session's window has none (but while its one box is on its title line:
+        that box's)."""
         x, y, w, _h = self.window(title, y0) or self.frame(title, y0)
         s = "".join(self.cell(k, y) or "\0" for k in range(x, x + w))
         close = "x" if self.icons == "ascii" else "✕"
         found = [m.start() for m in re.finditer(BUTTONS + f"  {close} ", s)] or [m.start() for m in re.finditer(BUTTONS + " ", s)]
+        if not found and name == "close" and (alone := [m.start() for m in re.finditer(f" {close} ", s)]):
+            return x + alone[-1] + 1, y
         j = found[-1] if found else -1
         if j < 0 or name == "close" and s[j + 6:j + 7] != close:
             raise AssertionError(f"{title} has no {name} button")

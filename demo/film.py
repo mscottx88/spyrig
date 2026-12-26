@@ -30,7 +30,7 @@ OUT = DEMO / "film"
 MANIFEST = DEMO / "av" / "clips" / "manifest.json"          # av/narrate.mjs: {id: seconds}
 TAIL = 1.0                                                   # LEAD (scripts/mix.py) and a breath after the last word
 TYPE = 0.17                                                  # between typed letters
-LABEL = {"next": "Tab", "enter": "Enter", "esc": "Esc", "up": "↑", "down": "↓", "left": "←", "right": "→", " ": "Space", "ctrl_left": "Ctrl+←", "ctrl_up": "Ctrl+↑", "f10": "F10"}
+LABEL = {"next": "Tab", "prev": "Shift+Tab", "enter": "Enter", "esc": "Esc", "up": "↑", "down": "↓", "left": "←", "right": "→", " ": "Space", "ctrl_left": "Ctrl+←", "ctrl_up": "Ctrl+↑", "f10": "F10"}
 
 SCENES = [
     ("intro", "", 5.0, []),
@@ -38,7 +38,7 @@ SCENES = [
     ("select", "Pick a box with Tab, the arrows or a click", 4.0, [(1.0, "next"), (1.8, "next"), (3.2, ("click", "e2e")), (4.4, ("click", "redis"))]),
     ("zoom", "Zoom into one process", 10.0, [(0.8, "enter"), (3.0, "up"), (3.4, "up"), (3.8, "up"), (4.2, "up"),
                                              (4.8, ("world", "wide")), (5.0, "end"), (5.4, "next"), (6.0, "u"),
-                                             (6.8, "right"), (7.4, "right"), (8.6, "u"), (9.2, "next")]),
+                                             (6.8, "right"), (7.4, "right"), (8.6, "u"), (9.2, "prev")]),
     ("tree", "The process tree", 6.0, [(0.3, "esc"), (1.2, "v"), (3.0, "down"), (3.8, "down"), (4.8, "down")]),
     # a drill-in shows the process beside the tree, in the boxes' place; Esc brings the boxes back
     ("tree-drill", "A process beside the tree", 9.0, [(2.4, "enter"), (4.4, "up"), (4.8, "up"), (7.4, "esc")]),
@@ -64,8 +64,8 @@ SCENES = [
     ("windows", "Every box is a pane; the menus hold every command", 10.5,
      [(0.6, "W"), (1.6, "v"), (3.0, "z"), (3.6, "ctrl_left"), (4.6, "ctrl_up"), (5.4, "right"), (5.8, "right"), (6.2, "down"),
       (7.0, "z"), (7.2, "z"), (7.4, "z"), (7.6, "z"), (7.8, "z"), (8.1, "esc"), (8.6, "f10"), (9.4, "right"), (10.2, "esc")]),
-    # (Messages: rise, the default): W w says the session's window stays
-    ("messages", "What a key did rises and fades", 5.0, [(0.8, "W"), (1.6, "w"), (2.2, "esc")]),
+    # (Messages: rise, the default): W w closes the box with the keys, z takes it back
+    ("messages", "What a key did rises and fades", 5.0, [(0.8, "W"), (1.6, "w"), (3.2, "z"), (4.0, "esc")]),
     ("help", "Help, on any screen", 4.5, [(0.6, "?"), (2.0, "next"), (3.0, "next")]),
     ("record", "Record the screen", 6.0, [(0.0, "esc"), (1.2, "R"), (4.6, "R")]),
     ("saver", "The screensaver", 7.0, [(0.8, "Z")]),

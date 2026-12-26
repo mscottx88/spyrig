@@ -302,8 +302,10 @@ class MotionMixin:
         def paint(w, h):
             P = motion_fx.perimeter(w, h)
             head = an.comet_head(key, P, rate_of)
+            letters = motion_fx.comet_letters(P, head, pal, letter)
+            paint.lit = (w, h, letters)   # (kept: a window's title line drawn over this top line lights them too)
             return (motion_fx.comet_cells(P, head, pal, border, bright, self.under(grad, P), cached=FRAME_CACHE_ON),
-                    motion_fx.comet_letters(P, head, pal, letter))
+                    letters)
         return paint
 
     def active_window(self) -> str:

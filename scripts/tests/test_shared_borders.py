@@ -682,10 +682,10 @@ class TearOff(unittest.TestCase):
         self.assertEqual((dash.__dict__.get("_parts"), "b2" in dash.shut(), "b2" in dash._rects), ({}, True, False))
         dash.show_pane("b2"); draw(dash)                                         # the window list brings it back
         self.assertIn("b2", dash._rects)
-        one = {"main": dash._ns["main"]}                                         # the last box stays
+        one = {"main": dash._ns["main"]}                                         # the last box goes too
         dash.nodes = lambda: one; dash._ns = one; draw(dash)
-        self.assertFalse(dash.tear_off("main", ("float",), [10, 5, 40, 10], dash.pane_undo()))
-        self.assertEqual(dash.flash_text(), "the last one stays")
+        self.assertTrue(dash.tear_off("main", ("float",), [10, 5, 40, 10], dash.pane_undo()))
+        self.assertIn("session/main", (dash.__dict__.get("_parts") or {}))
 
 
 class Windows(unittest.TestCase):

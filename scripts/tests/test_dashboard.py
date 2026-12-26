@@ -187,11 +187,14 @@ class Helpers(unittest.TestCase):
         drawn = con.render_lines(dash.info_panel(w, h), con.options.update(width=w, height=h))
         return drawn, ["".join(s.text for s in line) for line in drawn]
 
-    def _details(self, dash, **kw) -> str:
-        """The details pane's text alone (the list's rows show each task's last output line too)."""
-        _, texts = self._info_text(dash, **kw)
-        at = next(n for n, t in enumerate(texts) if " details " in t)
-        return "\n".join(texts[at:])
+    def _details(self, dash, w=100, h=26) -> str:
+        """The details pane's text alone (info:details, a window of its own docked under the list; the list's rows show
+        each task's last output line too)."""
+        from rich.console import Console
+        self._info_text(dash, w)                   # (the list drawn first: the rows the details read)
+        con = Console(width=w, height=h, file=io.StringIO(), color_system="truecolor")
+        drawn = con.render_lines(dash.details_panel(w, h), con.options.update(width=w, height=h))
+        return "\n".join("".join(s.text for s in line) for line in drawn)
 
     def test_info_details_show_the_selected_task_in_place(self):
         """Selecting
@@ -230,7 +233,7 @@ class Helpers(unittest.TestCase):
         self.assertEqual(dash.info["dback"], 2)                      # up goes back in its output
         dash.key("end"); self.assertEqual(dash.info["dback"], 0)
         self.assertEqual(dash.info["i"], 2)                          # the selection stays
-        dash.key("next")                                             # Tab: back to the list
+        dash.key("esc")                                              # Esc: back to the list (Tab: the next window)
         self.assertEqual((dash.info["focus"], dash.info["i"]), ("list", 2))
         dash.key("down")                                             # the monitor: its expiry and events
         text = self._details(dash)
@@ -241,7 +244,7 @@ class Helpers(unittest.TestCase):
 
     def test_the_details_output_scrolls_with_the_keys_when_focused(self):
         dash = self._info_dash()
-        dash.info["focus"] = "details"
+        dash.info_keys_to("details")
         for _ in range(30):
             dash.key("up")
         text = self._details(dash)
@@ -255,6 +258,7 @@ class Helpers(unittest.TestCase):
         dash.bg_rows = lambda now: []
         dash.info_lines = lambda now: [Text(f"row {i}") for i in range(50)]   # the keys scroll, as before
         dash.key("i"); dash.key("i")                                 # reopened: its rows are read again
+        dash._info_heads = {}                                        # (the stand-in lists no section heading)
         dash.key("down"); dash.key("down")
         self.assertEqual(dash.info["top"], 2)
 
@@ -303,7 +307,8 @@ class Helpers(unittest.TestCase):
                 row = next(n for n, t in enumerate(texts) if " b1 " in t)
                 self.assertTrue(any(s.style and s.style.reverse for s in drawn[row]))   # the selection shows
                 tops = [t for t in texts if t.startswith(getattr(d.box, d.THEMES[theme]["box"]).top_left)]
-                self.assertTrue(any(" info " in t for t in tops) and any(" details " in t for t in tops), texts)
+                self.assertTrue(any(" info " in t for t in tops), texts)    # (the details: a window of their own)
+                self.assertIn(" details ", self._details(dash).splitlines()[0])
                 for line in drawn:                                       # solid themes: no truecolor anywhere
                     for s in line:
                         if theme in ("mono", "terminal") and s.style and s.style.color:
@@ -341,13 +346,17 @@ class Helpers(unittest.TestCase):
         dash.key("?"); self.assertTrue(dash.help)
         dash.key("esc"); self.assertFalse(dash.help); self.assertEqual(shown(dash), "zoom")
 
-    def test_tab_wraps_in_the_session_picker(self):
+    def test_tab_steps_the_session_picker_and_hands_on_at_its_ends(self):
         dash = d.Dashboard.__new__(d.Dashboard)
-        dash.picker = {"rows": [{"tasks": 1}, {"tasks": 2}, {"tasks": 3}], "i": 2}
+        dash.picker = {"rows": [{"tasks": 1}, {"tasks": 2}, {"tasks": 3}], "i": 0}
         dash.preview_session = lambda tasks: None   # rows without a session behind them: nothing to preview
-        dash.key("next"); self.assertEqual(dash.picker["i"], 0)
-        dash.key("prev"); self.assertEqual(dash.picker["i"], 2)
+        dash.key("next"); self.assertEqual(dash.picker["i"], 1)
+        dash.key("next"); self.assertEqual(dash.picker["i"], 2)
         dash.key("down"); self.assertEqual(dash.picker["i"], 2)
+        self.assertTrue(dash.tab_passes("picker", "next"))           # past the last row: on to the next window
+        self.assertFalse(dash.tab_passes("picker", "prev"))
+        dash.key("prev"); dash.key("prev"); self.assertEqual(dash.picker["i"], 0)
+        self.assertTrue(dash.tab_passes("picker", "prev"))
 
     def test_the_picker_highlight_lights_the_session_as_one_run(self):
         """screenshot: the chosen session was lit cell by cell, with gaps between the columns; then
@@ -525,7 +534,7 @@ class Helpers(unittest.TestCase):
         dash.key("down"); self.assertEqual((proc_z(dash)["cursor"], proc_z(dash)["follow"]), (9, True))    # last line: follow again
         dash.key("up")
         dash.key("next"); dash.key("down"); self.assertEqual((proc_z(dash)["focus"], proc_z(dash)["dscroll"]), ("detail", 1))
-        dash.key("next"); dash.key("end"); self.assertTrue(proc_z(dash)["follow"])
+        dash.key("esc"); dash.key("end"); self.assertTrue(proc_z(dash)["follow"])   # (Esc: back; Tab: the next window)
 
     def test_zoom_parked_cursor_stays_on_its_line_as_old_lines_are_trimmed(self):
         dash = d.Dashboard.__new__(d.Dashboard)
@@ -1039,8 +1048,10 @@ class Settings(unittest.TestCase):
         for _ in range(len(d.SETTINGS) + 2):
             dash.key("down")
         self.assertEqual(dash.settings["i"], len(d.SETTINGS) - 1)
-        dash.key("next"); self.assertEqual(dash.settings.get("head"), d.SETTING_SECTIONS[0][0])   # Tab: section to section, wrapping
-        dash.key("prev"); self.assertEqual(dash.settings.get("head"), d.SETTING_SECTIONS[-1][0])
+        self.assertTrue(dash.settings_wraps("next"))   # Tab past the last section: on to the next window (tab_ring)
+        dash.key("prev"); self.assertEqual(dash.settings.get("head"), d.SETTING_SECTIONS[-1][0])   # Shift+Tab: its heading
+        dash.key("prev"); self.assertEqual(dash.settings.get("head"), d.SETTING_SECTIONS[-2][0])   # section to section
+        dash.key("next"); self.assertEqual(dash.settings.get("head"), d.SETTING_SECTIONS[-1][0])
 
     def test_right_and_left_cycle_every_row_with_wrap_and_apply_it_at_once(self):
         expect = {   # the values a right press steps through from the default, back to the start

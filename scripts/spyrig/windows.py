@@ -22,7 +22,10 @@ saves the docked ones itself.
 Windows dock into one another (windows docked together form one window with one border and
 one title line): a group is the window of its host (the first one) holding other windows, its members, laid out by a
 shared-mode panes.Grid (`groups`). A member is not a tab: it is never in a window's `panes`, so stacks, tabs and the tab
-pull-out never see it; a stack does not dock and a group is never stacked. A pane in `hosts` (the session's window)
+pull-out never see it; a stack does not dock and a group is never stacked, nor stacked onto, since its members
+would have no window while another tab is in front, but for a window whose members are all parts of its own (`home`:
+info with its details), which is one window to the user: it stacks as a tab and takes tabs, its parts going with it
+(docked while its tab is in front, hidden while another is: stackable, group_host). A pane in `hosts` (the session's window)
 hosts any group that holds it, so the group keeps its title and its place. Windows placed edge to edge (docked, tiled,
 or flowing beside a dock) share the line between them (seams()); a float never does.
 Here: the Desk's core (arranging, finding, changing, the keys, saving). Its pieces: windows_base (the sizes, buttons(),
@@ -53,8 +56,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     them. `hosts`: panes that host any group they are in (the session's window). `groups` {host: panes.Grid of its
     members, the host's included} and, after arrange(), `member_rects` {member: rect} (the hosts' too)."""
 
-    def __init__(self, fixed=(), transient=(), dialogs=(), on_change=None, keep=(), hosts=()):
+    def __init__(self, fixed=(), transient=(), dialogs=(), on_change=None, keep=(), hosts=(), closes=None, home=None):
         self.dialogs = frozenset(dialogs)
+        self.closes = closes   # (pane) -> whether a `keep` window has an X all the same (its caller says what it closes)
+        self.home = home       # (pane) -> the dialog a member is a part of (it opens docked into it), else None
         self.fixed = FIXED | frozenset(fixed)
         self.transient = transient if callable(transient) else frozenset(transient)
         self._transient, self._kept, self._hosts = _test(transient), _test(keep), _test(hosts)
@@ -143,9 +148,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.wins += [Win([p], free=list(self.floats[p]), default=True) for p in self.panes if p in self.floats and p not in held]
         for w in self.wins:
             w.tabs = [p for p in w.panes if p in here]
-            w.docked = [p for p in w.members if p in here]
             if w.tabs and w.on not in w.tabs:
                 w.on = w.tabs[0]
+            # (a stack's members are its tabs' own parts: those of the tab in front are docked, the others hidden)
+            w.docked = [p for p in w.members if p in here and (len(w.panes) < 2 or self._part_of(p) == w.on)]
             if w.default:
                 w.free = list(self.floats[w.panes[0]])
         shown = self._shown()
@@ -208,7 +214,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.member_rects = {}
         for w in self.view:
             if w.docked:
-                g = self.groups[w.panes[0]]
+                g = self.groups[self.group_host(w)]
                 for n in g.panes:
                     g.panes[n] = panes.least(self.mins.get(n, (MIN_W, MIN_H)))
                 self.member_rects.update(g.layout(tuple(w.rect)).panes)
@@ -232,9 +238,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     def floating_dialog(self, w: Win) -> bool:
         """A dialog alone in its window, floating (or maximized from a float): the only kind whose mouse moves are not
         undone (its moves by the keys are: move) and that forgets its place when it closes. Docked, tiled, stacked or hosting a group, it is placed (a member closed,
-        kept in the group to open there again, hosts nothing meanwhile)."""
+        kept in the group to open there again, hosts nothing meanwhile); a part of its own docked into it (`home`) does
+        not count."""
         return len(w.panes) == 1 and w.panes[0] in self.dialogs and w.dock is None \
-            and not [m for m in w.members if m in self.panes]
+            and not [m for m in w.members if m in self.panes and (self.home is None or self.home(m) != w.panes[0])]
 
     def is_transient(self, pane) -> bool:
         return pane in self.dialogs or self._transient(pane)
@@ -246,8 +253,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     def closable(self, w: Win) -> bool:
         """Whether a window has an X: not a `keep` one (the session's), unless it shows a member there: the group's X
         closes the member with the keys, never the session's window (window contract D6). Alone, or with its members
-        given way in a small terminal, it has none (D1)."""
-        return not self.kept(w.on) or any(m in self.member_rects for m in w.docked)
+        given way in a small terminal, it has none (D1); but while `closes` says it has one (what it closes is its
+        caller's: the session's one box on its title line)."""
+        return not self.kept(w.on) or any(m in self.member_rects for m in w.docked) or \
+            (self.closes is not None and bool(self.closes(w.on)))
 
     def is_host(self, pane) -> bool:
         """Hosts any group that holds it."""
@@ -290,6 +299,19 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         """The window that holds a pane there now (shown or minimized); a docked member's is its group's (its host's)."""
         w = next((w for w in self.wins if pane in w.tabs or pane in w.docked), None)
         return w or (self._lone.get(pane) if pane in self.panes else None)
+
+    def _part_of(self, pane) -> str | None:
+        """The window a member is a part of (`home`), None: none."""
+        return self.home(pane) if self.home is not None else None
+
+    def stackable(self, w: Win) -> bool:
+        """Whether a window stacks (as a tab, or taking tabs): one in no group, or one whose members are all parts of
+        its own tabs (`home`: they go with it)."""
+        return not w.members or all(self._part_of(m) in w.panes for m in w.members)
+
+    def group_host(self, w: Win) -> str:
+        """The host whose group a window draws: its first pane; in a stack, the tab in front (whose parts are docked)."""
+        return w.on if len(w.panes) > 1 else w.panes[0]
 
     def _win(self, pane) -> Win | None:
         """The stored window holding a pane as a tab, there or not."""
@@ -632,13 +654,14 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 v.free = self.fit([3 * (i % wrap), 2 * (i % wrap), cw, ch])
             self.wins = [v for v in self.wins if v not in order] + order
         elif k == "s":
-            wins = [v for v in wins if not v.members]               # a group is never stacked, nor stacked onto
-            if len(wins) < 2 or w not in wins:
+            wins = [v for v in wins if self.stackable(v)]           # a group is never stacked, nor stacked onto
+            if len(wins) < 2 or w not in wins:                     # (but for one of its own parts: stackable)
                 return "nothing to stack"
             self._keep(w)
             for v in self._order(wins):
                 if v is not w:
                     w.panes += v.panes
+                    w.members += [m for m in v.members if m not in w.members]
             gone = {id(v) for v in wins if v is not w}
             self.wins = [v for v in self.wins if id(v) not in gone]
         elif k == "e":
@@ -648,8 +671,11 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
             self._keep(w)
             rest = [p for p in w.tabs if p != w.on]
             w.panes = [p for p in w.panes if p not in rest]
+            parts = {p: [m for m in w.members if self._part_of(m) == p] for p in rest}   # (each tab's own parts with it)
+            w.members = [m for m in w.members if self._part_of(m) not in rest]
             at = self.wins.index(w)                                # its own window stays in front of them
-            self.wins[at:at] = [Win([p], free=self.fit([x + 4 * i, y + 2 * i, ww, hh])) for i, p in enumerate(rest, 1)]
+            self.wins[at:at] = [Win([p], free=self.fit([x + 4 * i, y + 2 * i, ww, hh]), members=parts[p])
+                                for i, p in enumerate(rest, 1)]
             self.raise_(w)
         elif k == "m":
             self._keep(w).min = True
@@ -681,6 +707,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]
+        for v in now:   # (one hosting a part of its own, `home`: its members as the step's group has them)
+            if v.members:
+                g = groups.get(v.panes[0])
+                v.members = [m for m in v.members if g is not None and m in g.panes and m not in placed]
         self._restore((back + now, closed, groups))
         self.dirty = True
         self._touch()

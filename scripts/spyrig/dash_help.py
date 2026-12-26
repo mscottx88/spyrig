@@ -12,7 +12,7 @@ from spyrig.render import FRAME_CACHE_ON, Lines
 from spyrig.keyboard import Typed, TEXT_ENTRY
 from spyrig.helptext import HELP, legend
 from spyrig.lists import (
-    follow_view, grouped_entries, grouped_stops, grouped_step, fit_keys, range_note, SCROLL_KEYS, scroll_delta)
+    follow_view, grouped_entries, grouped_stops, grouped_step, grouped_wraps, fit_keys, range_note, SCROLL_KEYS, scroll_delta)
 
 
 class HelpMixin:
@@ -59,6 +59,11 @@ class HelpMixin:
         self.help = False
         self.help_search().clear()
         TEXT_ENTRY.clear()
+
+    def help_wraps(self, k: str) -> bool:
+        """Whether Tab (Shift+Tab) would go round help's groups: the ring goes on to the next window then."""
+        return grouped_wraps(self.help_listed(), self.help_folded(), self.__dict__.get("help_at"), k,
+                             self.help_search().active)
 
     def help_key(self, k: str) -> bool:
         """Keys while help is open: it navigates like settings and info (grouped_step; the model beside KEY_SCREENS).

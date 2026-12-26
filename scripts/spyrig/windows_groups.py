@@ -88,7 +88,7 @@ class DeskGroupsMixin:
         for w in reversed(self.view):
             l, t, ww, hh = w.rect
             if l <= x < l + ww and t <= y < t + hh:
-                g = self.groups.get(w.panes[0]) if w.docked else None
+                g = self.groups.get(self.group_host(w)) if w.docked else None
                 h = g.hit(x, y) if g is not None else None
                 return h.pane if h is not None else None
         return None
@@ -435,7 +435,7 @@ class DeskGroupsMixin:
         for w in reversed(self.view):
             l, t, ww, hh = w.rect
             if l <= x < l + ww and t <= y < t + hh:
-                return w.panes[0] if w.docked else None
+                return self.group_host(w) if w.docked else None
         return None
 
     def group_press(self, x: int, y: int) -> bool:

@@ -204,6 +204,9 @@ class KeysMixin:
         if k == "?" and ov != "help":
             return self.open_help()
         if ov is not None:   # an open screen in front takes every key, q included
+            if k in ("next", "prev") and self.tab_passes(ov, k):
+                self.focus_step(back=k == "prev")   # Tab's ring: on to the next window (a grouped list at its end)
+                return True
             return self.docked_key(ov, k) if self.docked_dialog(ov) else self.screen_key(ov, k)
         if (pw := self.front_proc()) is not None and (got := self.proc_key(pw, k)) is not None:
             return got                                         # a process window's own (q closes it), else the view's
@@ -260,6 +263,28 @@ class KeysMixin:
         self.give_back(ov)
         return got
 
+    # the dialogs whose Tab is their own until it would go round their end: their groups (the grouped lists), their
+    # rows (the plain lists: list_step); every other dialog's Tab is the ring's (focus_step)
+    GROUPED_TABS = {"help": "help_wraps", "settings": "settings_wraps", "info": "info_wraps"}
+    PLAIN_TABS = ("picker", "overview", "waits")
+
+    def tab_passes(self, ov: str, k: str) -> bool:
+        """Whether Tab or Shift+Tab in dialog `ov` goes on to the next window (tab_ring) rather than within it."""
+        if ov in self.PLAIN_TABS:
+            return self.plain_wraps(ov, k)
+        wraps = self.GROUPED_TABS.get(ov)
+        return True if wraps is None else getattr(self, wraps)(k)
+
+    def plain_wraps(self, name: str, k: str) -> bool:
+        """Whether Tab (Shift+Tab) in a plain list would go round its end (list_step), its last row (first) selected:
+        it goes on to the next window instead."""
+        state = self.__dict__.get(name) or {}
+        listed = self.waits_listed(self.wait_items()) if name == "waits" else getattr(self, f"{name}_listed")()
+        if not listed:
+            return True
+        p = listed.index(state.get("i")) if state.get("i") in listed else 0
+        return p == (len(listed) - 1 if k == "next" else 0)
+
     def screen_key(self, ov: str, k) -> bool:
         """A key for an open screen."""
         return {"help": self.help_key,   # its groups fold; it scrolls when taller than the screen; Esc, q or ? close it
@@ -286,6 +311,7 @@ class KeysMixin:
             self.settings = {"i": 0}
         elif name == "info":
             self.info, self._info_rows = {"top": 0, "i": 0}, None   # its rows are read when drawn (or on a key)
+            self.info_targets()   # (now: its details open with it, details_open)
         elif name == "waits":
             self.waits = {"i": 0}
         elif name == "picker":
@@ -311,22 +337,36 @@ class KeysMixin:
         desk, p = self.desk(), self.active_pane()
         mod, way = k.split("_")
         many = self.__dict__.get("winmode") and self.many()
+        if many and (cp := self.chosen_part()) is not None:   # a part chosen in its window: that part there
+            many, p = False, cp
         if many or p in self.OVERLAYS or p == self.TREE or self.part_of(p) is not None:
             w = self.front_child() if many else p
             if mod == "ctrl":
-                if desk.step(way, w):
+                if (self.window_step(way, w) if many else desk.step(way, w)):
                     self.after_desk()
-            elif self.__dict__.get("winmode"):
+            elif self.__dict__.get("winmode") and not (desk.host_of(w) not in (None, w) and self.member_grow(w, way)):
                 desk.resize(*{"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}[way], w)
             return True
         owner = self.owner_of(p)   # (a process window's part: inside its own window, as the session's parts)
         g, before = self.grid_of(owner) if owner is not None else self.doc_grid(), self.pane_undo(owner=owner)
         if g is None or p not in g.panes:
             return True
+        if mod == "ctrl" and owner is not None and len(g.open_panes()) < 2:   # alone in its window: the window
+            w = desk.win_of(owner)
+            if way == "up" and w is not None and desk.maxed(w):
+                self.flash("maximized")
+            elif way in ("up", "down") and w is not None and desk.maxed(w) != (way == "up"):
+                self.flash(desk.command("x", owner) or "")   # maximized, or restored from filling the workspace
+            elif desk.step(way, owner):
+                pass
+            self.after_desk()
+            return True
         if mod == "shift":
             axis, by = {"left": ("row", -2), "right": ("row", 2), "up": ("col", -1), "down": ("col", 1)}[way]
             if self.__dict__.get("winmode") and g.grow(p, axis, by):
                 self.panes_changed(before)
+            elif self.__dict__.get("winmode"):   # no room in its window that way: the window is sized
+                desk.resize(*{"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}[way], self.front_child())
         elif way in ("left", "right"):
             if g.dock(p, None, way):
                 self.panes_changed(before)

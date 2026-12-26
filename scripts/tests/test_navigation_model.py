@@ -1,5 +1,6 @@
 """The navigation model, table-driven over every screen:
-the comment block beside KEY_SCREENS in helptext.py states it. Plain lists move one row and clamp, Tab wraps, Home/End
+the comment block beside KEY_SCREENS in helptext.py states it. Plain lists move one row and clamp, Tab moves a row and
+past the last one goes on to the next window, Home/End
 reach the ends, PgUp/PgDn page; q closes every open screen and quits only from the main screen; Esc steps back one
 level (a focused second pane before the screen); the wheel moves a selection where there is one; fold-all is all or
 nothing and pressing it again changes nothing; the view follows the cursor the same way on help, settings and info:
@@ -56,8 +57,8 @@ class PlainLists(Base):
             rc.draw(dash, W, H)
 
     def test_one_row_clamped_tab_wraps_home_end_and_a_page(self):
-        """↑↓ one row, clamped at the ends; Tab / Shift+Tab one row, wrapping (not the tree: its Tab moves the focus,
-        an exception); Home / End the ends; PgDn a page (the waiting list had no Home / End and no list had PgUp /
+        """↑↓ one row, clamped at the ends; Tab / Shift+Tab one row, past the last (first) on to the next window, the
+        list left open (tab_ring; not the tree: its Tab moves the focus, an exception); Home / End the ends; PgDn a page (the waiting list had no Home / End and no list had PgUp /
         PgDn before)."""
         for screen in self.SCREENS:
             with self.subTest(screen=screen):
@@ -74,8 +75,12 @@ class PlainLists(Base):
                 self.assertGreater(position(dash, screen), 0, f"{screen}: PgDn did not move")
                 self.press(dash, "pgup"); self.assertEqual(position(dash, screen), 0)
                 if screen != "tree":
-                    self.press(dash, "end", "next"); self.assertEqual(position(dash, screen), 0)   # Tab wraps
-                    self.press(dash, "prev"); self.assertEqual(position(dash, screen), n - 1)
+                    self.press(dash, "home", "next"); self.assertEqual(position(dash, screen), 1)   # Tab: a row
+                    self.press(dash, "prev"); self.assertEqual(position(dash, screen), 0)
+                    self.press(dash, "end", "next")                                                 # past the last:
+                    self.assertEqual(position(dash, screen), n - 1)                                 # the next window
+                    self.assertNotEqual(dash.front_window(), screen)
+                    self.assertIsNotNone(getattr(dash, screen), f"{screen}: Tab closed it")
 
     def test_the_wheel_moves_the_selection_one_row(self):
         """A list's wheel moves its selection (info's tasks scrolled the list without moving it before)."""
@@ -118,7 +123,7 @@ class EveryScreen(Base):
         dash.key("esc"); self.assertEqual(dash.proc_windows(), [])
 
         dash = opened("info")
-        dash.info["focus"] = "details"
+        dash.info_keys_to("details")
         rc.draw(dash, W, H)
         dash.key("esc"); self.assertEqual((dash.overlay_name(), dash.info.get("focus")), ("info", "list"))
         dash.key("esc"); self.assertIsNone(dash.overlay_name())

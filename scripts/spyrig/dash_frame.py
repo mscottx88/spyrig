@@ -256,8 +256,12 @@ class FrameMixin:
             wins.append({**w, "rect": list(win.rect) if win is not None and win in desk.view else None})
         panes = [{"pane": r["on"], "state": r["state"], "member": r.get("member"), "doc": bool(r.get("doc")),
                   "rect": list(rects[r["on"]]) if r["on"] in rects else None} for r in self.window_rows(desk)]
+        parts = [{"pane": r["on"], "state": r["state"], "home": wid, "member": None,   # a process window's parts at
+                  "rect": list(rects[r["on"]]) if r["on"] in rects and r["state"] not in ("closed", "min") else None}
+                 for wid in (self.proc_windows() if self.__dict__.get("_procs") else [])   # home ("home": that window)
+                 for r in self.proc_part_rows(wid)]
         return {"keys": self.active_pane(), "front": self.front_window(), "ws": list(self.__dict__.get("_ws") or ()),
-                "windows": wins, "panes": panes}
+                "windows": wins, "panes": panes, "parts": parts}
 
     def write_state(self, path: str) -> None:
         """Write window_state() to `path` when it differs from the last one written (whole: a reader never sees half)."""

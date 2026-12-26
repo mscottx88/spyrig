@@ -136,7 +136,7 @@ class StateReport(unittest.TestCase):
             with unittest.mock.patch.object(d, "STATE_FILE", path):
                 dash.render(160, 45, fresh=False)
                 got = json.loads(Path(path).read_text())
-                self.assertEqual(set(got), {"keys", "front", "ws", "windows", "panes"})
+                self.assertEqual(set(got), {"keys", "front", "ws", "windows", "panes", "parts"})
                 self.assertEqual([w["on"] for w in got["windows"]], ["session"])
                 self.assertEqual(got["windows"][0]["rect"][2], 160)
                 os.remove(path)

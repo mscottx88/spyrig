@@ -117,7 +117,8 @@ class Docked(unittest.TestCase):
                 draw(dash)
                 self.assertTrue(dash.docked_dialog(name))
                 dash.key("esc"); draw(dash)
-                self.assertEqual((dash.open_overlays(), dash.front_window()), ([name], ""))
+                shown_ = [name, d.Dashboard.DETAILS] if name == "info" else [name]   # (info's details: its part)
+                self.assertEqual((dash.open_overlays(), dash.front_window()), (shown_, ""))
                 dash.key(key); draw(dash)                                   # its key brings it to the front
                 self.assertEqual(dash.front_window(), name)
                 self.assertTrue(dash.key(opener)); draw(dash)               # q or its key: closed
@@ -187,7 +188,7 @@ class Docked(unittest.TestCase):
         dash.desk().step("right", "info"); dash.desk().cancel(); draw(dash)
         dash.info_open("b2")
         self.assertEqual((shown(dash), dash.sel, dash.open_overlays(), dash.front_window()),
-                         ("zoom", "b2", ["info"], dash.proc_wid("b2")))   # its process window in front (redesign phase 2)
+                         ("zoom", "b2", ["info", dash.DETAILS], dash.proc_wid("b2")))   # its process window in front (redesign phase 2)
 
 
 class Arrows(unittest.TestCase):

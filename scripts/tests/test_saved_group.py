@@ -161,11 +161,13 @@ class Saved(Base):
         dash.show_pane("b2"); draw(dash)
         self.assertEqual((dash.desk().win_of(dash.DOC).min, dash.sel), (False, "b2"))
 
-    def test_the_last_box_stays_home_and_restored_windows_fit_the_screen(self):
+    def test_every_saved_box_window_opens_and_restored_windows_fit_the_screen(self):
         order = list(self.start(windows_={}).order)
         dash = self.start(windows_={"group": {"parts": {p: {"edge": list(windows.LEFT)} for p in order}}})
-        self.assertEqual(len(dash.part_windows()), len(order) - 1)
-        self.assertEqual(len([p for p in dash.order if dash.part_window(p) is None]), 1)
+        self.assertEqual(len(dash.part_windows()), len(order))           # the last box too: no box stays home
+        self.assertEqual([p for p in dash.order if dash.part_window(p) is None], [])
+        draw(dash)
+        self.assertEqual(list(dash.doc_grid().panes), [dash.NO_BOX])     # (the session's window says so)
         wid = f"proc:{dash.tasks.parent.name}:main"
         dash = self.start(windows_={"group": {"parts": {"b2": {"edge": list(windows.LEFT)}}, "procs": {wid: {"max": True}}}})
         w, h = 160 * 4 // 5, 40 * 4 // 5                                   # (four fifths of the workspace, not of 80x24)

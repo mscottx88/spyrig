@@ -43,11 +43,10 @@ class GridMixin:
                               min(r.age for r in reported), lines))
         self._boxes = {b.id: b for b in boxes}
         self.order = [b.id for b in boxes if b.id not in self.shut()]
-        if not self.order:   # what was open has ended: never an empty grid
-            self.shut().pop(boxes[0].id, None)
-            self.order = [boxes[0].id]
-        if self.sel not in self.order and not (self.__dict__.get("sidebar") and self.sel in ns):   # (the sidebar lists
-            self.sel = self.order[0]                                                          # processes with no box)
+        # (every box closed: none in the grid, and the session's window says so, NO_BOX; the window list brings one
+        # back. Every box closed is a box closed as any other, the last one too)
+        if self.order and self.sel not in self.order and not (self.__dict__.get("sidebar") and self.sel in ns):
+            self.sel = self.order[0]                    # (the sidebar lists processes with no box)
 
 
 

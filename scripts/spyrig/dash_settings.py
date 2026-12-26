@@ -21,7 +21,7 @@ from spyrig.prefs import (
 from spyrig.render import text_sig
 from spyrig.keyboard import Typed, TEXT_ENTRY
 from spyrig.helptext import SETTINGS, SETTING_FLAG, SETTING_SECTIONS, SETTING_SECTION, SETTINGS_DESC_LINES
-from spyrig.lists import follow_view, grouped_entries, grouped_stops, grouped_step, fit_keys, range_note, Search
+from spyrig.lists import follow_view, grouped_entries, grouped_stops, grouped_step, grouped_wraps, fit_keys, range_note, Search
 
 
 class SettingsMixin:
@@ -218,6 +218,13 @@ class SettingsMixin:
     def settings_searching(self) -> bool:
         s = self.settings_search()
         return s is not None and s.active
+
+    def settings_wraps(self, k: str) -> bool:
+        """Whether Tab (Shift+Tab) would go round the settings' sections: the ring goes on to the next window then."""
+        st, searching = self.settings, self.settings_searching()
+        cur = ("head", st["head"]) if st.get("head") and not searching else ("row", st.get("i", 0))
+        return grouped_wraps(self.settings_groups(self.settings_rows()), self.__dict__.setdefault("_set_fold", set()),
+                             cur, k, searching)
 
     def settings_key(self, k: str) -> bool:
         st = self.settings

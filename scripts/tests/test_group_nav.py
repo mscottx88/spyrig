@@ -188,7 +188,8 @@ class GroupNav(unittest.TestCase):
                 with self.subTest(screen=screen, folded=name):
                     dash = open_screen(screen)
                     frame(dash, screen)
-                    for _ in range(20):                       # Tab to the group's heading, then fold it
+                    self.press(dash, screen, "home", "prev")   # the first group's heading (Tab past the last group
+                    for _ in range(20):                       # goes on to the next window); Tab to the group's, then fold it
                         if cursor(dash, screen) == name:
                             break
                         self.press(dash, screen, "next")
@@ -343,7 +344,8 @@ class OneSearch(GroupNav):
         """Info's footer said "Esc close" with a search kept, though Esc clears it first."""
         def footers(dash, screen) -> str:   # the overlay's bottom border (the keys row on top is the screen's own)
             fr = frame(dash, screen)
-            return "\n".join(fr.plain(y) for y in range(fr.h) if "Esc" in fr.plain(y) and "┘" in fr.plain(y))
+            return "\n".join(fr.plain(y) for y in range(fr.h)   # (┤: info's, its details docked under it)
+                             if "Esc" in fr.plain(y) and ("┘" in fr.plain(y) or "┤" in fr.plain(y)))
 
         for screen, dash in self.each():
             frame(dash, screen)

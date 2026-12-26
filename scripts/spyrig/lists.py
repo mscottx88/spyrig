@@ -72,6 +72,24 @@ def grouped_stops(groups: list, fold: set, searching: bool = False) -> list:
 GROUPED_MOVES = ("up", "down", "home", "end", "pgup", "pgdn", "next", "prev")
 
 
+def grouped_wraps(groups: list, fold: set, cur, k: str, searching: bool = False) -> bool:
+    """Whether Tab ("next") or Shift+Tab ("prev") at `cur` would go round a grouped list's end: Tab in its last group
+    (its last match while a / search shows them), Shift+Tab on its first heading (its first match). There the windows'
+    Tab ring goes on to the next window instead (window contract C1)."""
+    if k not in ("next", "prev"):
+        return False
+    entries = grouped_entries(groups, fold, searching)
+    new = grouped_step(groups, set(fold), cur, k, 10, searching)
+    if not entries or new not in entries:
+        return True
+    group = {e: name for name, items in groups for e in items}
+    if cur not in entries:   # (as grouped_step reads it: an item of a folded group on its heading, else the first stop)
+        stops = grouped_stops(groups, fold, searching)
+        cur = ("head", group[cur]) if cur in group and ("head", group[cur]) in entries else stops[0] if stops else new
+    at, to = entries.index(cur), entries.index(new)
+    return to <= at if k == "next" else to >= at
+
+
 def grouped_step(groups: list, fold: set, cur, k: str, page: int = 10, searching: bool = False):
     """A grouped list's move (help, settings and info; the navigation model beside KEY_SCREENS), on top of list_step:
     the new cursor for key k, None for a key the screen acts on itself (help closes, settings changes a value, info
