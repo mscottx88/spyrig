@@ -77,9 +77,14 @@ class FrameMixin:
 
     def setting_value_width(self) -> int:
         """The widest value any settings row can show (its current value included: a flag's value off the list), so
-        every › sits in one column and never moves as a value changes."""
-        return max(cell_len(str(self.setting_text(k, c))) for k, *_ in SETTINGS
-                   for c in (*self.setting_choices(k), self.setting_value(k)))
+        every › sits in one column and never moves as a value changes. The choices' width is kept until what they are
+        drawn with changes (the icons, the refresh choices): open, settings asks for it several times a frame."""
+        key = (self.icon_set(), tuple(self.intervals()))
+        got = self.__dict__.get("_choices_w")
+        if got is None or got[0] != key:
+            got = self._choices_w = (key, max(cell_len(str(self.setting_text(k, c))) for k, *_ in SETTINGS
+                                              for c in self.setting_choices(k)))
+        return max(got[1], *(cell_len(str(self.setting_text(k, self.setting_value(k)))) for k, *_ in SETTINGS))
 
     def setting_value_text(self, n: int, key: str, vw: int | None = None) -> Text:
         """A settings row's `‹ value ›`, the value padded to setting_value_width (`vw`: that width, when the caller

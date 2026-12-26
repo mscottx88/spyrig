@@ -266,7 +266,7 @@ class KeysMixin:
     # the dialogs whose Tab is their own until it would go round their end: their groups (the grouped lists), their
     # rows (the plain lists: list_step); every other dialog's Tab is the ring's (focus_step)
     GROUPED_TABS = {"help": "help_wraps", "settings": "settings_wraps", "info": "info_wraps"}
-    PLAIN_TABS = ("picker", "overview", "waits")
+    PLAIN_TABS = ("picker", "overview", "waits", "timeline")
 
     def tab_passes(self, ov: str, k: str) -> bool:
         """Whether Tab or Shift+Tab in dialog `ov` goes on to the next window (tab_ring) rather than within it."""
@@ -319,7 +319,7 @@ class KeysMixin:
         elif name == "overview":
             self.overview = {"i": None, "rows": [], "at": 0.0}
         elif name == "timeline":
-            self.timeline = {"top": 0}
+            self.timeline = {"top": 0, "i": 0}
         else:
             return False
         return True
@@ -370,7 +370,7 @@ class KeysMixin:
         elif way in ("left", "right"):
             if g.dock(p, None, way):
                 self.panes_changed(before)
-            else:
+            elif not self.part_to_edge(p, way, before):
                 self.flash("there already, or no room")
         elif way == "up":
             self.flash(self.pane_op("min" if p in g.collapsed else "max", p) if g.max != p else "maximized")

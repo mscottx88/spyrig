@@ -114,7 +114,7 @@ class MenuBar:
         self.hidden: list = []             # the menus behind it
         self.bar: int | None = None        # the bar's entry marked (the menu has the keyboard), None when it is closed
         self.levels: list[Level] = []      # the drop-downs open under it
-        self.pressed: tuple | None = None  # a button held since a press the menu took: (x, y, it opened a menu)
+        self.pressed: tuple | None = None  # a button held since a press the menu took: (x, y, it opened a menu or submenu)
 
     # ---------- looks ----------
     def look(self, th: dict, icons: str = "symbols", brackets: bool | None = None) -> None:
@@ -486,7 +486,9 @@ class MenuBar:
             elif ev.button != 0:
                 pass
             elif got[0] != "menu":
+                n = len(self.levels)
                 self.over(got)
+                self.pressed = (x, y, len(self.levels) > n)   # (a submenu opened: over the item on a narrow screen)
             elif got[1] == self.bar and self.levels:
                 self.close()
             else:

@@ -166,6 +166,23 @@ class Places(unittest.TestCase):
         p = Play(False); p.desk.command("c"); p.draw()
         self.assertEqual([w.rect for w in p.desk.view], [[3 * i, 2 * i, 72, 21] for i in range(5)])
 
+    def test_cascade_all_takes_groups_and_stacks_apart_in_one_undo_step(self):
+        p = Play(); d = p.desk
+        d.dock("agents", "main"); p.draw()
+        d.dock("commands", "main"); p.draw()
+        d.raise_("history"); d.raise_("tasks")
+        d.wins = [w for w in d.wins if w.panes != ["history"]]
+        d.win_of("tasks").panes.append("history"); p.draw()              # a stack of two tabs
+        steps, was = len(d.undo), [(w.on, list(w.rect), list(w.docked)) for w in d.view]
+        self.assertEqual(d.command("C", "agents"), "cascade all"); p.draw()
+        self.assertEqual(sorted((w.on, w.state) for w in d.view), sorted((n, "float") for n in NAMES))
+        self.assertEqual((d.groups, d.active, d.top().on), ({}, "agents", "agents"))
+        self.assertEqual([w.rect for w in d.view], [[3 * i, 2 * i, 72, 21] for i in range(5)])
+        self.assertEqual(len(d.undo), steps + 1)
+        d.command("z"); p.draw()
+        self.assertEqual([(w.on, list(w.rect), list(w.docked)) for w in d.view], was)
+        self.assertTrue(p.whole())
+
     def test_minimize_all_is_a_toggle(self):
         for floating in (True, False):
             p = Play(floating)
@@ -824,6 +841,29 @@ class Groups(unittest.TestCase):
         self.assertIsNot(p.win("a"), p.win("c"))
         self.assertEqual(p.win("a").docked, ["b"])
         self.assertTrue(p.whole())
+
+    def test_a_session_too_narrow_for_the_dialog_grows_to_host_it(self):
+        """Dragged off its maximized size on a 46-column screen, the session's window has no room for the dialog it is
+        dropped on: it grows to the room both need, inside the area."""
+        p = session("help", size=(46, 19)); d = p.desk
+        self.assertTrue(d.place_free("session", [19 / 46, 8 / 19, 27 / 46, 11 / 19])); p.draw()
+        frost = d.preview_dock("session", "help", None, "right")
+        self.assertIsNotNone(frost)
+        self.assertTrue(d.dock("session", "help", None, "right")); p.draw()
+        s = p.win("session")
+        self.assertEqual((s.members, s.state), (["help"], "float"))
+        self.assertGreater(s.rect[2], 27)
+        self.assertTrue(s.rect[0] >= 0 and s.rect[0] + s.rect[2] <= 46)
+        self.assertEqual(list(d.member_rects["session"]), frost)
+        self.assertFalse(p.win("help") is None or "help" not in d.member_rects)
+
+    def test_a_session_dragged_off_and_dropped_on_a_dialog_is_whole_again(self):
+        p = session("help", size=(46, 19)); d = p.desk
+        p.floats["help"] = (2, 6, 42, 6); p.draw()
+        d.press(6, 0); d.pull(7, 2); d.pull(5, 9); d.pull(3, 9)
+        self.assertEqual(d.drop(), "docked"); p.draw()
+        s = p.win("session")
+        self.assertEqual((s.members, s.state, s.rect), (["help"], "auto", [0, 0, 46, 19]))
 
     def test_a_session_dropped_on_a_dialog_hosts_the_group(self):
         p = session("help", "info"); d = p.desk

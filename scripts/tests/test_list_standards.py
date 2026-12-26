@@ -69,7 +69,7 @@ class KeysRow(Base):
         """The overview and history showed the grid's keys row, zoom's full text zoom's line keys: screen_name() had no
         case for them and KEY_SCREENS no rows."""
         for screen, name, want in (("overview", "overview", "? help · ↑↓ move · ⏎ switch"),
-                                   ("history", "timeline", "? help · ↑↓ scroll · PgUp/PgDn page"),
+                                   ("history", "timeline", "? help · ↑↓ move · ⏎ open · PgUp/PgDn page"),
                                    ("zoom-detail", "process:detail", "? help · ↑↓ scroll · / find")):
             with self.subTest(screen=screen):
                 dash = opened(screen)
@@ -86,6 +86,22 @@ class KeysRow(Base):
             self.assertIn(hint, row)
             self.assertIn(hint, foot)
         self.assertNotIn("open", foot)
+
+
+class NarrowColumns(Base):
+    """At 46 columns the columns needed least are left out, so which session a row is shows."""
+
+    def test_the_session_lists_say_which_session_each_row_is(self):
+        for screen, title in (("picker", " sessions "), ("overview", " live sessions")):
+            with self.subTest(screen=screen):
+                dash = opened(screen)
+                ids = [r["id"][:8] if screen == "picker" else r.title[:8] for r in getattr(dash, screen)["rows"]]
+                rows, _ = panel(frame(dash, 46, 24), title)
+                self.assertTrue(ids)
+                shown = [line for line in rows if any(d.SESSION_LABEL[s] in line for s in d.SESSION_LABEL)]
+                self.assertTrue(shown)
+                self.assertEqual([line for line in shown if not any(i in line for i in ids)], [])
+                self.assertIn("session", "\n".join(rows))
 
 
 class PlainLists(Base):
@@ -143,7 +159,7 @@ class Scrolling(Base):
         tl = dash.timeline
         self.assertNotEqual(tl["room"], 11)
         dash.key("pgdn"); rc.draw(dash, W, H)
-        self.assertEqual(tl["top"], tl["room"] - 1)
+        self.assertEqual(tl["i"], tl["room"] - 1)       # (its selection moves a page, as on every list)
         dash.key("end"); rc.draw(dash, W, H)
         self.assertEqual(tl["top"], tl["total"] - tl["room"])
         dash.key("home"); rc.draw(dash, W, H)

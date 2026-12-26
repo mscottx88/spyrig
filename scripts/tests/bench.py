@@ -10,6 +10,9 @@ Cases:
   progress bars, a question, Motion full) at two sizes; rendered to segments as Screen.update does.
 - frame.tree.160x45: the same fixture's animation frame with the sidebar (the tree, until redesign phase 3 its own view).
 - frame.docked.160x45: the grid frame with help open (floating until dialogs dock, then docked).
+- frame.cascadeN.160x45: the grid frame with N windows in one cascade (Cascade all), with p99 over at least 200 runs
+  beside the median: 5 (the session window, the process tree, a process window, help and settings) and 7 (history and
+  info with its details too).
 - refresh.stage.WxH: a data refresh (render(fresh=True): files read, nodes built, motion observed) of the staged
   busy-deep world (demo/stage.py), the clock moving one second each time; grid and tree (the sidebar on).
 - cold.transcript.NMB: parse a synthetic transcript of about N MB from scratch (Transcript + Usage), as a first draw
@@ -45,6 +48,19 @@ def timed(fn, runs: int, warm: int = 3) -> tuple[float, float]:
     return statistics.median(out), min(out)
 
 
+def spread(fn, runs: int, warm: int = 3) -> tuple[float, float, float]:
+    """Median, least and p99 ms of `fn` (the slowest 1 in 100 at most above it)."""
+    for _ in range(warm):
+        fn()
+    out = []
+    for _ in range(runs):
+        t = time.perf_counter()
+        fn()
+        out.append((time.perf_counter() - t) * 1000)
+    out.sort()
+    return statistics.median(out), out[0], out[max(0, -(-99 * len(out) // 100) - 1)]
+
+
 def report(name: str, med: float, low: float, runs: int, extra: str = "") -> None:
     print(f"{name:<34} {med:8.1f} ms median {low:8.1f} ms min  ({runs} runs){extra}", flush=True)
 
@@ -62,6 +78,19 @@ def case_frames(runs: int) -> None:
     dash = busy_dash()
     dash.key("?")
     report("frame.docked.160x45", *timed(lambda: segments(dash, 160, 45, False), runs), runs)
+    for keys in ("?o", "?oHi"):         # (each opened from the session window)
+        dash = busy_dash()
+        draw = lambda: segments(dash, 160, 45, False)
+        draw()
+        dash.key("v"); draw()
+        dash.open_proc(dash.order[0]); draw()
+        for k in keys:
+            dash.front("")
+            dash.key(k); draw()
+        for k in ("W", "C", "esc"):     # (window mode, Cascade all)
+            dash.key(k); draw()
+        med, low, p99 = spread(draw, max(200, runs))
+        report(f"frame.cascade{len(dash.desk().view)}.160x45", med, low, max(200, runs), f"{p99:8.1f} ms p99")
 
 
 def case_refresh(runs: int) -> None:

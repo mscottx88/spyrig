@@ -42,6 +42,7 @@ class Event:
     kind: str      # a KINDS key
     text: str      # what: a title, a command, a question
     who: str = ""  # whose: "main" or an agent's description
+    node: str = "" # the process it is about: the box id a row opens ("": none)
 
 
 def ordered(events, limit: int = LIMIT) -> list[Event]:

@@ -192,7 +192,8 @@ class DeskMixin:
         if desk is None:
             desk = self._desk = windows.Desk(dialogs=self.OVERLAYS, keep=(self.DOC,), hosts=(self.DOC,),
                                              transient=self.desk_transient, on_change=self.desk_changed,
-                                             closes=self.lone_box, home=self.part_home)
+                                             closes=self.lone_box_x, home=self.part_home)
+            desk.slim = {self.DOC: self.BOX_MIN[0]}   # (in one column of boxes)
         return desk
 
     def part_home(self, wid) -> str | None:
@@ -206,6 +207,12 @@ class DeskMixin:
             return None
         b = self.__dict__.get("_grid_alone")
         return b if b is not None and b in self.doc_panes() and self.pane_state(b) != "closed" else None
+
+    def lone_box_x(self, wid) -> bool:
+        """Whether that box's X is on the title line, for the drawing and the clicks alike: not in a window under 46
+        columns, where the session's title and the box's name need the room (W w closes the box there)."""
+        w = self.desk().win_of(wid)
+        return w is not None and w.rect[2] >= 46 and self.lone_box(wid) is not None
 
     def desk_transient(self, wid) -> bool:
         """A window this class opens and closes itself (the Desk's `transient`): a part window, a process window, the
@@ -270,7 +277,8 @@ class DeskMixin:
     def window_list(self, width: int, desk: "windows.Desk") -> Text:
         """The status bar's window list: every pane of the view with its process's state mark, then (after a │) every
         other window, the active one lit, a collapsed or minimized one after -, a maximized one after +, a closed one
-        after the X; a click shows it (list_click). Long names shorten, then the last are counted."""
+        after the X; a click shows it (list_click). Long names shorten, then the last are counted: +N, whose click opens
+        the Window menu on its list of every window (all_windows)."""
         wins = self.window_rows(desk)
         act = self.active_pane()
         # the session's panes apart from the other windows (plan 4.11)
@@ -312,7 +320,10 @@ class DeskMixin:
                     styles[sk] = st
                 t.append(f"{lead}{one_line(name, limit)} ", style=st)
             if n < len(wins):
-                t.append(f" +{len(wins) - n}", style=self.th["dim"])
+                st = Style.parse(self.th["dim"])
+                if mouse:                          # (a click: the Window menu on its list of every window)
+                    st += Style(meta={"hit": ("winmore",)}, reverse=held == ("winmore",))
+                t.append(f" +{len(wins) - n}", style=st)
             return t
 
         def cells_of(limit: int, n: int) -> int:   # build(limit, n).cell_len, without building it
@@ -409,8 +420,8 @@ class DeskMixin:
     def window_key(self, k: str) -> bool:
         """A key in window mode (W): a command (windows.COMMANDS), d docks the window with the keys into the previous
         one, u undocks, Tab the next pane or window, the arrows move it a step (Desk.move: 2 columns, 1 row, as
-        Shift+arrows size it; window mode stays on); Esc, W or q leave. False: not one of these. a c s t v o m x w e act
-        on the windows (the one with the keys), the session's alone too (the count rule of plan 4.10 had them act on its
+        Shift+arrows size it; window mode stays on); Esc, W or q leave. False: not one of these. a c C s t v o m x w e
+        act on the windows (the one with the keys), the session's alone too (the count rule of plan 4.10 had them act on its
         panes while it was alone). r resets the windows and the panes, one step; z undoes."""
         desk, p = self.desk(), self.active_pane()
         if k in ("esc", "W", "q", "Q"):
@@ -424,7 +435,7 @@ class DeskMixin:
                 self.flash(said)
         elif k in self.MOVE_STEPS:            # move: the window with the keys (a box: the session's window, as
             desk.move(*self.MOVE_STEPS[k], self.front_child())   # Shift+arrows size it); the keys stay where they are
-        elif k in ("a", "c", "s", "e", "t", "v", "o"):
+        elif k in ("a", "c", "C", "s", "e", "t", "v", "o"):
             self.flash(desk.command(k, self.front_child()))
             self.after_desk()
         elif k == "M":

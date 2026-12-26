@@ -500,9 +500,9 @@ class Waiting(SessionCase):
     def test_help_lists_the_keys(self):
         s = self.session()
         s.dash.help = True
-        # help grew past 140 rows (search, folding, info details, windows, wrapping); it scrolls there, so draw it tall
+        # help grew past 170 rows (search, folding, info details, windows, wrapping); it scrolls there, so draw it tall
         # enough to see all
-        frame = _render(s.dash.render(160, 170, fresh=False) if s.nodes() else None, 160, 170)
+        frame = _render(s.dash.render(160, 190, fresh=False) if s.nodes() else None, 160, 190)
         for part in ("Waiting on you", "jump to the next thing waiting on you", "acknowledge"):
             self.assertIn(part, frame)
 

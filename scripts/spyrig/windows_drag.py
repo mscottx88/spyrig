@@ -171,7 +171,7 @@ class DeskDragMixin:
             return "done"
         tab = self.tab_at(w, x) if g == "tab" else None
         self.drag = {"win": w, "grip": "move" if g == "tab" else g, "x": x, "y": y, "rect": list(w.base), "tab": tab,
-                     "moved": False, "before": self._snapshot()}
+                     "moved": False, "before": self._snapshot(), "win0": w, "home": (list(w.base), list(w.rect))}
         if w.free is not None and not (w.dock or w.max):           # floating: the top rows' edge waits (TOP_ROWS)
             self.drag.update(edge=y < BAR_ROWS, band=y < TOP_ROWS)
         return "grab"
@@ -235,15 +235,16 @@ class DeskDragMixin:
         column x (a drag's pointer). One already floating stays where it is."""
         if w.dock or w.max or (w.flows and w.base[2] >= self.W and w.base[3] >= self.H):
             ww, hh = (w.free or self._loose(w))[2:]
-            ww, hh = min(self.W, max(MIN_W, ww)), min(self.H, max(MIN_H, hh))
+            ww, hh = min(self.W, max(self.least_w(w), ww)), min(self.H, max(MIN_H, hh))
             w.dock, w.max, w.free = None, False, [max(0, x - ww // 2), y, ww, hh]
         else:
             w.free = list(w.base)
 
     def _loose(self, w: Win) -> list:
-        """The rect a window with no place of its own floats at: as it is, at most three fifths of the area."""
+        """The rect a window with no place of its own floats at: as it is, at most three fifths of the area (more where
+        its docked members need it: least_w)."""
         x, y, ww, hh = w.base
-        return [x, y, max(MIN_W, min(ww, self.W * 3 // 5)), max(MIN_H, min(hh, self.H * 3 // 5))]
+        return [x, y, max(self.least_w(w), min(ww, self.W * 3 // 5)), max(MIN_H, min(hh, self.H * 3 // 5))]
 
     def pull(self, x: int, y: int) -> bool:
         """The grabbed window follows the mouse; True when anything changed."""
@@ -369,6 +370,8 @@ a top band; the frame's side edges and corners still count."""
             w.dock, w.free, w.max = (was.dock, was.free, was.max) if was is not None else (None, None, False)
             self._settle()                                         # (when it hosts: the session's window stays put)
             self._touch()
+            if w is d["win0"] and w.flows and not w.max:           # back in the view's layout, which the next arrange
+                w.base, w.rect = (list(r) for r in d["home"])      # has: the room it had there, not the drag's
             if self.dock(w.on, *hover[1:], before=d["before"]):
                 return "docked"
             self._restore(d["before"])                             # refused after all: everything as it was

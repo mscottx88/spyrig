@@ -103,7 +103,8 @@ class ProcessMixin:
                        {"narrow": (0, {"col": [(lst, 11), (det, 9)]}), "wide": (110, {"col": [(lst, 11), (det, 9)]})},
                        shared=True)
         g.from_json(panes.renamed(self.saved_panes("zoom").get("panes"), {"zoom:list": lst, "zoom:detail": det}))
-        return g
+        g.open(lst)   # (saved closed while it was pulled out of its window: it is not closed in a new one, and one
+        return g      # saved pulled out is found home by open_saved_windows, which pulls it out again)
 
     def proc_rect(self) -> tuple:
         """Where a new process window floats when it is restored: centered, four fifths of the workspace, each one more

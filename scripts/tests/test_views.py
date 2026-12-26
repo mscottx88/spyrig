@@ -12,6 +12,7 @@ from rich.text import Text
 from test_attention import SessionCase, SID, AID, msg, ev, ts, PERM
 from test_dashboard import _reply, _lines
 from test_icons import xterm_width
+from test_mouse import draw, find, live, press
 
 
 def _dash(theme="phosphor", icons="symbols", **a_kw):
@@ -439,6 +440,8 @@ class Timeline(SessionCase):
         self.assertIn("agent finished", text)
         self.assertIn(d.datetime.fromtimestamp(d.epoch(ts(12))).strftime("%m-%d %H:%M"), text)   # an earlier day: date and time
         dash.key("end")
+        with unittest.mock.patch.object(dash, "lock_line", return_value=None):
+            dash.render(120, 14, fresh=False)
         self.assertGreater(dash.timeline["top"], 0)
         dash.key("o")                                                # swallowed while it is open
         self.assertIsNone(dash.settings)
@@ -446,6 +449,86 @@ class Timeline(SessionCase):
         self.assertIsNone(dash.timeline)
         dash.key("H"); dash.key("H")
         self.assertIsNone(dash.timeline)
+
+    def opened(self):
+        """History open and drawn: the dashboard, and the row of each event by its (kind, text)."""
+        s = self.build()
+        dash = s.dash
+        live(dash).lock_line = lambda *a, **k: None
+        dash.key("H")
+        lines = draw(dash, 120, 30)
+        return s, dash, {(e.kind, e.text): n for n, e in enumerate(dash._tl_events)}, lines
+
+    def row_at(self, lines, n):
+        return find(lines, lambda m: m.get("hit") == ("hist", n))
+
+    def test_a_click_selects_an_event_and_opens_nothing(self):
+        s, dash, rows, lines = self.opened()
+        self.assertEqual(dash.timeline["i"], 0)
+        n = rows["agent_start", "Implement 54-17"]
+        press(dash, lines, *self.row_at(lines, n))
+        self.assertEqual((dash.timeline["i"], dash.proc_windows()), (n, []))
+        x, y = self.row_at(draw(dash, 120, 30), n)
+        lit = [seg.text for seg in draw(dash, 120, 30)[y] if seg.style is not None and seg.style.reverse]
+        self.assertIn("Implement 54-17", "".join(lit))
+
+    def test_enter_a_double_click_and_process_zoom_open_the_events_process(self):
+        for how in ("enter", "double", "menu"):
+            with self.subTest(how):
+                s, dash, rows, lines = self.opened()
+                n = rows["agent_start", "Implement 54-17"]
+                press(dash, lines, *self.row_at(lines, n))
+                if how == "enter":
+                    dash.key("enter")
+                elif how == "double":
+                    press(dash, draw(dash, 120, 30), *self.row_at(lines, n))
+                else:
+                    dash.menu_do(("main", "z"))
+                draw(dash, 120, 30)
+                self.assertIsNone(dash.timeline)
+                self.assertEqual([dash._procs[w]["nid"] for w in dash.proc_windows()], [s.agent.stem[len("agent-"):]])
+
+    def test_letters_that_also_move_are_text_in_the_search_and_move_outside_it(self):
+        s, dash, rows, _ = self.opened()
+        last = len(rows) - 1
+        for k, want in (("j", 1), ("k", 0), ("G", last), ("<", 0)):
+            dash.timeline_key(k); draw(dash, 120, 30)
+            self.assertEqual(dash.timeline["i"], want, k)
+        dash.timeline_key("/")
+        for k in "task<Gjk":
+            dash.timeline_key(k)
+        self.assertEqual(dash.timeline["search"].q, "task<Gjk")
+
+    def test_a_row_with_no_process_says_so_and_opens_nothing(self):
+        s, dash, rows, lines = self.opened()
+        press(dash, lines, *self.row_at(lines, rows["agent_start", "Implement 54-17"]))
+        with unittest.mock.patch.object(dash, "_ns", {"main": dash._ns["main"]}), \
+                unittest.mock.patch.object(dash, "_ns_all", None, create=True):
+            dash.key("enter")
+        self.assertEqual(dash._flash[0], "this event's process is no longer listed")
+        self.assertIsNotNone(dash.timeline)
+        self.assertEqual(dash.proc_windows(), [])
+
+    def test_a_selection_stays_on_its_event_as_new_ones_come_in(self):
+        s, dash, rows, _ = self.opened()
+        dash.key("down"); dash.key("down"); draw(dash, 120, 30)
+        held = dash._tl_events[dash.timeline["i"]]
+        real = dash.timeline_events
+        dash.timeline_events = lambda now: [tl.Event(now, "question", "a new one", "main", "main"), *real(now)]
+        dash._tl_cache = None
+        draw(dash, 120, 30)
+        self.assertEqual((dash.timeline["i"], dash._tl_events[3].text), (3, held.text))
+        dash.key("home"); dash._tl_cache = None; draw(dash, 120, 30)
+        self.assertEqual(dash.timeline["i"], 0)
+
+    def test_docked_it_stays_open_behind_the_process(self):
+        s, dash, rows, lines = self.opened()
+        press(dash, lines, *self.row_at(lines, rows["agent_start", "Implement 54-17"]))
+        for k in ("W", "d", "esc", "enter"):
+            dash.key(k)
+        draw(dash, 120, 30)
+        self.assertIsNotNone(dash.timeline)
+        self.assertEqual(len(dash.proc_windows()), 1)
 
     def test_overlay_lines_fit_the_frame_in_every_icon_set(self):
         s = self.build()

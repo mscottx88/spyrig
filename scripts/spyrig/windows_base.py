@@ -26,8 +26,8 @@ STEPS = {(None, "left"): "L", (None, "right"): "R", (None, "up"): "max", (None, 
          ("TL", "down"): "L", ("BL", "up"): "L", ("TR", "down"): "R", ("BR", "up"): "R",
          ("TL", "right"): "TR", ("TR", "left"): "TL", ("BL", "right"): "BR", ("BR", "left"): "BL",
          ("TL", "up"): "max", ("TR", "up"): "max", ("BL", "down"): "min", ("BR", "down"): "min"}
-COMMANDS = [("a", "layouts"), ("t", "tile"), ("v", "columns"), ("o", "rows"), ("c", "cascade"), ("s", "stack"),
-            ("e", "unstack"), ("m", "minimize"), ("x", "maximize"), ("w", "close"), ("M", "minimize all"), ("z", "undo"),
+COMMANDS = [("a", "layouts"), ("t", "tile"), ("v", "columns"), ("o", "rows"), ("c", "cascade"), ("C", "cascade all"),
+            ("s", "stack"), ("e", "unstack"), ("m", "minimize"), ("x", "maximize"), ("w", "close"), ("M", "minimize all"), ("z", "undo"),
             ("r", "reset")]
 FIXED = frozenset(("main", "tree", "deploys", "header",
                    "help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview"))

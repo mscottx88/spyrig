@@ -453,7 +453,7 @@ class PanesMixin:
         """The panes as an undo step had them (a part torn off: the part windows as they were too)."""
         was, page, data, shut, *both = step
         if both:                              # a part torn off, or W r: the part windows as they were
-            self._parts, self._part_rects = dict(both[0][0]), dict(both[0][1])
+            self._parts, self._part_rects, self._part_shut = (dict(v) for v in both[0])
         for wid, js in (both[1] if len(both) > 1 else {}).items():   # W r: the process windows' parts too
             if (pg := self.grid_of(wid)) is not None:
                 pg.from_json(js)
@@ -497,6 +497,7 @@ class PanesMixin:
         else:
             said = "closed"
             if owner == self.DOC:   # the last box too: the session's window then says it has none (NO_BOX)
+                self.part_place_gone(p)
                 self.shut()[p] = None
             else:
                 did = g.close(p)
@@ -526,8 +527,7 @@ class PanesMixin:
         if k == "r":
             procs = {wid: r["grid"] for wid, r in (self.__dict__.get("_procs") or {}).items()}
             # the part windows and the process windows' parts as they were: one undo step with the boxes
-            before = (*before, (dict(self.__dict__.get("_parts") or {}), dict(self.__dict__.get("_part_rects") or {})),
-                      {wid: pg.to_json() for wid, pg in procs.items()})
+            before = (*before, self.parts_now(), {wid: pg.to_json() for wid, pg in procs.items()})
             g.reset()
             for wid, pg in procs.items():   # each process window's parts as a new one has them (the split saved for
                 pg.reset(all=True)           # the next one too)
@@ -536,6 +536,7 @@ class PanesMixin:
             if isinstance(getattr(a, "windows", None), dict) and a.windows.get("sidebar"):
                 a.windows = {**a.windows, "sidebar": {}}
             self.shut().clear()
+            self._part_shut = {}
             for wid in list(self.__dict__.get("_parts") or {}):   # every part torn off goes home (plan 4.10); z brings
                 self.close_part(wid, home=True)                   # the windows back
         else:
@@ -733,6 +734,12 @@ class PanesMixin:
                 self._parked.discard(wid)
                 self.__dict__.setdefault("_show", []).append(wid)   # (back in the Desk's panes at the next frame)
             self.desk().activate(wid)               # torn off: its window, in front
+            self.focus_pane(wid)
+            return
+        if p in (self.__dict__.get("_part_shut") or {}) and p in self.shut():   # closed as a window of its own: open
+            before = (*self.pane_undo(), self.parts_now())                         # again there, in front
+            wid = self.part_back(p)
+            self.panes_changed(before)
             self.focus_pane(wid)
             return
         sw = self.desk().win_of(self.DOC)

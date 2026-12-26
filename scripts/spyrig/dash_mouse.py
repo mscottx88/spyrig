@@ -166,9 +166,9 @@ class MouseMixin:
     # pointer is over it}. Rows, boxes and lines act on the press.
     def button_at(self, ev: "Mouse") -> tuple | None:
         """The button at an event: ("quit",), ("key", key) a hint, ("frame", "min" | "max"), ("win", pane) of the window
-        list, or ("pane", "min" | "max" | "close", pane) of a window, a dialog or a pane."""
+        list, ("winmore",) its +N, or ("pane", "min" | "max" | "close", pane) of a window, a dialog or a pane."""
         target = (ev.hit or {}).get("hit")
-        if target and target[0] in ("quit", "key", "frame", "win", "pclose"):   # (pclose: a box's X, box_close)
+        if target and target[0] in ("quit", "key", "frame", "win", "winmore", "pclose"):   # (pclose: a box's X, box_close)
             return tuple(target)
         at, desk = self.on_desk(ev), self.desk()
         over = desk.hit(*at) if at is not None and not desk.fly and not desk.assist else None
@@ -201,6 +201,8 @@ class MouseMixin:
                 self.desk().command("M")
         elif kind == "win":                        # the status bar's window list
             self.list_click(arg[0])
+        elif kind == "winmore":                    # its +N, the windows with no room there: the menu that lists them all
+            self.all_windows()
         elif kind == "pclose":                     # a box's X on its label's line: the box closes
             self.close_pane(arg[0])
         elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home,
@@ -436,7 +438,7 @@ class MouseMixin:
     # what scroll_to changes
     BAR_STATE = {"tree": ("_tree_top", "sel"), "help": ("help_top", "help_at", "help_cur", "_help_free"),
                  "settings": ("top", "i", "head"), "info": ("top", "i", "head", "dback"), "waits": ("top", "i"),
-                 "picker": ("top", "i"), "overview": ("top", "i"), "timeline": ("top",), "viewer": ("top", "follow"),
+                 "picker": ("top", "i"), "overview": ("top", "i"), "timeline": ("top", "i", "held"), "viewer": ("top", "follow"),
                  "zoom": ("top", "cursor", "follow", "dscroll"), "text": ("dscroll",), "htext": ("dx",), "hviewer": ("dx",)}
 
     def bar_state(self, pane: tuple) -> list[tuple]:
@@ -501,8 +503,6 @@ class MouseMixin:
             return
         elif kind == "viewer":
             self.viewer_scroll(first - was)
-        elif kind == "timeline":
-            self.timeline["top"] = first
         elif kind == "settings":
             st = self.settings
             st["top"] = first
@@ -522,13 +522,15 @@ class MouseMixin:
             at = heads.get(v.get("head")) if v.get("head") else rows[v["i"]][0] if v.get("i", 0) < len(rows) else None
             if (e := nearest(stops, at)) is not None:
                 v.update({"head": e[1]} if e[0] == "head" else {"i": e[1], "head": None, "dback": 0})
-        else:   # a plain list: the waits, the session list, the overview
+        else:   # a plain list: the waits, the session list, the overview, history
             v = getattr(self, kind)
             listed = self.waits_listed(self.wait_items()) if kind == "waits" else getattr(self, kind + "_listed")()
             v["top"] = first
             if listed:
                 p = kept(listed.index(v["i"]) if v["i"] in listed else 0)
                 v["i"] = listed[max(0, min(p, len(listed) - 1))]
+                if kind == "timeline":
+                    self.timeline_hold(v["i"])
                 if kind == "picker":   # a move previews the session, as with ↑ / ↓
                     self.preview_session(v["rows"][v["i"]]["tasks"])
 
@@ -576,6 +578,10 @@ class MouseMixin:
             self.overview["i"] = arg
             if double:
                 return self.overview_key("enter")
+        elif ov == "timeline" and kind == "hist":   # a click selects an event, a double-click opens its process
+            self.timeline_hold(arg)
+            if double:                              # (docked, it stays open behind it: docked_key)
+                return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.timeline_key("enter")
         return True
 
     def clicked_line(self, nid: str, y: int, hit: dict) -> int | None:
@@ -636,9 +642,8 @@ class MouseMixin:
             self.info["dback"] = max(0, self.info.get("dback", 0) - step * WHEEL_LINES)
         elif ov == "info" and self.__dict__.get("_info_nav"):   # a list: the wheel moves the selection, as ↑ / ↓ do
             return self.info_key("down" if step > 0 else "up")
-        elif ov in ("info", "timeline"):
-            v = getattr(self, ov)
-            v["top"] = max(0, v["top"] + step * WHEEL_LINES)
+        elif ov == "info":
+            self.info["top"] = max(0, self.info["top"] + step * WHEEL_LINES)
         elif ov is not None:
             return self.screen_key(ov, "down" if step > 0 else "up")
         elif (wid := self.proc_of(self.wheel_proc(hit))) is not None:   # a process window's part under the pointer

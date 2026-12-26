@@ -46,9 +46,7 @@ class MenusMixin:
         else:
             got = bar.handle(ev)
         if bar.active:
-            self.end_search_typing()
-            TEXT_ENTRY.set()
-            self._menu_typing = True
+            self.menu_opened()
         elif self.__dict__.pop("_menu_typing", False):
             TEXT_ENTRY.clear()
         if isinstance(got, menus.Item):
@@ -56,6 +54,22 @@ class MenusMixin:
         if got is None and str(ev).startswith("alt_") and not bar.active:   # no menu's: Esc and a letter, as it came
             return self.take_key("esc") and self.take_key(KEYS.get(ev[4:].encode(), ev[4:]))
         return True if got is not None else None
+
+    def menu_opened(self) -> None:
+        """An open menu has every key: letters arrive as letters (TEXT_ENTRY) until it closes."""
+        self.end_search_typing()
+        TEXT_ENTRY.set()
+        self._menu_typing = True
+
+    def all_windows(self) -> None:
+        """The Window menu open on its list of every window (the window list's +N): the first one selected, the list
+        from the menu's top row down."""
+        bar = self.menu_bar()
+        if not bar.open_title("w") or not bar.levels:
+            return
+        lv = bar.levels[-1]
+        lv.sel = lv.top = len(lv.items) - len(self.window_rows())
+        self.menu_opened()
 
     def menu_do(self, action) -> bool:
         """What a chosen item does."""
@@ -198,9 +212,9 @@ class MenusMixin:
                 for k, label in (("t", "&Tile"), ("v", "&Columns"), ("o", "R&ows"), ("r", "&Reset"))]
 
     def window_enabled(self, k: str):
-        """Whether the Window menu's command k is enabled (read when the menu opens): a c s while there is a window (the
-        session's alone too), e on a window that is a stack (critique fix 4), the rest always."""
-        if k in ("a", "c", "s"):
+        """Whether the Window menu's command k is enabled (read when the menu opens): a c C s while there is a window
+        (the session's alone too), e on a window that is a stack (critique fix 4), the rest always."""
+        if k in ("a", "c", "C", "s"):
             return self.many
         if k == "e":
             return lambda: len(getattr(self.desk().win_of(self.front_child()), "tabs", ())) >= 2
@@ -212,6 +226,6 @@ class MenusMixin:
         me = self.front_child()
         return self.active_pane() if me == self.DOC else self.chosen_part() or me
 
-    WINDOW_ITEMS = [("a", "&Layouts…"), ("t", "&Tile"), ("v", "&Columns"), ("o", "R&ows"), ("c", "Casca&de"), ("s", "&Stack"),
-                    ("e", "Unstac&k"), ("m", "&Minimize"), ("x", "Ma&ximize or restore"), ("w", "Close"),
+    WINDOW_ITEMS = [("a", "&Layouts…"), ("t", "&Tile"), ("v", "&Columns"), ("o", "R&ows"), ("c", "Casca&de"), ("C", "Cascade all"),
+                    ("s", "&Stack"), ("e", "Unstac&k"), ("m", "&Minimize"), ("x", "Ma&ximize or restore"), ("w", "Close"),
                     ("M", "Minimize all"), ("z", "Undo"), ("r", "&Reset")]

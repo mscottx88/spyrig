@@ -308,6 +308,12 @@ class App:
         its X alone on its label's line; the session's window has none (but while its one box is on its title line:
         that box's)."""
         x, y, w, _h = self.window(title, y0) or self.frame(title, y0)
+        if at := self.button_on(x, y, w, name):
+            return at
+        raise AssertionError(f"{title} has no {name} button")
+
+    def button_on(self, x: int, y: int, w: int, name: str):
+        """`button` on the title line at (x, y), w cells wide; None: it has none there."""
         s = "".join(self.cell(k, y) or "\0" for k in range(x, x + w))
         close = "x" if self.icons == "ascii" else "✕"
         found = [m.start() for m in re.finditer(BUTTONS + f"  {close} ", s)] or [m.start() for m in re.finditer(BUTTONS + " ", s)]
@@ -315,7 +321,7 @@ class App:
             return x + alone[-1] + 1, y
         j = found[-1] if found else -1
         if j < 0 or name == "close" and s[j + 6:j + 7] != close:
-            raise AssertionError(f"{title} has no {name} button")
+            return None
         return x + j + {"min": 0, "max": 3, "close": 6}[name], y
 
     def saved(self) -> dict:

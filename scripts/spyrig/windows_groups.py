@@ -120,15 +120,26 @@ class DeskGroupsMixin:
     def _min(self, pane) -> tuple:
         return panes.least(self.mins.get(pane, (MIN_W, MIN_H)))
 
+    def least_w(self, w: Win) -> int:
+        """The least width that keeps each member of a window's group that shows now on screen, the host as narrow as it
+        can be laid out (`slim`): the process tree gives way in a window under 47 columns. MIN_W for a window alone."""
+        g = self.groups.get(self.group_host(w)) if w.docked else None
+        if g is None:
+            return MIN_W
+        g = copy.copy(g)                                             # (only its minimums differ)
+        g.panes = {n: (min(m[0], self.slim.get(n, m[0])), m[1]) for n, m in g.panes.items()}
+        return min(self.W, max(MIN_W, g.need()[0]))
+
     def _alone(self, pane) -> panes.Grid:
         """The grid of a window in no group: its one leaf, which a window docking into it splits."""
         return panes.Grid({pane: self._min(pane)}, {"g": (0, panes.TILE)}, shared=True)
 
     def _plan(self, wid, onto, target, side):
         """What dock(wid, onto, target, side) would do: (the host, the window going in, its group grid as it would
-        be, the ids that go in), or None when it is refused. The window going in is `wid`, or, when `wid` is in `hosts`
-        and `onto` is not, `onto` (the session's window dropped on a dialog hosts the group: the dialog goes in on the
-        other side)."""
+        be, the ids that go in, the host window's rect), or None when it is refused. The window going in is `wid`, or,
+        when `wid` is in `hosts` and `onto` is not, `onto` (the session's window dropped on a dialog hosts the group:
+        the dialog goes in on the other side; a drag of a maximized window shrank it, so one with no room for the
+        dialog as it floats grows to what both need)."""
         w = self.win_of(wid)
         new = w is None and wid not in self.all                    # a window not opened yet (a part being torn off)
         host = self.host_of(onto) or onto
@@ -138,22 +149,31 @@ class DeskGroupsMixin:
             return None                                            # a stack never docks, nor takes one (one with a
         if not new and wid not in w.tabs and wid not in w.docked:  # tab not there now is still a stack)
             return None
-        base, going, target = host, wid if new or wid in w.docked else w.on, target
+        base, going, target, grow = host, wid if new or wid in w.docked else w.on, target, False
         if self.is_host(going) and not self.is_host(base):
             base, going, target, side = going, base, None, OPPOSITE[side]
+            grow = True
         bw = self.win_of(base)
         g = copy.deepcopy(self.groups[base]) if base in self.groups else self._alone(base)
-        g.layout(tuple(bw.rect))
+        rect = tuple(bw.rect)
+        g.layout(rect)
+        grow = grow and bw.free is not None and not (bw.max or bw.dock)
         if not new and going in self.groups and self.win_of(going) is not bw:   # a group goes in whole, its splits kept
             sub = self.groups[going]
             node, mins, shut, folded = copy.deepcopy(sub.tree()), dict(sub.panes), set(sub.closed), set(sub.collapsed)
         else:
             node, mins, shut, folded = panes.Node(going), {going: self._min(going)}, set(), set()
         if not g.insert(node, mins, target, side):
-            return None
+            if not grow:
+                return None
+            g.layout((0, 0, self.W, self.H))
+            if not g.insert(node, mins, target, side):
+                return None
+            need = g.need()
+            rect = tuple(self.fit([*rect[:2], max(rect[2], need[0]), max(rect[3], need[1])]))
         g.closed |= shut
         g.collapsed |= folded
-        return base, going, g, node.names()
+        return base, going, g, node.names(), rect
 
     def dock(self, wid, onto, target=None, side: str = "right", before: tuple | None = None) -> bool:
         """Dock a window (its shown pane `wid`, or a member of another group) into the window `onto` (or the group it is
@@ -164,7 +184,7 @@ class DeskGroupsMixin:
         plan = self._plan(wid, onto, target, side)
         if plan is None:
             return False
-        base, going, g, _ = plan
+        base, going, g, _, rect = plan
         before = before if before is not None else self._snapshot()
         self.fly = self.assist = None                              # a new arrangement: the last snap's offer is moot
         if self.host_of(going) not in (None, going):                 # a member of another group leaves it
@@ -179,6 +199,8 @@ class DeskGroupsMixin:
             self.wins.append(bw)
             self._lone.pop(base, None)
         bw.default = False
+        if tuple(rect) != tuple(bw.rect):
+            bw.free = list(rect)
         bw.members += [m for m in joining if m not in bw.members]
         self.groups[base] = g
         self.remember(before)
@@ -247,6 +269,44 @@ class DeskGroupsMixin:
         self.remember(before)
         self._touch()
         return True
+
+    def take_apart(self, wins) -> list[Win]:
+        """Every group and stack of `wins` (windows on screen, back to front) taken apart (Cascade all): each member and
+        each tab there now a window of its own, a stack's shown tab in front of the others, a member after its host.
+        A part whose home is in the same group (`home`: info's details) stays docked in its home. What is not there now
+        (closed) keeps its place. Returns the windows there are then, back to front; where they float is the caller's
+        to say. Not remembered."""
+        self.fly = self.assist = None
+        out = []
+        for v in wins:
+            if len(v.panes) > 1:
+                self._keep(v)
+                out += [*self._tabs_out(v), v]
+            else:
+                out += [v, *(self._members_out(v) if v.docked else ())]
+        self._touch()
+        return out
+
+    def _members_out(self, v: Win) -> list[Win]:
+        """The members of a group there now, out as windows of their own, in the grid's reading order (take_apart)."""
+        host, here = v.panes[0], {*v.docked, v.panes[0]}
+        rects = {m: self.own_rect(m) for m in here}
+        parts = {m: self._part_of(m) for m in v.docked if self._part_of(m) in here}
+        out = []
+        for m in [n for n in self.groups[host].tree().names() if n in v.docked]:
+            if parts.get(m) == host:
+                continue
+            self._ungroup(m)
+            if m not in parts:
+                out.append(self._keep(Win([m], free=list(v.rect))))
+        self._touch()
+        for m, home in parts.items():
+            if home != host:                                       # both came out: together again, as they sat
+                a, b = rects[home] or [0, 0, 1, 1], rects[m] or [0, 1, 1, 1]
+                ax = 0 if a[1] == b[1] else 1
+                side = ("left", "right") if ax == 0 else ("top", "bottom")
+                self.join(m, home, side[b[ax] > a[ax]], b[2 + ax] / (a[2 + ax] + b[2 + ax]))
+        return out
 
     def own_rect(self, m) -> list | None:
         """A member's rect in its group as it is when nothing in the group is maximized (its own size, where it sits
@@ -422,9 +482,9 @@ class DeskGroupsMixin:
         plan = self._plan(wid, onto, target, side)
         if plan is None:
             return None
-        base, going, g, names = plan
+        base, going, g, names, rect = plan
         names = [base] if base == wid else names                     # the session's window hosts: it is where it goes
-        rects = [r for n, r in g.layout(tuple(self.win_of(base).rect)).panes.items() if n in names]
+        rects = [r for n, r in g.layout(tuple(rect)).panes.items() if n in names]
         if not rects:
             return None
         x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)

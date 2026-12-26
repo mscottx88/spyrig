@@ -19,7 +19,7 @@ from spyrig.procs import live_session_ids, session_state
 from spyrig.prefs import PREFS
 from spyrig.sessions import sessions, project_slug
 from spyrig.render import Overlay
-from spyrig.lists import follow_view, range_note, scroll_delta, scroll_key, clamp_listed, footer
+from spyrig.lists import follow_view, range_note, scroll_key, clamp_listed, footer
 
 
 class ViewsMixin:
@@ -50,16 +50,24 @@ class ViewsMixin:
         i, s = self.picker["i"], self.picker.get("search")
         searching = s is not None and s.active
         t = Table.grid(expand=True, padding=(0, 2))
-        cols = ("#", "session", "state", "last active", "agents", "project")
+        cur = self.ic("current")
+        # on a narrow screen the columns needed least are left out, so the ones left (the session's id) show whole
+        want = {"#": 2, "session": cell_len(cur) + 9, "last active": 11, "agents": 6, "project": 7,
+                "state": max([cell_len(f"{session_mark(rows[n]['state'], self.icon_set())} {SESSION_LABEL[rows[n]['state']]}")
+                              for n in listed] + [5])}
+        cols = ["#", "session", "state", "last active", "agents", "project"]
+        for col in ("project", "agents", "last active", "#"):
+            if sum(want[c] + 2 for c in cols) - 2 <= (width or 120) - 6:   # (its borders, padding and scroll bar)
+                break
+            cols.remove(col)
         for col in cols:
-            t.add_column(no_wrap=True, overflow="ellipsis", ratio=1 if col == "project" else None,
+            t.add_column(no_wrap=True, overflow="ellipsis", ratio=1 if col == cols[-1] else None,
                          justify="right" if col in ("#", "agents") else "left")
         t.add_row(*[Text(h, style=self.th["dim"]) for h in cols])
         room = max(1, avail - 3 - searching)   # the borders and the header row
         self.picker["room"] = room             # PgUp / PgDn page by it
         at = listed.index(i) if i in listed else 0
         top = self.picker["top"] = follow_view(self.picker.get("top", 0), at, at, room, len(listed))
-        cur = self.ic("current")
         for pos, n in enumerate(listed[top:top + room], top):   # numbered as listed: 1–9 jump to these
             r = rows[n]
             current = r["tasks"] == self.picker_origin()   # where Esc goes back to
@@ -72,6 +80,7 @@ class ViewsMixin:
                 cells[1:] = [self.mark(c, s) for c in cells[1:]]
             if n == i:   # the name only: the session, as the tree lights its label
                 cells[1] = self.lit_name(cells[1])
+            cells = [c for c, col in zip(cells, ("#", "session", "state", "last active", "agents", "project")) if col in cols]
             t.add_row(*cells, style=self.row_style(None, ("pick", n)))
         body = self.list_body(t, s, len(listed), len(rows), "session", room, top, "picker")
         hidden = sum(map(self.ended_hidden, rows)) if self.setting_value("ended") == "hide" else 0
@@ -263,7 +272,7 @@ class ViewsMixin:
         return rows
 
     OVERVIEW_COLS = ("#", "project", "session", "state", "waiting on you", "agents", "cmds", "ctx", "cost", "last active")
-    OVERVIEW_DROP = ("#", "cost", "last active", "cmds", "agents", "project")   # left out first when the width is short
+    OVERVIEW_DROP = ("#", "cost", "last active", "cmds", "agents", "project", "ctx")   # left out first when the width is short
 
     def overview_panel(self, avail: int, fresh: bool = True, width: int | None = None) -> Panel:
         ov, now, icons = self.overview, time.time(), self.icon_set()
@@ -310,6 +319,11 @@ class ViewsMixin:
             if sum(want[c] + 2 for c in cols if c != "session") + 16 <= inner:
                 break
             cols.remove(drop)
+        over = sum(want[c] + 2 for c in cols if c != "session") + 16 - inner
+        if over > 0:                      # still too wide: what waits is cut short, or left out (the state says that
+            want["waiting on you"] -= over                         # something does)
+            if want["waiting on you"] < 10:
+                cols.remove("waiting on you")
         t = Table.grid(expand=True, padding=(0, 2))
         for col in cols:
             t.add_column(no_wrap=True, overflow="ellipsis", ratio=1 if col == "session" else None,
@@ -381,16 +395,16 @@ class ViewsMixin:
                 ctime, mtime = st_.st_ctime, st_.st_mtime
             except OSError:
                 ctime = mtime = 0.0
-            evs.append(E((u.first_ts if u is not None and u.first_ts else ctime), "agent_start", names[aid], "main"))
+            evs.append(E((u.first_ts if u is not None and u.first_ts else ctime), "agent_start", names[aid], "main", aid))
             if status.get(aid) in ("failed", "error", "killed"):
-                evs.append(E(ended.get(aid) or mtime, "agent_failed", names[aid], "main"))
+                evs.append(E(ended.get(aid) or mtime, "agent_failed", names[aid], "main", aid))
             elif t.reported() or getattr(nodes.get(aid), "state", "") == "reported":
-                evs.append(E((u.last_ts if u is not None and u.last_ts else mtime), "agent_done", names[aid], "main"))
+                evs.append(E((u.last_ts if u is not None and u.last_ts else mtime), "agent_done", names[aid], "main", aid))
         for owner, t in trs:
             who = names.get(owner, owner)
             for tid, (tool, desc, cmd) in t.bg.items():
                 title, mon = one_line(desc or cmd or tid, 80), tool == "Monitor"
-                evs.append(E(t.bg_meta.get(tid, {}).get("ts") or 0.0, "mon_start" if mon else "cmd_start", title, who))
+                evs.append(E(t.bg_meta.get(tid, {}).get("ts") or 0.0, "mon_start" if mon else "cmd_start", title, who, tid))
                 n, s, end = nodes.get(tid), status.get(tid), None
                 if n is not None and n.state in ("done", "failed", "dead"):
                     end = (now - n.age, n.state)
@@ -400,7 +414,7 @@ class ViewsMixin:
                     end = None   # its output is gone: no end time
                 if end:
                     kind = "cmd_failed" if end[1] == "failed" else ("mon_done" if mon else "cmd_dead" if end[1] == "dead" else "cmd_done")
-                    evs.append(E(end[0], kind, title, who))
+                    evs.append(E(end[0], kind, title, who, tid))
         if (w := self.__dict__.get("workflows")) is not None:   # workflow runs: started, and how they ended
             wst = self.wf_status()
             for nid in [*w.runs, *w.orphans()]:
@@ -410,29 +424,30 @@ class ViewsMixin:
                 else:
                     r, _st, age, started = self.wf_orphan(nid, wst, now)
                     outcome = _st if _st in ("done", "failed", "stopped") else None
-                evs.append(E(started, "wf_start", r.name(), "main"))
+                evs.append(E(started, "wf_start", r.name(), "main", nid))
                 if outcome and age < 1e8:
-                    evs.append(E(now - age, f"wf_{outcome}", r.name(), "main"))
+                    evs.append(E(now - age, f"wf_{outcome}", r.name(), "main", nid))
         scans = self.__dict__.setdefault("_tl_q", {})
         scan = scans.setdefault(self.main.path, spyrig_timeline.QuestionScan(self.main.path))
-        evs.extend(E(at, "question", text, "main") for at, text in scan.poll())
+        evs.extend(E(at, "question", text, "main", "main") for at, text in scan.poll())
         if (tail := self.__dict__.get("events")) is not None:
             for ev in spyrig_timeline.read_events(tail.path):
                 if classify(ev) == "permission" and (at := epoch(ev.get("ts"))):
                     owner = self.event_owner(ev, True) or "main"
-                    evs.append(E(at, "permission", permission_label(ev), names.get(owner, owner)))
+                    evs.append(E(at, "permission", permission_label(ev), names.get(owner, owner), owner))
         for owner, t in trs:
             u, who = self.usage_of(t), names.get(owner, owner)
             if u is None:
                 continue
             for at, trigger, pre in u.compactions:
                 evs.append(E(at, "compaction", "context compacted" + (f" ({trigger})" if trigger else "")
-                             + (f" · {compact(pre)} tokens before" if pre else ""), who))
+                             + (f" · {compact(pre)} tokens before" if pre else ""), who, owner))
             for at, kind, text in u.errors:
-                evs.append(E(at, "error", f"{kind}: {text}", who))
+                evs.append(E(at, "error", f"{kind}: {text}", who, owner))
         return spyrig_timeline.ordered(evs)
 
     def timeline_lines(self, now: float) -> list[Text]:
+        """A line for each event, newest first; the events themselves, line for line, in _tl_events ([]: none)."""
         cache = self.__dict__.get("_tl_cache")
         key = (id(self.__dict__.get("_ns")), self.theme, self.icon_set())
         if cache is not None and cache[0] == key:
@@ -455,41 +470,98 @@ class ViewsMixin:
             out.append(Text("  nothing recorded in this session yet", th["dim"]))
         for l in out:
             l.no_wrap, l.overflow = True, "ellipsis"
-        self._tl_cache = (key, out)
+        self._tl_cache, self._tl_events = (key, out), evs
         return out
 
+    # History is a plain list (the navigation model beside KEY_SCREENS): one row selected, Enter or a double-click opens
+    # its process. New events come in at the top, so a selection someone made ("held") stays on its event; until then it
+    # is the newest.
+    def timeline_listed(self) -> list[int]:
+        """The rows the / search leaves (indexes into the events; every row without one)."""
+        every, s = self.timeline_lines(time.time()), self.timeline.get("search")
+        return [n for n, l in enumerate(every) if s is None or not s.kept or s.matches(l.plain)]
+
+    def timeline_hold(self, i: int) -> None:
+        """Row `i` selected by the user: the selection stays on its event."""
+        evs = self.__dict__.get("_tl_events") or []
+        self.timeline.update(i=i, held=evs[i] if i < len(evs) else None)
+
+    def timeline_clamp(self) -> list[int]:
+        """The rows listed, the selection on the event it was on (its row moves down as new ones come in), else on a row
+        that is listed."""
+        tl, listed = self.timeline, self.timeline_listed()
+        held, evs = tl.get("held"), self.__dict__.get("_tl_events") or []
+        i = tl.setdefault("i", 0)
+        if held is not None and not (i < len(evs) and evs[i] == held):
+            # (an end worked out from an output's age moves by moments at each reading: the nearest such event)
+            same = [n for n, e in enumerate(evs) if (e.kind, e.text, e.who, e.node) == (held.kind, held.text, held.who, held.node)]
+            if same:
+                tl["i"] = min(same, key=lambda n: abs(evs[n].at - held.at))
+        return clamp_listed(tl, listed)
+
     def timeline_panel(self, w: int, h: int) -> Panel:
-        every = self.timeline_lines(time.time())
-        s = self.timeline.get("search")
+        every, listed = self.timeline_lines(time.time()), self.timeline_clamp()
+        tl, evs = self.timeline, self.__dict__.get("_tl_events") or []
+        s = tl.get("search")
         searching = s is not None and s.active
-        lines = [l for l in every if s.matches(l.plain)] if s is not None and s.kept else every   # / filters the events
         room = max(1, h - 2 - searching)
-        self.timeline["room"], self.timeline["total"] = room, len(lines)   # PgUp / PgDn page by it
-        self.timeline["top"] = max(0, min(self.timeline["top"], len(lines) - room))
-        top = self.timeline["top"]
-        shown = lines[top:top + room]
-        if s is not None and s.kept:
-            shown = [self.mark(l, s) for l in shown] if lines else [Text("no event matches", style=self.th["dim"])]
+        tl["room"], tl["total"] = room, len(listed)   # PgUp / PgDn page by it
+        at = listed.index(tl["i"]) if tl["i"] in listed else 0
+        top = tl["top"] = follow_view(tl.get("top", 0), at, at, room, len(listed))
+        inner = w - 4 - (1 if len(listed) > room and room >= 2 else 0)   # borders, padding, the scroll bar
+        shown = []
+        for n in listed[top:top + room]:
+            line = self.mark(every[n], s) if s is not None and s.kept else every[n]
+            line = line.copy()
+            if evs:                                # a row's click area spans it; the highlight only what happened
+                line.append(" " * max(0, inner - line.cell_len))
+                if st := self.row_style(None, ("hist", n)):
+                    line.stylize(st)
+                if n == tl["i"]:
+                    a = line.plain.find(one_line(evs[n].text, 72), 13) if n < len(evs) else 0
+                    self.lit(line, max(0, a), end=max(0, a) + max(1, len(one_line(evs[n].text, 72)) if n < len(evs) else 1))
+            shown.append(line)
+        if s is not None and s.kept and not shown:
+            shown = [Text("no event matches", style=self.th["dim"])]
+        if searching:
+            shown.insert(0, self.search_line(s, f"{len(listed)} of {len(every)}" if s.kept else ""))
         body = Text("\n").join(shown)
         body.no_wrap, body.overflow = True, "ellipsis"
-        if searching:
-            body = Text("\n").join([self.search_line(s, f"{len(lines)} of {len(every)}" if s.kept else ""), body])
-            body.no_wrap, body.overflow = True, "ellipsis"
         # newest first: Home is the top (the newest event), End the bottom (the oldest); Home / End are positional
-        sub = footer([f"{self.ic('updown')} scroll", "PgUp/PgDn page", "Home newest · End oldest", "/ search"],
-                     self.list_esc(s, "timeline"), w - 6, range_note(top, room, len(lines)))
-        return self.overlay_box(self.with_bar(body, ("timeline",), room, len(lines), top, self.th["title"], searching), win="timeline", title=Text(" history · newest first ", style=self.th["title"]),
+        sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} open", "PgUp/PgDn page", "Home newest · End oldest",
+                      "/ search"], self.list_esc(s, "timeline"), w - 6, range_note(top, room, len(listed)))
+        return self.overlay_box(self.with_bar(body, ("timeline",), room, len(listed), top, self.th["title"], searching), win="timeline", title=Text(" history · newest first ", style=self.th["title"]),
                      title_align="left", subtitle=Text(f" {sub} ", style=self.th["dim"]),
                      subtitle_align="right", border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]),
                      style=self.base, padding=(0, 1))
 
     def timeline_key(self, k: str) -> bool:
         tl = self.timeline
-        if self.list_search_key(tl, k):   # / and its typing (Search); Esc clears a kept search first
-            tl["top"] = 0                   # a new search starts at the newest event
+        self.timeline_clamp()
+        s = tl.get("search")
+        typing = s is not None and s.typing        # (a letter typed is text: k, j, < and G too)
+        if k == "enter" and not typing:
+            return self.timeline_open()
+        was, q = tl["i"], s.q if s is not None else ""
+        self.plain_list_key("timeline", k if typing else scroll_key(k), self.timeline_listed, "H", lambda n: None, numbered=False)
+        s = tl.get("search")
+        if s is not None and s.q != q:             # another search starts at its newest match
+            tl.update(i=0, top=0, held=None)
+            self.timeline_clamp()
+        elif k == "home":                          # the newest: it stays the newest as events come in
+            tl["held"] = None
+        elif tl["i"] != was:
+            self.timeline_hold(tl["i"])
+        return True
+
+    def timeline_open(self) -> bool:
+        """Enter or a double-click on a row: its process's window (drill). A row with no process now (it is no longer
+        listed): a message, and history stays."""
+        tl, evs = self.timeline, self.__dict__.get("_tl_events") or []
+        nid = evs[tl["i"]].node if self.timeline_listed() and tl["i"] < len(evs) else ""
+        if not nid or nid not in (self.__dict__.get("_ns_all") or self.__dict__.get("_ns") or {}):
+            self.flash("this event's process is no longer listed" if nid else "no process to open here")
             return True
-        if k in ("esc", "H", "q", "Q"):
-            self.timeline = None
-        elif (step := scroll_delta(scroll_key(k), tl.get("room", 10), tl.get("total", 0))) is not None:
-            tl["top"] = max(0, tl["top"] + step)   # Home: the top (newest); End: the bottom (oldest); the panel clamps it
+        self.timeline = None                       # (docked, it stays open: docked_key)
+        self.drill(nid)
         return True

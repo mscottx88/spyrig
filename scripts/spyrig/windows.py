@@ -67,6 +67,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.groups: dict[str, panes.Grid] = {}
         self.member_rects: dict[str, tuple] = {}
         self.mins: dict[str, tuple] = {}   # a member's least size in a group when not MIN_W x MIN_H (arrange's `mins`)
+        self.slim: dict[str, int] = {}     # a host's least width of all, when `mins` asks for its layout as it is now
         self.stands: dict[str, str] = {}   # a member hidden in its group -> the member standing in for it (stand_in)
         self._gdrag: tuple | None = None   # a line between members held: (host, the snapshot before)
         self.wins: list[Win] = []          # the stored windows, back to front
@@ -477,6 +478,22 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.active = what if isinstance(what, str) and what in w.docked else w.on
         self._touch()
 
+    def surface(self, pane) -> None:
+        """A pane's window in view, not minimized and in front, the active one left as it is (the caller's: a wait's
+        window opens by itself, and takes no keys). A docked member hidden in its group shows there too."""
+        w, active = self.win_of(pane), self.active
+        if w is None:
+            return
+        if w.min:
+            w.min, self.dirty = False, True
+        if pane in w.tabs and active != w.on:      # (a tab in front with the keys keeps its place)
+            w.on = pane
+        if (g := self.groups.get(self.host_of(pane))) is not None:
+            g.expand(pane)
+            g.max = g.max if g.max == pane else None
+        self.raise_(w)
+        self.active = active
+
     def activate(self, pane) -> bool:
         """Show a pane: reopened, restored, its window's shown tab, in front and active (a docked member: its group in
         front, the member active). False: no such pane."""
@@ -643,16 +660,15 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         elif k in ("v", "o"):
             self._tile(wins, len(wins) if k == "v" else 1)
         elif k == "c":
-            # the target in front, the others behind it as they were: an auto window kept now would otherwise land in
-            # front at offset 0 and cover every caption; the offset wraps on a small area
-            cw, ch = self.W * 3 // 5, self.H * 3 // 5
-            wrap = max(1, min((self.W - cw) // 3, (self.H - ch) // 2) + 1)
-            order = [v for v in wins if v is not w] + [w]
-            for i, v in enumerate(order):
-                self._keep(v)
-                v.max, v.dock = False, None
-                v.free = self.fit([3 * (i % wrap), 2 * (i % wrap), cw, ch])
-            self.wins = [v for v in self.wins if v not in order] + order
+            self._cascade(wins, w)
+        elif k == "C":                                             # every group and stack apart first, then as c
+            me = member or w.on
+            # (undone, the dialogs that floated and a member's stand-in are back too: _undo)
+            before = (*before, {v.panes[0] for v in before[0] if self.floating_dialog(v)}, dict(self.stands))
+            wins = self.take_apart(wins)
+            w = self.win_of(me)
+            self._cascade(wins, w)
+            self.active = me
         elif k == "s":
             wins = [v for v in wins if self.stackable(v)]           # a group is never stacked, nor stacked onto
             if len(wins) < 2 or w not in wins:                     # (but for one of its own parts: stackable)
@@ -669,13 +685,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 return "nothing to unstack"
             x, y, ww, hh = self._loose(w)
             self._keep(w)
-            rest = [p for p in w.tabs if p != w.on]
-            w.panes = [p for p in w.panes if p not in rest]
-            parts = {p: [m for m in w.members if self._part_of(m) == p] for p in rest}   # (each tab's own parts with it)
-            w.members = [m for m in w.members if self._part_of(m) not in rest]
-            at = self.wins.index(w)                                # its own window stays in front of them
-            self.wins[at:at] = [Win([p], free=self.fit([x + 4 * i, y + 2 * i, ww, hh]), members=parts[p])
-                                for i, p in enumerate(rest, 1)]
+            for i, v in enumerate(self._tabs_out(w), 1):
+                v.free = self.fit([x + 4 * i, y + 2 * i, ww, hh])
             self.raise_(w)
         elif k == "m":
             self._keep(w).min = True
@@ -697,11 +708,37 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.remember(before, w if k in ("m", "x") else None)
         return said
 
+    def _cascade(self, wins, front: Win) -> None:
+        """The windows `wins` floating one behind the other, each title line in view: `front` in front, the others
+        behind it as they were (an auto window kept now would otherwise land in front at offset 0 and cover every
+        caption); the offset wraps on a small area."""
+        cw, ch = self.W * 3 // 5, self.H * 3 // 5
+        wrap = max(1, min((self.W - cw) // 3, (self.H - ch) // 2) + 1)
+        order = [v for v in wins if v is not front] + [front]
+        for i, v in enumerate(order):
+            self._keep(v)
+            v.max, v.dock = False, None
+            v.free = self.fit([3 * (i % wrap), 2 * (i % wrap), cw, ch])
+        self.wins = [v for v in self.wins if v not in order] + order
+
+    def _tabs_out(self, w: Win) -> list[Win]:
+        """The tabs of a stack but the one shown, out as windows of their own behind it, each with its own parts; where
+        they float is the caller's to say."""
+        rest = [p for p in w.tabs if p != w.on]
+        w.panes = [p for p in w.panes if p not in rest]
+        parts = {p: [m for m in w.members if self._part_of(m) == p] for p in rest}
+        w.members = [m for m in w.members if self._part_of(m) not in rest]
+        out = [Win([p], free=list(w.base), members=parts[p]) for p in rest]
+        at = self.wins.index(w)                                    # its own window stays in front of them
+        self.wins[at:at] = out
+        return out
+
     def _undo(self, snap: tuple) -> None:
         """Back to an undo step: the windows, the closed panes and the groups (docked and undocked dialogs too). A
         dialog floating now stays where it is, unless the step had it placed; one the step had floating, or that is
         closed since, is not brought back from it (a dialog undocked by an undo floats at its default place), but for
-        the one a move by the keys took the step for (the step's fourth item: move)."""
+        the ones a move by the keys or a cascade of all took the step for (the step's fourth item: move, command C;
+        C's fifth: which member stood in for which)."""
         wins, closed, groups = snap[:3]
         moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)}   # (open)
         back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
@@ -712,6 +749,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 g = groups.get(v.panes[0])
                 v.members = [m for m in v.members if g is not None and m in g.panes and m not in placed]
         self._restore((back + now, closed, groups))
+        if len(snap) > 4:
+            self.stands = {h: s for h, s in snap[4].items() if any(h in g.panes and s in g.panes for g in groups.values())}
         self.dirty = True
         self._touch()
 
@@ -758,7 +797,12 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         for i, w in enumerate(wins):
             r, c = divmod(i, cols)
             n = cols if r < rows - 1 else len(wins) - cols * (rows - 1)                # the last row shares the width
-            self.snap(w, (c / n, r / rows, (c + 1) / n, (r + 1) / rows))
+            at = [k / n for k in range(n + 1)]
+            least = [self.least_w(v) for v in wins[r * cols:r * cols + n]]
+            if any(m > self.W // n for m in least) and sum(least) <= self.W:   # a group too wide for an equal share
+                sizes = panes.share(self.W, [1] * n, least)                    # (its tree would give way): what it needs
+                at = [sum(sizes[:k]) / self.W for k in range(n + 1)]
+            self.snap(w, (at[c], r / rows, at[c + 1], (r + 1) / rows))
 
     def step(self, arrow: str, pane: str | None = None) -> bool:
         """Ctrl+arrow ("left", "right", "up", "down"): snap, maximize, come off or minimize, as Win+arrow does; dialogs

@@ -898,16 +898,17 @@ class Overlays(unittest.TestCase):
         op.assert_not_called()
 
     def test_info_history_and_help_scroll_with_the_wheel(self):
-        for name in ("info", "timeline"):
+        """Info with no task scrolls its text; history, a list, moves its selection a row a notch."""
+        for name, at, step in (("info", "top", d.WHEEL_LINES), ("timeline", "i", 1)):
             with self.subTest(overlay=name):
                 dash = opened(name)
                 if name == "info":
                     dash.info_lines = lambda now: [Text(f"row {i}") for i in range(200)]
                 lines = draw(dash, 160, 45)
                 press(dash, lines, 60, 20, "wheel_down"); press(dash, lines, 60, 20, "wheel_down")
-                self.assertEqual(getattr(dash, name)["top"], 2 * d.WHEEL_LINES)
+                self.assertEqual(getattr(dash, name)[at], 2 * step)
                 press(dash, lines, 60, 20, "wheel_up")
-                self.assertEqual(getattr(dash, name)["top"], d.WHEEL_LINES)
+                self.assertEqual(getattr(dash, name)[at], step)
         dash = opened("help")
         lines = draw(dash, 160, 30)
         first = plain(lines, 7)

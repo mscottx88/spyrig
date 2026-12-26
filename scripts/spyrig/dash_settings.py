@@ -308,14 +308,19 @@ class SettingsMixin:
         return (want if max_w is None else max(40, min(want, max_w))), (h if max_h is None else max(8, min(h, max_h)))
 
     def settings_columns(self) -> tuple[int, int]:
-        """The label and value columns' widths, from every row and every value it can take (static across pages)."""
+        """The label and value columns' widths, from every row and every value it can take (static across pages); worked
+        out once a frame (its place and its drawing both ask)."""
+        memo = self.__dict__.get("_frame_memo")
+        if memo is not None and "settings" in memo:
+            return memo["settings"]
         pointer = self.ic("pointer")
         count = {name: sum(1 for k, *_ in SETTINGS if SETTING_SECTION.get(k) == name) for name in set(SETTING_SECTION.values())}
         lw = max(2 + cell_len(pointer) + 1 + max(cell_len(label) for _, label, *_ in SETTINGS),   # rows sit under their heading
                  max(cell_len(self.ic("fold_closed")) + len(f" {name} ({n})") for name, n in count.items()))
-        vw = max(cell_len(self.setting_text(k, v)) for k, *_ in SETTINGS
-                 for v in [*self.setting_choices(k), self.setting_value(k)]) + 4
-        return lw, vw
+        got = lw, self.setting_value_width() + 4
+        if memo is not None:
+            memo["settings"] = got
+        return got
 
     def settings_panel(self, h: int | None = None, w: int | None = None) -> Panel:
         s = getattr(self, "settings", None) or {}
@@ -352,8 +357,7 @@ class SettingsMixin:
         count = {name: sum(1 for k, *_ in SETTINGS if SETTING_SECTION.get(k) == name) for name in set(SETTING_SECTION.values())}
         heading = lambda name: self.group_head(name, name in fold and not searching, count.get(name, 0))
         lw, vw = self.settings_columns()
-        # once a frame, not once a row: it measures every value of every setting
-        value_w = self.setting_value_width()
+        value_w = vw - 4   # (setting_value_width, not measured again for each row)
         t = Table.grid(expand=True, padding=(0, 2))
         t.add_column(no_wrap=True, width=lw)
         t.add_column(no_wrap=True, width=vw)

@@ -42,15 +42,17 @@ SCENES = [
     ("tree", "The process tree", 6.0, [(0.3, "esc"), (1.2, "v"), (3.0, "down"), (3.8, "down"), (4.8, "down")]),
     # a drill-in shows the process beside the tree, in the boxes' place; Esc brings the boxes back
     ("tree-drill", "A process beside the tree", 9.0, [(2.4, "enter"), (4.4, "up"), (4.8, "up"), (7.4, "esc")]),
-    # the tree is a window: pulled out (W u), minimized alone (W m), back (v) and docked again (W d)
-    ("tree-window", "The tree is a window", 9.5, [(2.0, "W"), (2.4, "u"), (2.9, "esc"), (4.4, "W"), (4.8, "m"), (5.2, "esc"),
-                                                  (6.2, "v"), (7.2, "W"), (7.6, "d"), (8.0, "esc")]),
+    # the tree is a window: pulled out (W u), minimized alone (W m), back (v) and docked again (W d); then every window
+    # cascaded, the docked tree on its own (C), and back (z)
+    ("tree-window", "The tree is a window", 13.0, [(2.0, "W"), (2.4, "u"), (2.9, "esc"), (4.4, "W"), (4.8, "m"), (5.2, "esc"),
+                                                  (6.2, "v"), (7.2, "W"), (7.6, "d"), (9.4, "C"),
+                                                  (11.2, "z"), (11.8, "esc")]),
     ("finish", "A finished run lights up", 5.0, [(0.3, "v"), (1.4, ("world", "gate"))]),
     ("waiting", "What is waiting on you, in every session", 6.0, [(1.6, "w"), (5.2, "esc")]),
     ("sessions", "Sessions, with a live preview", 8.0,
      [(0.8, "s"), (2.6, "down"), (4.4, "down"), (6.2, "up")]),
     ("overview", "Every live session on the machine", 4.5, [(0.0, "esc"), (0.8, "m")]),
-    ("history", "The session's history", 4.5, [(0.0, "esc"), (0.8, "H"), (2.4, "down"), (2.8, "down")]),
+    ("history", "The session's history", 5.5, [(0.0, "esc"), (0.8, "H"), (2.0, "down"), (2.4, "down"), (3.4, "enter")]),
     ("search", "Search filters as you type", 8.0,
      [(0.0, "esc"), (1.2, "/"), (1.8, ("text", "redis")), (5.0, "enter"), (6.8, "esc")]),
     ("find", "Every match lights up, letter by letter", 8.5,

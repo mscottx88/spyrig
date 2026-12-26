@@ -884,6 +884,42 @@ def tree_window_floats_minimizes_and_docks_back(a):
     one_line_between_the_sidebar_and_the_boxes(a)
 
 
+def windows_shown(a):
+    """Where each window of the cascade has its title line, back to front (None: not in view): the session's (its name
+    is on the frame's top line too), the tree's, history's and settings'."""
+    return [a.find(n, ws_top(a), a.h - 3) for n in ("prompt of", "Process", " history", " settings")]
+
+
+@check("tree")
+def cascade_all_and_the_ways_back(a):
+    """W C, then Window > Cascade all: the docked tree and history, floating settings and the session's window each a
+    window of its own, its title line in view, the one with the keys in front; W z and W r go back."""
+    tree = tree_width(a)
+    a.key("H", "W", "d", "esc")                     # history docked in the session's window
+    a.click(*listed(a, A1[:7]))                     # (a box: the keys back to the session's window)
+    a.key("o")                                      # settings floating, with the keys
+    was = windows_shown(a)
+    for how in ("keys", "menu"):
+        if how == "keys":
+            a.key("W", "C", "esc")
+        else:
+            a.key("alt_w")
+            a.click(*item(a, "Cascade all"))
+        got = windows_shown(a)
+        yes(all(got), f"{how}: not every window has a title line in view: {got}")
+        yes(all(p[0] < q[0] and p[1] < q[1] for p, q in zip(got, got[1:])),
+            f"{how}: not one behind the other, settings (with the keys) in front: {got}")
+        yes("Esc" in menu(a), f"{how}: the keys left settings")
+        a.key("W", "z", "esc")
+        same(windows_shown(a), was, f"{how}: W z did not bring the arrangement back")
+    a.key("W", "C", "r", "esc")
+    a.key("esc")                                    # (settings closed: it covers the tree on a small screen)
+    a.click(*listed(a, "history"))                  # (history, floating in the middle, to the front, then closed)
+    a.key("esc")
+    same(tree_width(a), tree, "W r: the tree is not docked back at the left")
+    yes("prompt of" in a.line(ws_top(a)), "W r: the session's window does not fill the workspace")
+
+
 @check("tree")
 def tree_pulled_out_docks_full_width_on_the_session_windows_top_band(a):
     """the frame's own top edge still maximizes."""
@@ -1472,6 +1508,32 @@ def help_every_line_in_a_small_window(a):
     a.drag((bx, at[0]), (bx, rows[0] - 3))
     a.settle()
     yes(shows_top(), "the bar does not reach the first line")
+
+
+@check()
+def history_click_selects_and_enter_opens_its_process(a):
+    opens(a, "history")
+    at = a.find("a1", *(lambda f: (f[1] + 1, f[1] + f[3] - 1))(a.frame(" history ")))
+    yes(at, "no row of a1")
+    a.click(*at)
+    yes(a.frame(" history "), "a click closed it")
+    yes(not maximized(a, A1[:7]), "a click opened the process")
+    a.key("enter")
+    yes(a.until(lambda: maximized(a, A1[:7]), 2), "Enter on the row did not open a1's window")
+
+
+@check()
+def the_window_lists_count_opens_the_window_menu(a):
+    a.key("o")
+    a.resize(60, 24)                                # no room in the list for every box and settings
+    a.click(*listed(a, MAIN[:7]))                   # (the keys on a box: settings behind them)
+    at = re.search(r"\+\d+ ", a.line(a.h - 3))
+    yes(at, f"nothing cut off the window list: {a.line(a.h - 3)}")
+    a.click(a.column(a.h - 3, at.start()) + 1, a.h - 3)
+    yes("Restore all" in re.sub(r"\[(\w)\]", r"\1", a.text()) and a.find(A3), "it did not open the Window menu on its list of every window")
+    at = a.find("settings", 3, last=True)
+    a.click(*at)
+    yes(a.until(lambda: "Esc" in menu(a) and a.frame(" settings "), 2), "its item did not bring settings to the front")
 
 
 @check()

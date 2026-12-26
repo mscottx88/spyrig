@@ -95,6 +95,7 @@ SCENES = [
     ("back", ["`"], "`", "` jumps back to the session you were on", 2.0),
     ("overview", ["v", "m"], "m", "m: every live session on the machine, one row each", 3.0),
     ("history", ["esc", "H"], "H", "H: this session's history, newest first", 3.0),
+    ("history-open", ["down", "down", "enter"], "↓ ↓ ⏎", "↑↓ or a click selects an event; ⏎ (or a double-click) opens its process", 2.6),
     ("filter", ["esc", "/", "t", "e", "s", "t"], "/ test", "/ filters the boxes and the tree's rows by text", 2.6),
     ("filter-keep", ["enter"], "⏎", "⏎ is done: the filter stays on; Esc clears it", 2.0),
     ("waiting", ["esc", "w"], "w", "w: everything waiting on you, in every live session; ! jumps to the next", 3.0),
@@ -137,6 +138,8 @@ SCENES = [
     # docks it into the session's window, one border and one title line; Esc leaves window mode, help keeping the keys.
     ("dock-help-open", ["?", "W"], "? W", "A dialog is a window too, with the same commands: cascade, stack, dock…", 2.8),
     ("dock-help", ["d", "esc"], "d Esc", "W d docks help beside the session: one border, one title line; W u undocks it", 3.0),
+    ("cascade-all", ["W", "C"], "W C", "C cascades every window on its own, docked ones too (c keeps docked windows together)", 3.0),
+    ("cascade-back", ["z", "esc"], "z Esc", "z goes back to the arrangement before; r, to the default layout", 2.4),
     # ? first: docked help has the keys and stays on any key it does not use, so it would sit docked in every later
     # still; its own key closes it, and every scene after this one looks as before
     ("refresh", ["?", "}"], "}", "} / { set the refresh rate", 2.0),

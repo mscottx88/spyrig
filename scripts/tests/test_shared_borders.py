@@ -666,7 +666,7 @@ class TearOff(unittest.TestCase):
         draw(dash)
         self.assertEqual((held(dash), dash.__dict__.get("_parts") or {}), (None, {}))
 
-    def test_a_box_torn_off_is_not_tiled_closing_its_window_sends_it_home_closed(self):
+    def test_a_box_torn_off_is_not_tiled_and_its_window_closed_opens_again_where_it_was(self):
         dash = dash_in()
         lines = draw(dash)
         mx, my = ws(dash, *(lambda r: (r[0] + r[2] // 2, r[1] + r[3] // 2))(dash._rects["main"]))
@@ -680,8 +680,8 @@ class TearOff(unittest.TestCase):
         press(dash, lines, (a + b) // 2, dash._ws[0] + y)                        # its ✕
         draw(dash)
         self.assertEqual((dash.__dict__.get("_parts"), "b2" in dash.shut(), "b2" in dash._rects), ({}, True, False))
-        dash.show_pane("b2"); draw(dash)                                         # the window list brings it back
-        self.assertIn("b2", dash._rects)
+        dash.show_pane("b2"); draw(dash)                                         # the window list brings it back, in
+        self.assertEqual(("b2" in dash._rects, dash._rects.get("session/b2")), (False, (x, y, w, _h)))   # its window
         one = {"main": dash._ns["main"]}                                         # the last box goes too
         dash.nodes = lambda: one; dash._ns = one; draw(dash)
         self.assertTrue(dash.tear_off("main", ("float",), [10, 5, 40, 10], dash.pane_undo()))
@@ -793,7 +793,8 @@ class Words(unittest.TestCase):
         self.assertNotIn("✕", tile)
         dock = frames.SCENES[ids.index("dock-help")]
         self.assertIn("d", dock[1])
-        after = frames.SCENES[ids.index("dock-help") + 1]
+        self.assertEqual(ids[ids.index("dock-help") + 1:][:2], ["cascade-all", "cascade-back"])   # (and docked again)
+        after = frames.SCENES[ids.index("cascade-back") + 1]
         self.assertEqual(after[1][0], "?")    # docked help keeps the keys: ? closes it first
 
 

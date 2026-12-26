@@ -63,7 +63,7 @@ closes the screen; q and ? are typed while typing, and ↑↓ still move.
 Sessions: s lists them over a live preview (↑↓ show each behind the list, every key working; ⏎ keeps it, Esc goes back).
 More views: m every live session on the machine, one row each (⏎ switches to it; • marks the one on screen) · H the
 session's history (agents, commands, workflow runs, questions, permission prompts, compactions, errors; newest first: Home the newest,
-End the oldest) · / filter the boxes and the process tree's rows by text (↑↓ still move while typing; ⏎ or a click done, Esc clears).
+End the oldest; ⏎ or a double-click on one opens its process) · / filter the boxes and the process tree's rows by text (↑↓ still move while typing; ⏎ or a click done, Esc clears).
 Lists and text panes alike: PgUp / PgDn a page, a scroll bar and "12–42 of 101" when they overflow, End the newest
 line where the newest is at the bottom. A Playwright progress bar shows an ETA ("ETA ~4m") from the rate and the last run of the same command.
 Box borders (each on/off in settings): model·effort ("Opus·high"), ≈$ cost estimated at API list prices (the session
@@ -117,9 +117,10 @@ dock it there, or anywhere else to undock it as a window of its own (a process w
 it closes the process window; a frosted preview shows where; Esc takes it back); a double-click on it maximizes or
 restores the pane (a box's too; alone in its window, the window). Ctrl+↓ collapses a
 pane to its name line or a strip, View > Panes closes it: a process's box is only hidden (its process goes
-on; the window list, View > Panes, W then r, or a question or permission prompt on it bring it back). Info's task list and details are panes of its window: closing the list closes info, closing the details
+on; the window list, View > Panes, W then r, or a question or permission prompt on it bring it back; one
+closed in a window of its own opens there again, where it was). Info's task list and details are panes of its window: closing the list closes info, closing the details
 closes them alone. A process window's
-title moves it, as any window's; zoom on one docked into another window maximizes it alone, and Esc or z docks it back
+title moves it, as any window's (docked into another window, its name there pulls it out); zoom on one docked into another window maximizes it alone, and Esc or z docks it back
 where it was. In a small terminal the process tree docked as a sidebar gives way first (under 47 columns; a drill-in is maximized then). The title
 bar's - and + minimize and restore all, its ✕ quits. Keys go to the active pane or dialog, and act on its window only:
 v, f, / and the moves act only while the session's window (or the process tree) has the keys (v not from a process
@@ -133,10 +134,12 @@ cover the dialog (its key or the window list brings it back), and a key it does 
 own key close it; so help and settings can sit side by side. A docked one stays until closed (q, its own key, ✕, W w):
 Esc gives the keys back to the window that had them, and a key help does not use goes back and acts there. A first
 click on a window without the keys, its scroll bar too, only brings it forward. A pane undocked into a window of its
-own: Esc gives the keys back to the window behind, q closes it. Ctrl+arrows: ← → dock the pane with the keys at that side, ↑ maximizes or expands it,
+own: Esc gives the keys back to the window behind, q closes it. Ctrl+arrows: ← → dock the pane with the keys at that side (no room beside the others, in
+a narrow window: at that edge of the frame, in a window of its own), ↑ maximizes or expands it,
 ↓ restores or collapses it; in a window of one pane (a dialog, a pane undocked) they move the window: ← → dock it at
 that edge, or at that side of the window it is docked into. W window mode: its commands in the keys row (layouts,
-tile, columns, rows, cascade, stack, unstack, minimize, maximize or restore, close, minimize all, undo, reset), acting on
+tile, columns, rows, cascade, cascade all, stack, unstack, minimize, maximize or restore, close, minimize all, undo,
+reset; c cascades docked windows as one, C takes them apart first; r goes back to the default layout), acting on
 the window with the keys, the session's alone too, or on the part a click chose (a box, the listing, info's details:
 x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a press on the window's title line), W x on a
 window docked into a group maximizing or restoring it there, windows docked together being one (one - □ ✕ in the group's corner:

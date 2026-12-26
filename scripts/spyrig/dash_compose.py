@@ -258,6 +258,8 @@ class ComposeMixin:
             on = front if w is not None and front in w.docked else w.on if w is not None else None
             if w is not None and w in desk.view and desk.active != on:
                 desk.raise_(on if on in w.docked else w)
+        for n in self.__dict__.pop("_surface", []):   # a waiting box's window: over the one with the keys, without them
+            desk.surface(n)
         # the session's window: alone, or the host of the windows docked into it (its member rect then)
         dw = next((w for w in desk.view if w.on == self.DOC or self.DOC in w.docked), None)
         home = (desk.member_rects.get(self.DOC) if dw is not None and dw.docked else None) or \
@@ -340,15 +342,17 @@ class ComposeMixin:
     def doc_mins(self, H: int) -> dict | None:
         """Docked into a group, the session's window needs what its boxes' grid needs (and the strip over the boxes),
         the process tree its SIDE_MIN: {DOC: (w, h), "tree": (w, h)}, worked out only while a group is there or may be
-        made (not on every animation frame); None: keep the last. The session's height is at most the workspace's H:
-        on a screen shorter than its boxes need they squeeze, so it frees no room for a member BESIDE it to give way
-        (the tree hides below 47 columns only); one stacked under it still gives way."""
+        made (not on every animation frame); None: keep the last. The session's height is at most the workspace's H,
+        and its window's: on a screen, or in a window, shorter than its boxes need they squeeze, so it frees no room
+        for a member BESIDE it to give way (the tree hides below 47 columns only); one stacked under it still does."""
         desk = self.desk()
         if not (desk.groups or desk.drag is not None or self.__dict__.get("doc_drag")):
             return None
         g = self.doc_grid()
         w, h = g.need() if g is not None else self.BOX_MIN   # (the first frame: no boxes laid out yet)
         stand = self.proc_standing(mine=False)   # (beside the tree: as a box, at least)
+        if (dw := desk.win_of(self.DOC)) is not None and not dw.max:
+            H = max(windows.MIN_H, min(H, dw.rect[3] or H))
         return {self.DOC: (w, min(h + 1, H)), self.TREE: self.SIDE_MIN, **({stand: self.BOX_MIN} if stand else {})}
 
     def seam_join(self, view: list, sets: list):
@@ -462,13 +466,9 @@ class ComposeMixin:
         labels = [(x, lb, ww) for x, lb, ww, p in labels if title is None or self.proc_part(p) != "list"
                   or self.proc_of(p) != host or title.cell_len + lb.cell_len + 14 <= ww]
         close = desk.closable(w)   # (the session's: only while it hosts a member, its X closing the one with the keys,
-        #                            or while its one box is on its title line, its X that box's: lone_box)
-        if close and host == self.DOC and title is not None and not any(m in desk.member_rects for m in w.docked):
-            # the lone box's X (no member shown: a hosted member's X is the group's, kept) goes first when the line is
-            # short (before the title is cut: a narrow screen looks as it did before the box had one)
-            need = title.cell_len + sum(lb.cell_len + 3 for _x, lb, _ww in labels) + 4
-            bt = self.window_buttons(host, WW, close=True)
-            close = WW - 4 - (bt.cell_len if bt is not None else 0) >= need
+        #                            or while its one box is on its title line, its X that box's: lone_box_x). Drawn
+        #                            whenever closable() says so, the title cut for it on a short line: a click
+        #                            finds the buttons where closable() puts them)
         buttons = self.window_buttons(host, WW, close=close)
         return Workspace(crops, self.base, post=self.window_finish(host, title, forms, lit, labels, buttons, span[1],
                                                                    start=span[0], comet=comet, chars=lines)), boxes
@@ -795,14 +795,18 @@ class ComposeMixin:
         return str(as_border(self.th[self.role(n)])) if n is not None else self.th["dim"]
 
     def reopen_waiting(self, ns: dict[str, Node]) -> None:
-        """A question or permission wait that starts on a closed box opens it again (once per wait)."""
+        """A question or permission wait that starts on a closed box opens it again (once per wait). One closed as a
+        window of its own: that window, in view once it is on the desk (workspace), the keys where they are."""
         seen = self.__dict__.setdefault("_reopened", set())
         for n in ns.values():
             key = self.ask_key() if n.state == "asking" else n.perm_key if n.perm else None
             if key and key not in seen:
                 seen.add(key)
                 if n.id in self.shut():
-                    del self.shut()[n.id]
+                    if (wid := self.part_back(n.id)) is None:
+                        del self.shut()[n.id]
+                    else:
+                        self.__dict__.setdefault("_surface", []).append(wid)
                     self.panes_changed()
 
     def tint(self) -> str:

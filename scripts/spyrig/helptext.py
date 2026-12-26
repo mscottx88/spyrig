@@ -36,7 +36,8 @@ HELP = [
                                   "the details"),
               ("Tab", "in a process window: the listing, then the details (↑↓ PgUp PgDn scroll them, Esc back), then the next "
                      "window; the listing pulls out by its name into a window of its own while the details show, and "
-                     "closing it closes the process window"),
+                     "closing it closes the process window (docked, the name there is the process's: it pulls the whole "
+                     "window out)"),
               ("Home / End", "in a process window: the oldest line / the newest (following new lines again); in the details "
                              "their top / bottom"),
               ("u", "wrap / unwrap the details (a process window's; the Wrap details setting, saved) and the e viewer; "
@@ -71,7 +72,7 @@ HELP = [
     ("Views", [("m", "overview: every live session on the machine, one row each; ↑↓ move, ⏎ switch to it, 1–9 jump, / search, "
                      "Esc close; • marks the session on screen"),
                ("H", "history: this session's events, newest first (agents, commands, workflow runs, questions, permissions, compactions, errors); "
-                     "↑↓ PgUp PgDn scroll, Home the newest, End the oldest; / searches them"),
+                     "↑↓ PgUp PgDn move, ⏎ (or a double-click) opens the agent or command in the row, Home the newest, End the oldest; / searches them"),
                ("/", "filter the boxes and tree rows by text (title, description, command); ↑↓ still move while you type; "
                      "⏎ or a click done, Esc clear")]),
     ("General", [("?  ·  - / =", "this help, on every screen: ↑↓ move row to row, PgUp PgDn a page, Tab group, past the last on to the next "
@@ -92,10 +93,12 @@ HELP.insert(len(HELP) - 1, ("Act", [   # on the selected process (a box or a sid
 HELP.insert(len(HELP) - 1, ("Panes", [
     ("F10  or  Alt+letter", "the menus, every command in them: ← → menu to menu, ↑↓ item to item, ⏎ or the underlined letter "
                             "chooses, Esc closes; a key shown in a menu works without it"),
-    ("Ctrl+arrows", "the pane with the keys: ← → dock it at that side, up maximizes or expands it, down restores or collapses "
+    ("Ctrl+arrows", "the pane with the keys: ← → dock it at that side (no room there: at that edge of the frame, its own window), up maximizes or expands it, down restores or collapses "
                     "it; in a window of one pane (a dialog, a pane undocked) the window: ← → dock it at that edge, or at "
                     "that side of the window it is docked into"),
     ("W", "window mode, its commands in the keys row: " + ", ".join(f"{k} {name}" for k, name in windows.COMMANDS)
+          + " (c cascades the windows, docked ones as one; C takes them apart first, so each cascades on its own; r goes "
+            "back to the default layout, z to the one before)"
           + ", each on the window with the keys (the session's alone too), or on the part a click chose (a box, "
             "the listing, info's details: x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a "
             "press on the window's title line); x on a window docked into a group maximizes or restores it there; d docks the window with the keys into the "
@@ -107,8 +110,9 @@ HELP.insert(len(HELP) - 1, ("Panes", [
             "the keys, the last one too: the session's window then says so)"),
     ("window list", "at the bottom: every pane, then after │ every other window (- collapsed or minimized, + maximized, ✕ "
                     "closed); a click shows it, on the one with the keys collapses or minimizes it, a double-click "
-                    "maximizes or restores it. A closed box only hides, the last one too: the list, View > Panes (also "
-                    "collapse, maximize, close, undock), W then r, or a question on it bring it back"),
+                    "maximizes or restores it; +N at its end counts those with no room: a click opens the Window menu on all "
+                    "of them. A closed box only hides, the last one too: the list, View > Panes (also "
+                    "collapse, maximize, close, undock), W then r, or a question on it bring it back (one closed in a window of its own: there, where it was)"),
     # (superseding the earlier never docked); "only a
     # docked one is saved in the layout"
     ("dialogs", "settings, help, info, the lists, the viewer open floating, centered, windows like any other: a "
@@ -118,7 +122,7 @@ HELP.insert(len(HELP) - 1, ("Panes", [
                 "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
     ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
-              "a waiting item, an info task; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
+              "a waiting item, an info task, a history event; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), switch, jump to it, change the setting; a pane's name maximizes or restores it "
                      "(a box's too; alone in its window, the window); a window's title maximizes or restores it"),
@@ -136,8 +140,8 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
              "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
-    ("wheel", "moves a selection one row (settings, info's tasks, the lists, the process tree's rows); scrolls text (a box's lines, "
-              "a process window's panes, info's details, history, this help, the viewer); sideways, or with Shift: an unwrapped pane sideways"),
+    ("wheel", "moves a selection one row (settings, info's tasks, the lists, history, the process tree's rows); scrolls text (a box's lines, "
+              "a process window's panes, info's details, this help, the viewer); sideways, or with Shift: an unwrapped pane sideways"),
     ("Shift+drag", "select text while the mouse is on (the terminal's own selection)")]))
 HELP.insert(len(HELP) - 1, ("Waiting on you", [("w", "list everything waiting on you, in every live session, with its age; ⏎ jumps to it; / searches it"),
                                 ("!", "jump to the next thing waiting on you (cycles; switches session if needed)"),
@@ -320,11 +324,11 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   it, Esc clears it. A click keeps it too and then acts, so a window drags while a filter is typed.
 # - The view follows the cursor the same way everywhere (follow_view): it moves only as far as needed to show the
 #   cursor with one line to spare, never recentering and never jumping a heading to the top; a cursor already in view leaves the view alone.
-# - The wheel moves a selection one row where there is one (lists, settings, the tree, info's tasks) and scrolls text
-#   WHEEL_LINES a notch where there is not (help, history, the viewer, a process window's panes, info's details, a
+# - The wheel moves a selection one row where there is one (lists, history, settings, the tree, info's tasks) and scrolls text
+#   WHEEL_LINES a notch where there is not (help, the viewer, a process window's panes, info's details, a
 #   process box).
 # - A scroll bar's thumb drags the view, a list's selection kept in it, and its track pages.
-# Plain lists (the session list s, the overview m, the waiting list w, the tree's rows, a process window's lines,
+# Plain lists (the session list s, the overview m, the waiting list w, history H, the tree's rows, a process window's lines,
 # info's tasks):
 # - ↑↓ one row, clamped at the ends; Tab / Shift+Tab one row (list_step), past the last (first) on to the next window
 #   (tab_ring, plain_wraps); Home / End the ends; PgUp / PgDn a
@@ -348,13 +352,13 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   item's cursor on its heading; = leaves the cursor where it was (on a folded heading: onto that group's first item).
 # - A blank line above every heading but the first; headings drawn by group_head (▾ / ▸, name, "(N)" folded); the one
 #   under the cursor lit as one run (lit). A / search (Search, the one every screen uses) shows its matches unfolded.
-# - One handler (plain_list_key) and one look (list_body, clamp_listed) for the session list, the overview and the
-#   waiting list: the search line on top, "no … matches" under the table, a scroll bar and range_note ("12–42 of 101")
+# - One handler (plain_list_key) and one look (list_body, clamp_listed) for the session list, the overview, the
+#   waiting list and history: the search line on top, "no … matches" under the table, a scroll bar and range_note ("12–42 of 101")
 #   in the footer when the rows overflow; Esc, q, Q and the opening key close each.
-# Text panes (the viewer e, a process window's listing and details, info's details, history H:
+# Text panes (the viewer e, a process window's listing and details, info's details:
 #   while the details show ↑↓ move a line cursor there, as in a process window's listing): ↑↓ a line, PgUp / PgDn
-#   a page (scroll_delta: the rows in view less one), Home / End the top / bottom (positional: in history, newest first,
-#   Home is the newest and End the oldest; elsewhere End is the newest line and follows new lines again); a scroll bar
+#   a page (scroll_delta: the rows in view less one), Home / End the top / bottom (positional: in history, a list
+#   newest first, Home is the newest and End the oldest; elsewhere End is the newest line and follows new lines again); a scroll bar
 #   and range_note when they overflow.
 # - The / find of a text pane (find_key, find_matches, seek_match, light_found): a full text, the viewer and info's
 #   details find alike: a line holding every word matches and each word in it is lit; "match 2 of 7" / "no match".
@@ -399,7 +403,7 @@ KEY_SCREENS = {
     "overview": [("", "?", "help"), ("", "@updown", "move"), ("", "@enter", "switch"), ("", "1–9", "jump"),
                  ("", "/", "search"), ("", "PgUp/PgDn", "page"), ("", "Esc", "close")],
     # history (H): newest first, so Home is the newest event and End the oldest (Home / End are the top and bottom)
-    "timeline": [("", "?", "help"), ("", "@updown", "scroll"), ("", "PgUp/PgDn", "page"), ("", "Home/End", "newest/oldest"),
+    "timeline": [("", "?", "help"), ("", "@updown", "move"), ("", "@enter", "open"), ("", "PgUp/PgDn", "page"), ("", "Home/End", "newest/oldest"),
                  ("", "/", "search"), ("", "Esc", "close")],
     "help": [("", "@updown", "move"), ("key_cycle", "Tab", "group"), ("", "@leftright", "fold"), ("", "space", "fold"),
              ("", "-/=", "all"), ("", "/", "search"), ("", "PgUp/PgDn", "page"), ("", "Esc", "close")],

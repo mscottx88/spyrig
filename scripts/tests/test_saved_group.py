@@ -132,6 +132,21 @@ class Saved(Base):
         self.assertTrue(again.proc_maxed(wid))
         self.assertEqual((again.sel, again.desk().undo), ("b2", []))       # the selection as it was, no undo step
 
+    def test_a_listing_pulled_out_is_saved_and_a_new_process_window_has_its_own(self):
+        """The split of the next process window was saved with its listing closed, so a restart found the process window
+        without it, and neither opened it."""
+        dash = self.start()
+        wid = dash.open_proc("main"); draw(dash)
+        lst = f"{wid}/list"
+        dash.focus_pane(lst)
+        self.assertTrue(dash.tear_off(lst, ("edge", "L"), dash.loose_rect(lst, 0, 0), dash.pane_undo(owner=wid))); draw(dash)
+        rect = dash._rects[lst]
+        self.assertEqual(rect[0], 0)
+        again = self.start()
+        self.assertEqual((again.part_window(lst), again._rects.get(lst)), (lst, rect))
+        other = again.open_proc("b2"); draw(again)
+        self.assertIn(f"{other}/list", again._rects)
+
     def test_a_closed_docked_dialog_keeps_its_place_without_holding_its_host(self):
         dash = self.start()
         self.assertTrue(dash.desk().place_edge(dash.DOC, windows.LEFT)); draw(dash)

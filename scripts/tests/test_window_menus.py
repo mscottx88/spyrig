@@ -7,10 +7,12 @@ import sys, unittest, unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rich.cells import cell_len
 from spyrig import menu as menus
 import dashboard as d
-from test_frame import dash_in, drag
+from test_frame import dash_in, down, drag
 from test_mouse import draw, find, plain, press, release
+from test_tree_drill import beside
 from test_window_keys import WID, docked_help, torn
 
 
@@ -145,6 +147,364 @@ class CountRule(unittest.TestCase):
             for hint in ("a layouts", "c cascade", "s stack", "t tile"):
                 self.assertIn(hint, plain(lines, len(lines) - 2))
             dash.key("esc"); dash.key("?"); draw(dash)                              # then with help: two
+
+
+def layout(dash) -> tuple:
+    """What an undo has to bring back: every window and each group's members and sizes."""
+    desk = dash.desk()
+    return sorted((w.on, w.state, tuple(w.rect), tuple(sorted(w.docked))) for w in desk.view), \
+        {m: tuple(r) for m, r in desk.member_rects.items()}
+
+
+class CascadeAll(unittest.TestCase):
+    """W C and Window > Cascade all: every group apart, each window on screen in one cascade."""
+
+    def titles_show(self, dash):
+        """Every window's title line starts where no window in front of it covers it."""
+        view = dash.desk().view
+        for i, w in enumerate(view):
+            x, y = w.rect[:2]
+            for v in view[i + 1:]:
+                a, b, c, e = v.rect
+                self.assertFalse(a <= x < a + c and b <= y < b + e, f"{w.on} lies under {v.on}")
+
+    def everything(self):
+        """The tree docked, help docked, settings floating with the keys."""
+        dash = dash_in()
+        dash.deploys = {}
+        dash.key("v"); draw(dash)
+        dash.key("?"); draw(dash)
+        win(dash, "d")
+        dash.front(""); draw(dash)
+        dash.key("o"); draw(dash)
+        self.assertEqual(sorted(dash.desk().win_of(dash.DOC).docked), ["help", "tree"])
+        self.assertEqual(dash.front_window(), "settings")
+        return dash
+
+    def test_everything_open_floats_in_no_group_each_title_in_view(self):
+        for how in ("key", "menu"):
+            with self.subTest(how):
+                dash = self.everything()
+                if how == "key":
+                    win(dash, "C")
+                else:
+                    dash.menu_do(item(window_menu(dash), "Cascade all").action); draw(dash)
+                self.assertEqual(states(dash), dict.fromkeys((dash.DOC, "tree", "help", "settings"), "float"))
+                self.assertEqual(dash.desk().groups, {})
+                self.titles_show(dash)
+                self.assertEqual((dash.front_window(), dash.desk().top().on), ("settings", "settings"))
+
+    def test_the_tree_or_a_docked_dialog_with_the_keys_ends_in_front_with_them(self):
+        for k in ("tree", "help", ""):
+            with self.subTest(k):
+                dash = self.everything()
+                dash.front(k); draw(dash)
+                win(dash, "C")
+                self.assertEqual((dash.front_window(), dash.desk().top().on), (k, k or dash.DOC))
+
+    def test_a_process_beside_the_tree_is_a_window_and_the_boxes_come_back(self):
+        dash = beside()
+        dash.key("enter"); draw(dash)
+        wid, was = dash.proc_standing(), layout(dash)
+        win(dash, "C")
+        self.assertEqual(states(dash), dict.fromkeys((dash.DOC, "tree", wid), "float"))
+        self.assertIsNone(dash.proc_standing())
+        self.assertIn("main", dash._rects)
+        self.assertEqual(dash.front_window(), wid)
+        win(dash, "z")
+        self.assertEqual((dash.proc_standing(), layout(dash)), (wid, was))
+
+    def test_infos_details_stay_in_info_wherever_it_was_docked(self):
+        for docked in (False, True):
+            with self.subTest(docked=docked):
+                dash = dash_in()
+                dash.info_lines = lambda now: dash._info_rows.append((0, "b1")) or [d.Text("b1")]
+                dash.key("i"); draw(dash)
+                if docked:
+                    win(dash, "d")
+                    self.assertIn(dash.DETAILS, dash.desk().win_of(dash.DOC).docked)
+                win(dash, "C")
+                self.assertEqual(states(dash), {dash.DOC: "float", "info": "float"})
+                self.assertEqual(dash.desk().win_of("info").docked, [dash.DETAILS])
+
+    def test_reset_is_the_way_back_in_one_step(self):
+        dash = self.everything()
+        wid = dash.open_proc("b1"); draw(dash)
+        win(dash, "C")
+        self.assertEqual(states(dash)[wid], "float")
+        win(dash, "r")
+        got = states(dash)
+        self.assertEqual((got[dash.DOC], got[wid]), ("auto", "max"))
+        self.assertEqual(dash.desk().win_of(dash.DOC).docked, ["tree"])
+        self.assertEqual(dash.desk().member_rects["tree"][0], 0)
+        self.assertEqual(list(dash.desk().win_of(dash.DOC).rect), [0, 0, 160, dash._ws[1]])
+        for n in ("help", "settings"):
+            self.assertEqual(tuple(dash.desk().win_of(n).rect), tuple(dash.overlay_place(n, 160, dash._ws[1])))
+
+    def test_undo_brings_the_arrangement_back_groups_included(self):
+        dash = self.everything()
+        was = layout(dash)
+        win(dash, "C")
+        win(dash, "z")
+        self.assertEqual(layout(dash), was)
+
+    def test_minimized_and_closed_windows_stay_as_they_are(self):
+        dash = self.everything()
+        win(dash, "m")                                                              # settings minimized
+        dash.front("help"); draw(dash)
+        dash.key("q"); draw(dash)                                                   # help closed, its place kept
+        win(dash, "C")
+        self.assertEqual(states(dash), dict.fromkeys((dash.DOC, "tree"), "float"))
+        self.assertEqual([w.on for w in dash.desk().minimized], ["settings"])
+        self.assertFalse(dash.help)
+
+    def test_c_still_cascades_a_group_whole(self):
+        dash = docked_help()
+        win(dash, "c")
+        self.assertEqual(states(dash), {dash.DOC: "float"})
+
+
+class ClosedPart(unittest.TestCase):
+    """A box closed while in a window of its own opens again in that window, where it was (window contract D4, C6)."""
+
+    def test_its_window_list_entry_opens_it_where_it_was(self):
+        for where in ("floating", "at an edge", "docked", "maximized"):
+            with self.subTest(where):
+                dash = torn()
+                if where == "at an edge":
+                    dash.desk().step("left", WID); draw(dash)
+                elif where == "docked":
+                    self.assertTrue(dash.desk().dock(WID, dash.DOC, None, "right")); draw(dash)
+                elif where == "maximized":
+                    win(dash, "x")
+                was = layout(dash)
+                win(dash, "w")
+                self.assertIn("b2", dash.shut())
+                self.assertIsNone(dash.desk().win_of(WID))
+                lines = draw(dash)
+                x, y = list_entry(dash, lines, "b2")
+                press(dash, lines, x, y); release(dash, x, y); draw(dash)
+                self.assertEqual((layout(dash), dash.front_window()), (was, WID))
+                self.assertNotIn("b2", dash.shut())
+
+    def test_reset_brings_it_home_and_undo_closes_it_again(self):
+        dash = torn()
+        win(dash, "w")
+        dash.show_pane("b2"); draw(dash)
+        win(dash, "z")
+        self.assertEqual(("b2" in dash.shut(), dash.part_windows()), (True, []))
+        win(dash, "r")
+        self.assertEqual((dash.shut(), dash.part_windows(), "b2" in dash._rects), ({}, [], True))
+        dash.close_pane("b2"); draw(dash)                                           # closed at home: opens at home
+        dash.show_pane("b2"); draw(dash)
+        self.assertEqual((dash.part_windows(), "b2" in dash._rects), ([], True))
+
+    def asked(self, dash):
+        """A permission wait starts on b2, closed: the next frames."""
+        self.assertIn("b2", dash.shut())
+        dash._ns["b2"].perm, dash._ns["b2"].perm_key = "Bash: rm", "p1"
+        draw(dash)
+        for _ in range(2):               # (and it stays so)
+            draw(dash)
+            w = dash.desk().win_of(WID)
+            self.assertIsNotNone(w)
+            self.assertFalse(w.min, "it came back minimized")
+            view = dash.desk().view
+            x, y, ww, h = w.rect
+            for v in view[view.index(w) + 1:]:
+                a, b, c, e = v.rect
+                self.assertFalse(a < x + ww and x < a + c and b < y + h and y < b + e, f"{v.on} covers it")
+
+    def test_a_wait_brings_it_back_from_minimized_without_the_keys(self):
+        dash = torn()
+        win(dash, "m")
+        self.assertTrue(dash.desk().win_of(WID).min)
+        dash.close_pane(WID); draw(dash)
+        dash.key("?"); draw(dash)
+        self.asked(dash)
+        self.assertEqual(dash.front_window(), "help")
+
+    def test_a_wait_brings_it_back_over_the_maximized_session_window_without_the_keys(self):
+        dash = torn()
+        win(dash, "w")
+        dash.front(""); draw(dash)
+        for _ in range(2):               # (it fills the workspace: restored, then maximized)
+            dash.desk().command("x", dash.DOC); draw(dash)
+        self.assertTrue(dash.desk().win_of(dash.DOC).max)
+        self.asked(dash)
+        self.assertEqual((dash.front_window(), dash.desk().active), ("", dash.DOC))
+
+    def test_a_wait_brings_it_back_in_its_group_behind_a_maximized_member(self):
+        dash = torn()
+        self.assertTrue(dash.desk().dock(WID, dash.DOC, None, "right")); draw(dash)
+        win(dash, "w")
+        dash.key("?"); draw(dash)
+        self.assertTrue(dash.desk().dock("help", dash.DOC, None, "right")); draw(dash)
+        dash.desk().step("up", "help"); draw(dash)
+        self.assertEqual(list(dash.desk().member_rects), ["help"])
+        self.asked(dash)
+        self.assertIn(WID, dash.desk().member_rects)
+        self.assertEqual(dash.front_window(), "help")
+
+    def test_torn_off_again_it_takes_the_new_place(self):
+        dash = torn()
+        self.assertTrue(dash.desk().dock(WID, dash.DOC, None, "right")); draw(dash)
+        win(dash, "w")
+        dash.shut().clear(); dash.panes_changed(); draw(dash)                       # open at home by another way
+        torn(dash, (30, 8, 50, 12))
+        self.assertEqual(list(dash.desk().win_of(WID).rect), [30, 8, 50, 12])
+
+
+class DockedProcess(unittest.TestCase):
+    """A process window docked into another has no title line of its own: its name there, on its listing's label, is its
+    grip (window contract C9)."""
+
+    def test_its_name_dragged_away_pulls_the_whole_window_out(self):
+        dash = dash_in()
+        wid = dash.open_proc("b1"); draw(dash)
+        win(dash, "d")
+        self.assertEqual(dash.desk().host_of(wid), dash.DOC)
+        was = layout(dash)
+        lines = draw(dash)
+        x, y = find(lines, lambda m: m.get("label") == f"{wid}/list")
+        drag(dash, (x + 1, y), (30, 20)); draw(dash)
+        self.assertIsNone(dash.desk().host_of(wid))
+        self.assertEqual(states(dash)[wid], "float")
+        self.assertIsNone(dash.part_window(f"{wid}/list"))                          # (its listing still in it)
+        self.assertIn(f"{wid}/detail", dash._rects)
+        self.assertEqual(dash.front_window(), wid)
+        win(dash, "z")
+        self.assertEqual(layout(dash), was)
+
+    def test_on_its_own_its_listing_still_pulls_out_by_its_name(self):
+        dash = dash_in()
+        wid = dash.open_proc("b1"); draw(dash)
+        dash.desk().place_free(wid, [20, 3, 100, 30]); lines = draw(dash)
+        x, y = find(lines, lambda m: m.get("label") == f"{wid}/list")
+        drag(dash, (x + 1, y), (140, 36)); draw(dash)
+        self.assertEqual(dash.part_window(f"{wid}/list"), f"{wid}/list")
+
+
+class ListCutShort(unittest.TestCase):
+    """The window list's +N, the windows with no room there: a click opens the Window menu on its list of every
+    window."""
+
+    def cut(self):
+        dash = dash_in()
+        dash.key("o"); draw(dash, 46, 24)
+        lines = draw(dash, 46, 24)
+        at = find(lines, lambda m: m.get("hit") == ("winmore",))
+        self.assertIsNotNone(at, "nothing cut off the window list")
+        return dash, lines, at
+
+    def test_a_click_opens_the_window_menu_on_every_window(self):
+        dash, lines, (x, y) = self.cut()
+        down(dash, lines, x, y)
+        self.assertFalse(dash.menu_bar().active, "it acted before it was let go")
+        release(dash, x, y, lines=lines)
+        bar = dash.menu_bar()
+        self.assertTrue(bar.active)
+        lines = draw(dash, 46, 24)
+        rows = dash.window_rows()
+        lv = bar.levels[-1]
+        self.assertEqual([menus.value(i.label) for i in lv.items[lv.sel:]], [dash.entry_label(w) for w in rows])
+        self.assertTrue(any("settings" in plain(lines, r) for r in range(2, 23)), "the menu does not show them")
+        dash.key("end"); dash.key("enter"); draw(dash, 46, 24)                       # the last: settings, with the keys
+        self.assertFalse(bar.active)
+        self.assertEqual(dash.front_window(), "settings")
+
+    def test_let_go_elsewhere_it_does_nothing(self):
+        dash, lines, (x, y) = self.cut()
+        down(dash, lines, x, y); release(dash, x, y - 6, lines=lines)
+        self.assertFalse(dash.menu_bar().active)
+
+    def test_a_list_with_room_has_no_count(self):
+        dash = dash_in()
+        self.assertIsNone(find(draw(dash), lambda m: m.get("hit") == ("winmore",)))
+
+
+class SmallScreen(unittest.TestCase):
+    """What a screen of 78 or 46 columns once lost (window contract C16)."""
+
+    def test_a_submenu_opened_by_a_press_waits_for_its_own_press(self):
+        """At 46 columns the submenu opens over the item pressed: letting the button go chose the item under it."""
+        for dx in range(0, 20, 2):          # (wherever on the item: the submenu covers a part of it)
+            with self.subTest(dx=dx):
+                dash = dash_in()
+                draw(dash, 46, 24)
+                dash.key("alt_v"); lines = draw(dash, 46, 24)
+                y = next(r for r in range(24) if "Panes" in plain(lines, r))
+                x = plain(lines, y).index("Panes") + dx
+                down(dash, lines, x, y); lines = draw(dash, 46, 24)
+                release(dash, x, y, lines=lines); draw(dash, 46, 24)
+                self.assertEqual((dash.menu_bar().active, len(dash.menu_bar().levels)), (True, 2))
+
+    def test_ctrl_left_on_a_box_with_no_room_beside_the_others_takes_it_to_the_frames_edge(self):
+        dash = dash_in()
+        dash.deploys = {}
+        dash.focus_pane("b2"); draw(dash, 46, 24)
+        self.assertGreater(len(dash.doc_grid().open_panes()), 1)
+        dash.key("ctrl_left"); draw(dash, 46, 24)
+        w = dash.desk().win_of(WID)
+        self.assertIsNotNone(w, "it stayed in the session's window")
+        self.assertEqual((w.state, w.rect[0], w.rect[3]), ("dock", 0, dash._ws[1]))
+        self.assertLess(w.rect[2], 46)
+        self.assertEqual(dash.front_window(), WID)
+        dash.key("W"); dash.key("z"); dash.key("esc"); draw(dash, 46, 24)            # one step back
+        self.assertEqual((dash.part_windows(), "b2" in dash._rects), ([], True))
+
+    def test_ctrl_arrow_on_a_maximized_box_already_at_that_side_leaves_it_in_its_window(self):
+        for way in ("left", "right"):
+            with self.subTest(way):
+                dash = dash_in()
+                dash.deploys = {}
+                dash.focus_pane("b1"); draw(dash)
+                for k in (f"ctrl_{way}", "ctrl_up"):
+                    dash.key(k); draw(dash)
+                self.assertEqual(dash.doc_grid().max, "b1")
+                dash.key(f"ctrl_{way}"); draw(dash)
+                self.assertEqual((dash.part_windows(), dash.doc_grid().max), ([], "b1"))
+                self.assertEqual(dash._flash[0], "there already, or no room")
+
+    def test_the_tree_stays_in_the_session_window_moved_or_in_columns(self):
+        """At 78 columns the session's window came off its maximized size too narrow for the tree docked in it, and in
+        columns beside help it got half the frame: the tree hid."""
+        for keys in (("down",), ("v",)):
+            with self.subTest(keys=keys):
+                dash = dash_in()
+                dash.deploys = {}
+                dash.key("v"); draw(dash, 78, 24)
+                self.assertTrue(dash.side_shown())
+                if keys == ("v",):
+                    dash.key("?"); draw(dash, 78, 24)
+                dash.front(""); draw(dash, 78, 24)
+                dash.key("W"); [dash.key(k) for k in keys]; dash.key("esc"); draw(dash, 78, 24)
+                self.assertNotEqual(dash.desk().win_of(dash.DOC).state, "auto")
+                self.assertTrue(dash.side_shown(), dash.desk().win_of(dash.DOC).rect)
+
+    def test_a_box_alone_keeps_its_x_on_a_narrow_title_line(self):
+        for w in (60, 46, 40):               # (under 46: none, and - and □ where they are drawn)
+            with self.subTest(width=w):
+                dash = dash_in()
+                dash.deploys = {}
+                draw(dash, w, 24)
+                dash.order = ["main"]
+                dash._ns = {"main": dash._ns["main"]}
+                dash.session_title = lambda limit=0: "a prompt of some length"[:limit or None]
+                draw(dash, w, 24)
+                self.assertEqual(dash.lone_box(), "main")
+                lines = draw(dash, w, 24)
+                line = plain(lines, dash._ws[0])
+                if w < 46:
+                    self.assertNotIn(dash.ic("close"), line)
+                    at = cell_len(line[:line.rindex(" - ") + 1])
+                    press(dash, lines, at, dash._ws[0]); release(dash, at, dash._ws[0], lines=lines)
+                    self.assertTrue(dash.desk().win_of(dash.DOC).min)
+                    continue
+                self.assertIn(dash.ic("close"), line)
+                at = [cell_len(line[:i]) for i, c in enumerate(line) if c == dash.ic("close")][-1]
+                press(dash, lines, at, dash._ws[0]); release(dash, at, dash._ws[0], lines=lines)
+                self.assertIn("main", dash.shut())                                  # (it closes the box)
 
 
 class Alone(unittest.TestCase):
