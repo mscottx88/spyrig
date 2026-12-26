@@ -3,7 +3,7 @@ title: 'Every panel is a window'
 type: feature
 ticket: '4'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '8daffa161dc7555e2422033842e41692ff45d0cb'
 route: full
 route_source: auto
