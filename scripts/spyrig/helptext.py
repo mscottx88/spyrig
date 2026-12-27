@@ -139,7 +139,7 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
                 "their name, closing them; other panes have none (- and □: double-click the name, Ctrl+arrows, View "
                 "> Panes); a process window's ❐ makes it a normal "
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
-    ("drag", "a line between panes resizes both (a crossing both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
+    ("drag", "a line between panes resizes both (where lines meet, of panes or windows, both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
              "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "

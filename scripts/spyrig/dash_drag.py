@@ -191,6 +191,76 @@ class DragMixin:
         desk._aim(w, x, y)
         return True
 
+    # Three kinds of line meet on the screen: between placed windows (the Desk's), between the members of a group (its
+    # grid's) and between a window's parts (its own grid's). Each is dragged by its owner; where one ends on a line of
+    # another kind, the joint is one to the user, so a drag of that line there takes the ones ending on it along:
+    # `joint` [(the window whose parts they are, None for a group's members; the grid; its undo step from before)].
+    def join_lines(self, at: tuple, host: str | None = None) -> None:
+        """Hold every line that ends at cell `at` on the line pressed there: on one between placed windows, those of
+        the groups and of the parts in them; on one between the members of `host`'s group, those of their parts."""
+        self.joint_cancel()
+        self.joint = [(m, g, self.pane_undo(owner=m) if m is not None else None) for m, g in self.grids_in(host) if g.join(*at)]
+
+    def grids_in(self, host: str | None = None) -> list:
+        """The grids inside the placed windows, [(None, a group's) or (the window whose parts it lays out, its grid)];
+        `host`: only those of the parts in that group's members."""
+        desk, got = self.desk(), []
+        for w in desk.view:
+            group = desk.group_host(w) if w.docked else None
+            if (group != host) if host is not None else (w.max or not (w.dock or w.flows)):
+                continue
+            if host is None and group is not None:
+                got.append((None, desk.groups[group]))
+            for m in (w.on,) if group is None else [n for n in desk.groups[group].panes if n in desk.member_rects]:
+                if self.has_parts(m) and (g := self.grid_of(m)) is not None:
+                    got.append((m, g))
+        return got
+
+    def at_joint(self, at: tuple) -> bool:
+        """Whether lines of any kind meet at a cell so that a drag there moves both. A name or a label can lie over
+        the cell: the joint has it all the same (the rest of the name moves the window)."""
+        desk = self.desk()
+        if (over := desk.hit(*at)) is None:   # (as drawn: on a shared line the lower window)
+            return False
+        w = over[0]
+        if desk._inner(w, *at) and (desk.crossing(*at) or any(g.ends(*at) for _m, g in self.grids_in())):
+            return True
+        host = desk.group_host(w) if w.docked else None
+        if host is not None and (h := desk.groups[host].hit(*at)) is not None and h.splitters:
+            return len(h.splitters) > 1 or any(g.ends(*at) for _m, g in self.grids_in(host))
+        m = desk.member_at(*at) if w.docked else w.on
+        g = self.grid_of(m) if m is not None and self.has_parts(m) else None
+        return g is not None and (h := g.hit(*at)) is not None and len(h.splitters) > 1
+
+    def joint_pull(self, x: int, y: int) -> bool:
+        """The lines held with the one dragged follow the pointer too; whether any moved."""
+        held = self.__dict__.get("joint") or ()
+        if not any([g.drag(x, y) for m, g, _was in held if m is None or self.grid_of(m) is g]):
+            return False
+        self.desk()._seam()
+        self._grid_rev = self.__dict__.get("_grid_rev", 0) + 1
+        return True
+
+    def joint_drop(self) -> None:
+        """Let go with the line dragged: the parts' step to undo (a group's is in the Desk's own; inside one_undo)."""
+        held, self.joint = self.__dict__.get("joint") or (), None
+        for _m, g, _was in held:
+            g.release()
+        moved = [(m, was) for m, g, was in held if m is not None and g.to_json() != was[2]]
+        if not moved:
+            return
+        moved.sort(key=lambda v: v[0] != self.DOC)            # (a step is the boxes' or one process window's, with
+        (_m, step), *more = moved                             # the other process windows' beside it: pane_back)
+        self.panes_changed((*step, self.parts_now(), {m: was[2] for m, was in more}) if more else step)
+        for m, _was in more:
+            self.save_panes(m)
+
+    def joint_cancel(self) -> None:
+        """Back where they were, with the line dragged."""
+        held, self.joint = self.__dict__.get("joint") or (), None
+        if any([g.cancel() for _m, g, _was in held]):
+            self._grid_rev = self.__dict__.get("_grid_rev", 0) + 1
+
     def window_under(self, x: int, y: int):
         """The window drawn at a workspace cell (the front one), and its member there (None: no group)."""
         desk = self.desk()
@@ -243,7 +313,9 @@ class DragMixin:
         own group (moved there), another window's edge band (docked into it), else floating at the pointer."""
         desk = self.desk()
         if d["split"]:
-            if not desk.group_pull(x, y):
+            if not d["moved"]:
+                self.join_lines((d["x"], d["y"]), d["owner"])
+            if not any([desk.group_pull(x, y), self.joint_pull(x, y)]):
                 return False
             d["moved"], self._click = True, None
             return True
@@ -305,7 +377,9 @@ class DragMixin:
         hover said (one undo step, from before the drag)."""
         desk = self.desk()
         if d["split"]:
-            desk.group_drop()
+            with self.one_undo():
+                desk.group_drop()
+                self.joint_drop()
             return True
         hover, m = d.get("hover"), d["pane"]
         if not d["moved"] or hover is None or d.get("rect") is None or desk.host_of(m) != d["owner"]:
@@ -428,6 +502,7 @@ class DragMixin:
 
     def doc_cancel(self) -> bool:
         """Esc: a line or a label being dragged goes back where it was (nothing moved for a label until its drop)."""
+        self.joint_cancel()
         d, self.doc_drag = self.__dict__.get("doc_drag"), None
         if d is None:
             return False

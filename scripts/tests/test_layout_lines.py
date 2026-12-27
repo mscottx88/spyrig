@@ -175,6 +175,168 @@ class EveryLayout(unittest.TestCase):
                     with self.subTest(zones=zones, front=ids[front], window=i):
                         self.assertEqual((desk.win_of(i).state, [nx, nt, nx + nw, nt + nh]), ("dock", want))
 
+    def test_a_name_over_a_joint_leaves_it_the_joint_s(self):
+        """The joint's cell drags both lines though the lower window's name is drawn over it; the cell beside it is
+        the name's, and no line moves."""
+        for off, up in ((0, -4), (1, 0)):
+            dash = proc_dash()
+            dash.sidebar = True
+            draw(dash)
+            a1 = dash.open_proc("a1")
+            desk = dash.desk()
+            desk.snap(desk.win_of(dash.DOC), windows.TOP); desk.snap(desk.win_of(a1), windows.BOTTOM)
+            dash.after_desk()
+            draw(dash)
+            tree = desk.member_rects["tree"]
+            down(dash, draw(dash), tree[2] - 1, dash._ws[0] + 3)                 # the tree's line over to the name
+            for x in (30, 26):
+                release(dash, x, dash._ws[0] + 3, kind="drag")
+            release(dash, 26, dash._ws[0] + 3)
+            lines = draw(dash)
+            x, y = desk.member_rects["tree"][2] - 1, desk.win_of(a1).rect[1]
+            with self.subTest(off=off):
+                self.assertTrue({"name", "label"} & set(hit_at(lines, x + off, dash._ws[0] + y)))
+                down(dash, lines, x + off, dash._ws[0] + y)
+                release(dash, x + off + 4, dash._ws[0] + y - 4, kind="drag")
+                draw(dash)
+                self.assertEqual(desk.win_of(a1).rect[1] - y, up)
+                self.assertEqual(desk.member_rects["tree"][2] - 1, x + (0 if off else 4))
+
+    # a joint of two kinds of line: one between windows (or between windows docked together) and one inside a window
+    def mixed(self):
+        """(name, a dashboard, the axis of the outer line) with an inner line of each kind ending on an outer line."""
+        T, B, L, R = windows.TOP, windows.BOTTOM, windows.LEFT, windows.RIGHT
+
+        def tree_over(dash, a1, zones=(T, B)):              # the docked tree beside the boxes, a process under them
+            for wid, zone in zip((dash.DOC, a1), zones):
+                dash.desk().snap(dash.desk().win_of(wid), zone)
+
+        def no_tree(dash):                                  # the boxes' own lines
+            dash.desk().undock("tree", [5, 5, 60, 12])
+            dash.desk().command("m", "tree")
+
+        def boxes_over(dash, a1):
+            no_tree(dash)
+            tree_over(dash, a1)
+
+        def boxes_above(dash, a1):
+            no_tree(dash)
+            dash.desk().dock(a1, "session", "session", "bottom")
+
+        def both(dash, a1):                                 # an inner line from above and one from below, at one cell
+            b2 = dash.open_proc("b2")
+            draw(dash, self.W, self.H)
+            tree_over(dash, a1)
+            dash.desk().dock(b2, a1, a1, "left")
+            draw(dash, self.W, self.H)
+            g, x = dash.desk().groups[dash.desk().host_of(b2) or b2], dash.desk().member_rects["session"][0]
+            r = dash.desk().member_rects[a1]
+            g.press(r[0], r[1] + 3); g.drag(x, r[1] + 3); g.release()
+
+        yield "tree over a process", tree_over, "y"
+        yield "a process over the tree", lambda dash, a1: tree_over(dash, a1, (B, T)), "y"
+        yield "boxes over a process", boxes_over, "y"
+        yield "a process beside the session", lambda dash, a1: tree_over(dash, a1, (R, L)), "x"
+        yield "the session beside a process", lambda dash, a1: tree_over(dash, a1, (L, R)), "x"
+        yield "a process docked under the boxes", boxes_above, "y"
+        yield "a process docked right of the boxes", lambda dash, a1: dash.desk().dock(a1, "session", "session", "right"), "x"
+        yield "lines from above and below", both, "y"
+
+    def state(self, dash):
+        """Every line inside a window: {(its window, its split, its axis): its place across}; and every window's rect."""
+        draw(dash, self.W, self.H)
+        desk, lines = dash.desk(), {}
+        grids = {("group", h): g for h, g in desk.groups.items()}
+        for m in [w.on for w in desk.view if not w.docked] + list(desk.member_rects):
+            if dash.has_parts(m) and (g := dash.grid_of(m)) is not None:
+                grids["parts", m] = g
+        for key, g in grids.items():
+            for s in g.layout(g.area).splitters:
+                lines[(*key, s.path, s.i, s.axis)] = (s.rect, g.area)
+        return lines, {w.on: tuple(w.rect) for w in desk.view}, dict(desk.member_rects)
+
+    def ends(self, state, axis, dash):
+        """The cells where an inner line across `axis` ends on an outer line: {(x, y): its keys}."""
+        lines, wins, members = state
+        out = {}
+        for key, ((x, y, w, h), _area) in lines.items():
+            if key[-1] != ("row" if axis == "y" else "col"):
+                continue
+            for at in ((x, y - 1), (x, y + h)) if axis == "y" else ((x - 1, y), (x + w, y)):
+                i = 0 if axis == "x" else 1
+                rects = [r for r in (*wins.values(), *members.values()) if r[0] <= at[0] < r[0] + r[2] and r[1] <= at[1] < r[1] + r[3]]
+                if any(r[i] == at[i] for r in rects) and any(r[i] + r[i + 2] - 1 == at[i] for r in rects):
+                    out.setdefault(at, []).append(key)
+        return out
+
+    def test_a_joint_of_two_kinds_of_line_moves_both_ways(self):
+        every = 0
+        for name, make, axis in self.mixed():
+            for front in ("a1", "main"):
+                def fresh():
+                    dash = proc_dash()
+                    dash.sidebar = True
+                    draw(dash, self.W, self.H)
+                    for nid in [n for n in dash.order if n not in ("main", "b2")]:   # (room for the lines to move)
+                        dash.close_pane(nid)
+                    a1 = dash.open_proc("a1")
+                    draw(dash, self.W, self.H)
+                    make(dash, a1)
+                    dash.after_desk()
+                    dash.focus_pane(a1 if front == "a1" else front)
+                    return dash, self.state(dash)
+                dash, was = fresh()
+                tried = 0
+                for (x, y), keys in self.ends(was, axis, dash).items():
+                    if (g := dash.desk().hit(x, y)) is None or g[1] in ("min", "max", "close"):
+                        continue
+                    if g[1] == "in" and g[0] is not dash.keys_win():   # (inside a window without the keys: to the front)
+                        continue
+                    for by, end in (((2, 2), "undo"), ((-2, -2), "esc"), ((2, -2), "undo")):
+                        if self.room(dash, x, y, by):
+                            with self.subTest(layout=name, front=front, at=(x, y), by=by, end=end):
+                                self.pull_joint(*fresh(), keys, x, y, by, axis, end)
+                            tried += 1
+                if self.W >= 160:
+                    with self.subTest(layout=name, front=front):
+                        self.assertGreater(tried, 0, "no joint")
+                every += tried
+        self.assertGreater(every, 10)
+
+    def room(self, dash, x, y, by):
+        """Whether every window and pane at a cell's lines can give what a pull by `by` takes."""
+        desk = dash.desk()
+        rects = [*dash._rects.items(), *desk.member_rects.items(), *((w.on, w.rect) for w in desk.view)]
+        for n, r in rects:
+            own = desk.mins.get(n, (0, 0))
+            for i, (at, least) in enumerate(((x, max(own[0], windows.MIN_W) + 1), (y, max(own[1], windows.MIN_H) + 1))):
+                edge = r[i] if by[i] > 0 else r[i] + r[i + 2] - 1
+                if edge == at and r[i + 2] - abs(by[i]) < least:
+                    return False
+        return True
+
+    def pull_joint(self, dash, was, keys, x, y, by, axis, end):
+        """The joint at (x, y) pulled `by` cells: the inner lines `keys` and the line they end on follow, and one Esc, or
+        one undo after it was let go, puts everything back."""
+        top, i = dash._ws[0], 0 if axis == "y" else 1
+        down(dash, draw(dash, self.W, self.H), x, y + top)
+        for part in (1, 2):
+            release(dash, x + by[0] * part // 2, y + top + by[1] * part // 2, kind="drag")
+        now = self.state(dash)
+        for key in keys:
+            self.assertIn(key, now[0])
+            self.assertEqual(now[0][key][0][i] - was[0][key][0][i], by[i], key)
+        before, after = {**was[1], **was[2]}, {**now[1], **now[2]}
+        self.assertIn(by[1 - i], [r[1 - i] - before[n][1 - i] for n, r in after.items()], "the line it ends on")
+        if end == "esc":
+            dash.key("esc")
+        else:
+            release(dash, x + by[0], y + top + by[1])
+            self.assertEqual(self.state(dash), now, "let go")
+            dash.key("W"); dash.key("z"); dash.key("esc")
+        self.assertEqual(self.state(dash), was, end)
+        self.assertFalse(dash.__dict__.get("joint"))
+
     def test_the_lower_window_shows_its_name_and_buttons_whichever_is_in_front(self):
         for name, dash in self.layouts(self.TURNS):
             for w in [w for w in dash.desk().view if w.state == "float"]:   # (one over the line would cover it)

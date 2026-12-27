@@ -200,6 +200,13 @@ class DeskDragMixin:
             v is not w and not v.max and (v.dock or v.flows) and v.base[1] + v.base[3] == w.base[1]
             and v.rect[0] <= x < v.rect[0] + v.rect[2] for v in self.view)
 
+    def crossing(self, x: int, y: int) -> bool:
+        """Whether a line between placed windows side by side and one between windows one over the other meet here."""
+        there = [v for v in self.view if not v.max and (v.dock or v.flows)
+                 and v.rect[0] <= x < v.rect[0] + v.rect[2] and v.rect[1] <= y < v.rect[1] + v.rect[3]]
+        return 0 < x < self.W and 0 < y < self.H and any(x in (v.base[0], v.base[0] + v.base[2]) for v in there) \
+            and any(y in (v.base[1], v.base[1] + v.base[3]) for v in there)
+
     def _lines_at(self, w: Win, grip: str, x: int, y: int) -> list:
         """The lines a press at a cell takes: [(axis, its place as a dock's part of the area, its cell)]: those of `w`'s
         `grip`, and at a joint every other placed window's line through that cell, so a joint moves both ways and all

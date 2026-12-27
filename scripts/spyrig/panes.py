@@ -374,19 +374,45 @@ class Grid:
         self._drag = (x, y, h.splitters, self._snap(), self.area)
         return True
 
+    def join(self, x: int, y: int) -> bool:
+        """A press on a line outside this grid that its rect ends on (shared mode): the splitters that end at that cell
+        are held with it, so the joint they make moves both ways. False: none ends there."""
+        ends = self.ends(x, y)
+        if ends:
+            self._drag = (x, y, ends, self._snap(), self.area)
+        return bool(ends)
+
+    def ends(self, x: int, y: int) -> tuple:
+        """The splitters that end at a cell of the rect's own border (shared mode)."""
+        gx, gy, gw, gh = self.area
+        if not self.shared or not inside(self.area, x, y) or (x not in (gx, gx + gw - 1) and y not in (gy, gy + gh - 1)):
+            return ()
+        return tuple(s for s in self._layout().splitters if _end(s, x, y) == (x, y))
+
     def drag(self, x: int, y: int) -> bool:
         """Move the splitter held: only its two sides change, neither under its minimum. True if a size changed."""
         if self._drag is None:
             return False
         x0, y0, splitters, snap, area = self._drag
-        if self.area != area:        # the terminal was resized under the drag: it ends where it was
+        # the terminal was resized under the drag: it ends where it was (across the lines held the room may change: the
+        # line they end on moves with them, join)
+        if any(self.area[a::2] != area[a::2] for a in {0 if s.axis == "row" else 1 for s in splitters}):
             self._drag = None
             return False
-        before = self._layout().panes
-        self._back(snap)
-        for s in splitters:
-            self._shift(s.path, s.i, s.j, x - x0 if s.axis == "row" else y - y0)
-        return self._layout().panes != before
+        # measured in the room there was at the press: in less, before the next frame has laid the windows out again, a
+        # pane could give way
+        now, self.area = self.area, area
+        try:
+            lay = self._layout()
+            there = {(s.axis, s.path, s.i, s.j, s.before, s.after) for s in lay.splitters}
+            if any((s.axis, s.path, s.i, s.j, s.before, s.after) not in there for s in splitters):
+                return False         # (other panes there by now)
+            self._back(snap)
+            for s in splitters:
+                self._shift(s.path, s.i, s.j, x - x0 if s.axis == "row" else y - y0)
+            return self._layout().panes != lay.panes
+        finally:
+            self.area = now
 
     def release(self) -> None:
         self._drag = None

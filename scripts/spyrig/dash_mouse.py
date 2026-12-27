@@ -79,6 +79,8 @@ class MouseMixin:
         if over is None:
             return self.bar_press(ev, *hit["bar"]) if "bar" in hit else self.click(ev)
         w, grip = over
+        if ("name" in hit or "label" in hit) and self.at_joint(at):   # a name over a joint: the joint's cell
+            hit = ev.hit = {k: v for k, v in hit.items() if k not in ("name", "label")}
         session = w.on == self.DOC or self.DOC in w.docked
         back = w is not self.keys_win()            # a window without the keys (a docked group is one window)
         if "bar" in hit:                           # a scroll bar, before moving or resizing its window
@@ -340,7 +342,16 @@ class MouseMixin:
             self.bar_drag = self.held = None
             return False
         if ev.kind == "drag":
-            if desk.drag is None or at is None or not desk.pull(*at):
+            if desk.drag is None or at is None:
+                return False
+            if not desk.drag["moved"]:
+                self.join_lines((desk.drag["x"], desk.drag["y"]))
+            pulled = desk.pull(*at)
+            if desk.drag is not None and "lines" in desk.drag:   # a line between windows, not a window
+                self.joint_pull(*at)
+            else:
+                self.joint_cancel()
+            if not pulled:
                 return False
             if desk.drag is not None:
                 self.focus_pane(desk.drag["win"].on)
@@ -351,7 +362,12 @@ class MouseMixin:
         self.held = None
         if desk.drag is None:
             return False
-        if desk.drop() != "click":   # (a press has acted already)
+        if self.__dict__.get("joint"):
+            with self.one_undo():
+                desk.drop()
+                self.joint_drop()
+            self.after_desk()
+        elif desk.drop() != "click":   # (a press has acted already)
             self.after_desk()
         return True
 

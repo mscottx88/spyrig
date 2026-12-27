@@ -41,6 +41,7 @@ Full suite (6 parts at once): 1,636 tests, 0 failures, 5 skipped.
 | A drag on the line between an upper and a lower window took the lower one out, since that line is also its title line; so did a drag at the end of a line on the frame's edge | `scripts/spyrig/windows_drag.py:197`, `scripts/spyrig/windows_drag.py:203` | `scripts/tests/test_layout_lines.py`: every shared line of every layout, either window in front, every kind of window; journey `the_line_between_a_top_and_a_bottom_window_resizes_both` |
 | With the upper window in front, its bottom border hid the lower window's name and buttons | `scripts/spyrig/windows.py:386` | `test_the_lower_window_shows_its_name_and_buttons_whichever_is_in_front` |
 | A press on a T joint (three windows) moved one of its two lines or both, by which window was in front | `scripts/spyrig/windows_drag.py`, `_lines_at` | `test_a_joint_moves_every_window_round_it_both_ways` |
+| A joint of two kinds of line (the docked tree's line ending on the line over a process window) moved one way only: each kind had its own drag. A lower window's name over a joint took the drag | `scripts/spyrig/dash_drag.py`, `join_lines` and `at_joint`; `scripts/spyrig/panes.py`, `join` | `test_a_joint_of_two_kinds_of_line_moves_both_ways` |
 
 ## Rulings
 

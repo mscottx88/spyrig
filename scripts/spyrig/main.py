@@ -110,8 +110,8 @@ Refreshes every 5 s (--interval); keys redraw at once. Reads local files only (p
 writes only its saved settings (~/.claude/agent-dashboard/prefs.json) and the ETA history beside them
 (eta-history.json: each command's last run durations), never with --fresh or --once, and the recordings you ask for.
 Panes: they always fill the session's window, with no gaps and none behind another, two neighbors sharing one line.
-Drag the line between two to resize both (where lines cross, both ways); a double-click on it makes the two sides
-equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
+Drag the line between two to resize both (where lines meet, of panes or windows, both ways); a double-click on it makes
+the two sides equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
 right that closes it (W w too; the last box as well: the session's window then says so), as has a window docked below
 a group's title line (info's details). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
 dock it there, or anywhere else to undock it as a window of its own (a process window's listing or details too, while the other shows: closing
