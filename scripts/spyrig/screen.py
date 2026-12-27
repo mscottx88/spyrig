@@ -1,13 +1,52 @@
 """The terminal output: Screen, which writes only the cells that changed (diff_spans), and hit_at."""
 from __future__ import annotations
 
+import re
 import time
 from functools import lru_cache
 from itertools import repeat
 from rich.segment import Segment
 from rich.style import Style
-from rich.cells import cell_len
+from rich.cells import cell_len, set_cell_size
 from spyrig.render import exact_frame
+
+
+EMOJI_JOINS = re.compile("[\u200d\ufe0f\U0001f3fb-\U0001f3ff]")   # joiner, emoji-style selector (VS16), skin tones
+
+
+@lru_cache(maxsize=4096)
+def _apart(text: str) -> str:
+    """`text` (holding one of EMOJI_JOINS) in characters every terminal draws in the cells rich counted for it. rich
+    counts a joined emoji (a woman, a skin tone, a joiner, a briefcase) as the one picture some terminals draw; VS
+    Code's draws each part, so the row came out wider than its window, its right border moved and its end wrapped onto
+    the row below. The first part stands for the whole, and a character rich widened for VS16 gets a space after it."""
+    cells = cell_len(text)
+    text = re.sub("[\U0001f3fb-\U0001f3ff]", "", text)
+    if cell_len(EMOJI_JOINS.sub("", text)) != cells:   # else this rich counts every part: they all stay
+        text = re.sub("\u200d.?", "", text, flags=re.S)
+        text = re.sub("(.)\ufe0f+\u20e3?", lambda m: m[1] + " " * (cell_len(m[0]) - cell_len(m[1])), text, flags=re.S)
+    text = EMOJI_JOINS.sub("", text)
+    return text if cell_len(text) == cells else set_cell_size(text, cells)
+
+
+def drawn_true(line: list) -> list:
+    """A row's segments with every joined emoji taken apart (_apart); the row itself when it has none."""
+    if not any(EMOJI_JOINS.search(seg.text) for seg in line if not seg.text.isascii()):
+        return line
+    return [seg if seg.control or seg.text.isascii() or not EMOJI_JOINS.search(seg.text)
+            else Segment(_apart(seg.text), seg.style) for seg in line]
+
+
+class DrawnTrue:
+    """A frame printed once (--once), its rows as Screen writes them (drawn_true)."""
+
+    def __init__(self, renderable):
+        self.renderable = renderable
+
+    def __rich_console__(self, console, options):
+        for line in console.render_lines(self.renderable, options, pad=True):
+            yield from drawn_true(line)
+            yield Segment.line()
 
 
 @lru_cache(maxsize=4096)
@@ -383,6 +422,7 @@ class Screen:
         lines = exact_frame(c, renderable, c.options.update(width=width, height=height))
         if lines is None:
             lines = c.render_lines(renderable, c.options.update(width=width, height=height), pad=True)[:height]
+        lines = [drawn_true(line) for line in lines]
         out = []
         if (width, height) != self.size:
             self.size, self.lines = (width, height), []

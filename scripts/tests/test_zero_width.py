@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 import dashboard as d
-from rich.cells import get_character_cell_size
+from rich.cells import cell_len, get_character_cell_size
 from rich.console import Console
 from rich.segment import Segment
 from rich.style import Style
@@ -139,7 +139,8 @@ class ZeroWidthTest(unittest.TestCase):
         out.seek(0)
         out.truncate()
         screen.update(Text(rows[1]), 20, 1)
-        self.assertEqual(out.getvalue(), "\x1b[1;16HR")      # Q is in column 16 (two cells fewer than characters)
+        # where rich counted it: the sign with VS16 is one cell or two, by rich's version
+        self.assertEqual(out.getvalue(), f"\x1b[1;{15 + cell_len(WARN + VS16)}HR")
         self.assert_frames_draw_true([Text(r) for r in rows], 20, 1)
         self.assert_frames_draw_true([Text("e" + ACUTE + "x" + ZWJ + "y" + ZWSP + "z Q"),
                                       Text("e" + ACUTE + "x" + ZWJ + "y" + ZWSP + "z R")], 12, 1)
@@ -224,6 +225,30 @@ class ZeroWidthTest(unittest.TestCase):
                 lines = [mutate(l, w) if rnd.random() < 0.6 else l for l in lines]
             with self.subTest(trial=trial):
                 self.assert_frames_draw_true(frames, w, h)
+
+    def test_a_joined_emoji_fills_the_cells_rich_counted_in_a_terminal_that_draws_its_parts(self):
+        """VS Code's terminal gives each part of a joined emoji its own cells (a skin tone two, VS16 none): with a
+        persona's emoji in a message, every row of the box must still end at its border."""
+        def apart(text: str) -> int:   # the columns such a terminal fills
+            return sum(2 if "\U0001f3fb" <= ch <= "\U0001f3ff" else get_character_cell_size(ch) for ch in text)
+
+        woman, tone, case = "\U0001f469", "\U0001f3fd", "\U0001f4bc"
+        for name, s in {"persona": woman + tone + ZWJ + case, "no tone": woman + ZWJ + case, "thumb": "\U0001f44d" + tone,
+                        "warning": WARN + VS16, "keycap": "1" + VS16 + "\u20e3", "tone alone": tone,
+                        "flag": "\U0001f3f3" + VS16 + ZWJ + "\U0001f308", "letters": "x" + ZWJ + "y",
+                        "cut": woman + tone + ZWJ, "text": "caf\u00e9"}.items():
+            for segs in ([Segment(s + " hi")], [Segment(c) for c in s] + [Segment(" hi")]):
+                with self.subTest(name, parts=len(segs)):
+                    row = segs + [Segment("|")]
+                    w = sum(cell_len(x.text) for x in row)
+                    out, con = _console(w, 1)
+                    d.Screen(con).update(d.Lines([row]), w, 1)
+                    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out.getvalue())
+                    self.assertEqual(apart(text), w, ascii(text))
+                    self.assertTrue(text.endswith("hi|"), ascii(text))
+                    out, con = _console(w, 1)
+                    con.print(d.DrawnTrue(d.Lines([row])), height=1)   # --once
+                    self.assertEqual(out.getvalue().rstrip("\n"), text)
 
 
 if __name__ == "__main__":

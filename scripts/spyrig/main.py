@@ -210,7 +210,7 @@ from spyrig.procs import live_session_ids
 from spyrig.system import SysStats
 from spyrig.prefs import MOTION, load_prefs, resolve_prefs, GAUGE_AT
 from spyrig.sessions import sessions, busy_sessions, list_sessions
-from spyrig.screen import hit_at, Screen
+from spyrig.screen import hit_at, Screen, DrawnTrue
 from spyrig.keyboard import Mouse, keys, next_wait
 from spyrig.dash_session import SessionMixin
 from spyrig.dash_data import DataMixin
@@ -339,7 +339,7 @@ def main() -> None:
         d.help, a.once = True, True
     if a.once:
         h = a.height or console.height
-        console.print(d.render(console.width, h), height=h)
+        console.print(DrawnTrue(d.render(console.width, h)), height=h)
         return
     a.animate = True   # the live screen animates (Motion permitting); --once and the text outputs never do
     a.truecolor = motion_fx.truecolor_env() and console.color_system == "truecolor"
