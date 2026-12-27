@@ -1,0 +1,46 @@
+# epic-many-process-windows: one lane, in build order (all three change the same window code).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Several processes side by side"
+description = "Opening a process never closes another: each gets a window of its own, tiled with the others beside the tree. A click on a tree row opens one with the keys still in the tree."
+verify = "Click 3 processes in the tree: all 3 windows show side by side and the keys are still in the tree. Close one: the other two stay. The contract proof reports 0 failing checks."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-6", "INV-9", "INV-11", "INV-12", "INV-13", "INV-17", "INV-18", "INV-21", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_process.py", "scripts/spyrig/dash_sidebar.py", "scripts/spyrig/dash_mouse.py", "scripts/spyrig/windows_groups.py", "scripts/spyrig/dash_compose.py", "scripts/spyrig/helptext.py", "scripts/tests/contract_proof.py"]
+after = ["2.7"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Opened processes come back"
+description = "The process windows beside the tree return as they were after a restart, a session switch, or choosing a saved layout."
+verify = "Open 3 processes beside the tree, resize one, restart: all 3 are back at their sizes. Save the layout, close them, choose it: they are back again."
+covers = ["E01-REQ-16", "E01-REQ-17", "E01-REQ-18", "E01-REQ-19"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-6", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_process.py", "scripts/spyrig/dash_panes.py", "scripts/spyrig/dash_layouts.py", "scripts/spyrig/dash_session.py", "scripts/spyrig/prefs.py"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "A process drags out of the tree"
+description = "Dragging a row off the tree opens that process's window where it is dropped, with the same previews as any dragged window."
+verify = "Drag a tree row to the right edge: the preview shows, and on release the process's window is docked there. Drag another and press Esc: nothing changes."
+covers = ["E01-REQ-20", "E01-REQ-21", "E01-REQ-22", "E01-REQ-23"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-6", "INV-9", "INV-11", "INV-12", "INV-17", "INV-18", "INV-21"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_drag.py", "scripts/spyrig/dash_mouse.py", "scripts/spyrig/windows_drag.py", "scripts/spyrig/dash_sidebar.py", "scripts/spyrig/helptext.py"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
