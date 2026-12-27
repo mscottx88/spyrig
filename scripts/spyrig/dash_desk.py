@@ -39,10 +39,11 @@ class DeskMixin:
 
     def labelless(self, p: str) -> bool:
         """A part whose window's title line names it: it draws no label there (LABELLESS; a process window's listing
-        alone in that window while it is its own, not docked into another: its title line is the process's). With its
-        details beside it the listing has its label, "listing", the grip that pulls it out of its window."""
-        if self.proc_part(p) == "list" and self.part_window(p) is None:   # (standing in for the boxes beside the tree:
-            wid = self.proc_of(p)                                         # the title line is its own)
+        alone in that window while it is its own, not docked into another: its title line is the process's; the first
+        one beside the tree, whose title is on the session's title line). With its details beside it the listing has its
+        label, "listing", the grip that pulls it out of its window."""
+        if self.proc_part(p) == "list" and self.part_window(p) is None:
+            wid = self.proc_of(p)
             own = self.desk().host_of(wid) in (None, wid)
             return (own and self.proc_alone(wid)) or self.desk().stand_in_for(self.DOC) == wid
         return p in self.LABELLESS
@@ -88,7 +89,7 @@ class DeskMixin:
         mine = set(self.proc_windows()) if procs else set()
         for n in reversed(rec):
             if not n:
-                return ""
+                return self.boxes_front()
             if n == self.TREE:
                 if hidden or self.side_shown():
                     return n
@@ -97,16 +98,22 @@ class DeskMixin:
                 continue   # (info's details while another tab of info's stack is in front: hidden, no keys)
             w = desk.win_of(n)
             if procs and n in procs:   # a process window: this session's, shown (another session's waits, parked)
-                if n in mine and w is not None and not w.min:
+                if n in mine and w is not None and not w.min and not desk.behind(n):   # (nor one hidden as a tab)
                     return n
                 continue
             if parts and n in parts:
                 if w is None or w.min or n not in self.part_windows():
                     continue
-                return n if self.home_focus(n) else ""
+                return n if self.home_focus(n) else self.boxes_front()
             if w is None or not w.min:
                 return n
-        return ""
+        return self.boxes_front()
+
+    def boxes_front(self) -> str:
+        """The session's window having the keys: "", or while process windows are in its boxes' place the one of them that
+        had them last (the boxes are hidden, and hidden panes have no keys)."""
+        w = self.desk().win_of(self.DOC) if self.__dict__.get("_procs") else None
+        return "" if w is None or w.min else self.proc_standing() or ""
 
     def home_focus(self, wid: str) -> bool:
         """Whether a part window's part is the session window's focus (so the window has the keys); a process window's
@@ -208,7 +215,7 @@ class DeskMixin:
 
     def lone_box(self, wid=None) -> str | None:
         """The session window's one box on its title line (its X closes that box: the session's never closes), None:
-        none (the boxes hang under the title line, or a process stands in for them)."""
+        none (the boxes hang under the title line, or process windows are in their place)."""
         if wid not in (None, self.DOC) or self.proc_standing() is not None:
             return None
         b = self.__dict__.get("_grid_alone")
@@ -466,7 +473,7 @@ class DeskMixin:
             elif me == self.DOC:
                 self.flash("the session window stays: q quits")
             else:
-                self.close_pane(self.chosen_part() or me)
+                self.close_pane(self.chosen_part() or self.proc_details_front(me) or me)   # (only the details, focused)
         elif k == "x" and (cp := self.chosen_part()) is not None:
             self.flash(self.pane_op("max", cp))   # the part chosen: maximized or restored in its window
         elif k in ("m", "x") and (mw := desk.win_of(self.front_child())) is not None and mw.min:
@@ -479,6 +486,8 @@ class DeskMixin:
                 said = "maximized"
             self.flash(said)
             self.after_desk()
+        elif k == "m" and (det := self.details_keys()) is not None:   # details in a window with others: only they
+            self.flash(self.entry_op("min", det))                     # collapse (again: they show), as their -
         elif k == "x" and (mk := self.member_keys()) is not None:   # a member: maximized or restored in its group
             desk.step("down" if desk.groups[desk.host_of(mk)].max == mk else "up", mk)
             self.flash("maximized" if desk.groups[desk.host_of(mk)].max == mk else "restored")
@@ -491,10 +500,21 @@ class DeskMixin:
         return True
 
     def procs_home(self) -> None:
-        """After W r: each open process window back to its default place, maximized (window contract section 2, G8)."""
+        """After W r: each open process window back to its default place (window contract section 2, G8): beside the tree
+        while it is open and has room, in the order they were opened, else maximized. The tree docks at the next frame,
+        and they beside it then (procs_beside_tree)."""
         desk = self.desk()
         for wid in (self.proc_windows() if self.__dict__.get("_procs") else []):
+            self._procs[wid].update(docked=None, born_max=False)
             desk.place_free(wid, [0, 0, 1, 1], max_=True)
+            self._procs_next = bool(self.__dict__.get("sidebar"))
+
+    def procs_beside_tree(self) -> bool:
+        """At the frame after W r, the tree docked again: the process windows beside it. Not an undo step (the reset
+        is). Whether one went there."""
+        if not self.__dict__.pop("_procs_next", False) or not self.side_shown():
+            return False
+        return any([self.proc_place(p) for p in self.proc_windows() if self.proc_maxed(p)])
 
     def previous_child(self, me: str) -> str | None:
         """The child window that had the keys before `me` (W d docks into it, plan 4.9): the last of _recent that is

@@ -1309,24 +1309,33 @@ class TopBottomLayout(unittest.TestCase):
 
 
 class StandIn(unittest.TestCase):
-    """A member standing in for another (the tree drill-in, design tree-drill §3.4 (c): the process
-    shows beside the tree in the boxes' place): it docks in the host's place, the host hidden while it is there."""
+    """Members standing in for another (the process windows beside the tree, in the boxes' place): they tile the host's
+    room, the host hidden while one is there, and what has no room for a tile is a tab of one."""
 
-    def test_it_takes_the_hosts_place_exactly_and_the_tree_keeps_its_own(self):
+    def crew(self, n, size=(W, H), least=(24, 4)):
+        p = treed(size); d = p.desk
+        p.names = [x for x in p.names if x != "p"]
+        ids = [f"p{i}" for i in range(n)]
+        for i in ids:
+            p.names.append(i); p.floats[i] = (20, 8, 60, 16); d.mins[i] = least
+        p.draw()
+        for i in ids:
+            self.assertTrue(d.stand_in(i, "session"), i); p.draw()
+        return p, d, ids
+
+    def test_one_takes_the_hosts_place_exactly_and_the_tree_keeps_its_own(self):
         p = treed(); d = p.desk
         rects, undo = dict(d.member_rects), len(d.undo)
         self.assertTrue(d.stand_in("p", "session")); p.draw()
-        self.assertEqual((d.stands, d.stand_in_for("session"), d.host_of("p")), ({"session": "p"}, "p", "session"))
+        self.assertEqual((d.stands, d.stand_in_for("session"), d.host_of("p")), ({"session": ["p"]}, "p", "session"))
         self.assertNotIn("session", d.member_rects, "the host is hidden")
         self.assertEqual((d.member_rects["p"], d.member_rects["tree"]), (rects["session"], rects["tree"]))
-        self.assertIn("session", d.groups["session"].closed)
         self.assertEqual(len(d.undo), undo, "standing in is no undo step")
         self.assertTrue(p.whole())
-        self.assertEqual(d.stand_out("session"), "p"); p.draw()
+        self.assertTrue(d.stand_out("p")); p.draw()
         self.assertEqual((d.stands, d.member_rects, d.host_of("p")), ({}, rects, None))
         self.assertEqual((p.win("p").state, p.win("p").rect), ("float", list(rects["session"])))
-        self.assertEqual(len(d.undo), undo)
-        self.assertIsNone(d.stand_out("session"))
+        self.assertFalse(d.stand_out("p"))
 
     def test_with_no_group_the_two_make_one_and_it_fills_the_hosts_window(self):
         desk = cw.Desk(keep=("session",), hosts=("session",))
@@ -1336,47 +1345,125 @@ class StandIn(unittest.TestCase):
         whole = tuple(p.win("session").rect)
         self.assertTrue(desk.stand_in("p", "session")); p.draw()
         self.assertEqual((desk.member_rects, p.win("p")), ({"p": whole}, p.win("session")))
-        desk.stand_out("session"); p.draw()
+        desk.stand_out("p"); p.draw()
         self.assertEqual((desk.groups, p.win("p").state), ({}, "float"))
 
-    def test_one_at_a_time_and_a_stand_in_forgotten_gives_the_place_back(self):
-        p = treed(); d = p.desk
-        p.names.append("q"); p.floats["q"] = (30, 10, 50, 14); p.draw()
-        rects = dict(d.member_rects)
-        self.assertTrue(d.stand_in("p", "session")); p.draw()
-        self.assertTrue(d.stand_in("p", "session"))                 # (there already)
-        self.assertFalse(d.stand_in("q", "session"))                # another first leaves
-        self.assertFalse(d.stand_in("session", "session"))
-        p.names.remove("p"); d.forget("p"); p.draw()                # the stand-in closed
+    def test_several_share_the_hosts_room_evenly_and_the_tree_keeps_its_own(self):
+        rects = dict(treed().desk.member_rects)
+        x, y, w, h = rects["session"]
+        for n in range(2, 8):
+            p, d, ids = self.crew(n)
+            with self.subTest(n=n):
+                self.assertEqual(d.member_rects["tree"], rects["tree"])
+                self.assertEqual(d.stand_room("session"), (x, y, w, h))
+                self.assertEqual(d.standing("session"), ids, "in the order they came")
+                self.assertTrue(p.whole())
+                sizes = [d.member_rects[i] for i in ids if i in d.member_rects]
+                self.assertTrue(all(r[2] >= 24 and r[3] >= 4 for r in sizes), sizes)
+                if n <= 3 and w >= 24 * n:
+                    self.assertEqual(len({r[1] for r in sizes}), 1, "side by side")
+                    self.assertLessEqual(max(r[2] for r in sizes) - min(r[2] for r in sizes), 1)
+
+    def test_one_that_leaves_gives_its_room_to_the_others(self):
+        p, d, ids = self.crew(3)
+        room = d.stand_room("session")
+        p.names.remove("p1"); d.forget("p1"); p.draw()
+        self.assertEqual((d.standing("session"), d.stand_room("session")), (["p0", "p2"], room))
+        a, b = d.member_rects["p0"], d.member_rects["p2"]
+        self.assertLessEqual(abs(a[2] - b[2]), 1)
+        rects = dict(treed().desk.member_rects)
+        for i in ("p0", "p2"):
+            p.names.remove(i); d.forget(i); p.draw()
         self.assertEqual((d.stands, d.member_rects), ({}, rects))
 
-    def test_not_there_now_it_hides_nothing(self):
-        p = treed(); d = p.desk
+    def test_with_no_room_for_a_tile_the_rest_are_tabs(self):
+        p, d, ids = self.crew(6, least=(45, 16))
+        g = d.groups["session"]
+        shown = d.standing("session", tabs=False)
+        self.assertLess(len(shown), 6)
+        self.assertEqual(sorted(d.standing("session")), ids)
+        self.assertEqual(shown[-1], "p5", "the newest is the tab shown")
+        self.assertEqual(sorted((*shown, *d.tabbed("p5"))), ids)
+        for i in shown:
+            self.assertGreaterEqual(d.member_rects[i][2:], (40, 12))
+        back = d.tabbed("p5")[0]
+        rect = d.member_rects["p5"]
+        d.raise_(back); p.draw()
+        self.assertEqual((d.member_rects[back], "p5" in d.member_rects), (rect, False))
+        self.assertIn("p5", d.tabbed(back))
+        p.names.remove(back); d.forget(back); p.draw()              # the tab shown closed: another takes its tile
+        self.assertEqual(len(d.standing("session")), 5)
+        self.assertEqual(d.stand_room("session"), treed().desk.member_rects["session"])
+        self.assertTrue(set(g.tabs) <= set(ids))
+
+    def test_tiles_shrink_to_24_by_4_before_more_become_tabs(self):
+        """At 160x45 and 78x24 (their workspaces): no tile under the least, and tabs only once no tile more fits."""
+        for size, n in (((160, 40), 70), ((78, 19), 16)):
+            with self.subTest(size=size):
+                p, d, ids = self.crew(n, size)
+                shown = d.standing("session", tabs=False)
+                self.assertEqual(sorted(d.standing("session")), sorted(ids), "none lost")
+                self.assertTrue(d.groups["session"].tabs, "more than fit: tabs")
+                sizes = [d.member_rects[i][2:] for i in shown]
+                self.assertTrue(all(w >= 24 and h >= 4 for w, h in sizes), sizes)
+                x, y, w, h = d.stand_room("session")
+                k = len(shown)
+                p2, d2, _ = self.crew(k, size)
+                self.assertFalse(d2.groups["session"].tabs, f"{k} fit without a tab")
+                self.assertGreaterEqual(k, ((w - 1) // 23) * ((h - 1) // 4), f"{k} tiles in {w}x{h}: more would fit")
+
+    def test_a_smaller_screen_makes_tabs_and_a_larger_one_tiles_again(self):
+        p, d, ids = self.crew(4)
         rects = dict(d.member_rects)
-        d.stand_in("p", "session"); p.draw()
-        p.names.remove("p"); p.draw()                               # (a process window parked with its session)
-        self.assertEqual((d.member_rects, d.stands), (rects, {"session": "p"}))
-        p.names.append("p"); p.draw()
-        self.assertNotIn("session", d.member_rects)
+        p.size = (70, 6); p.draw()
+        self.assertEqual(sorted(d.standing("session")), ids)
+        self.assertTrue(d.groups["session"].tabs)
+        p.size = (W, H); p.draw()
+        self.assertEqual((d.groups["session"].tabs, d.member_rects), ({}, rects))
+
+    def test_arranged_by_hand_the_others_stay_and_a_new_one_takes_half_the_largest(self):
+        p, d, ids = self.crew(2)
+        g = d.groups["session"]
+        node = d._stand_node(g, "session")[0]
+        next(n for n in cw.panes.walk(node) if n.name == "p0").w *= 3
+        p.draw()
+        a, b = d.member_rects["p0"], d.member_rects["p1"]
+        self.assertGreater(a[2], b[2] + 10)
+        p.names.append("q"); p.floats["q"] = (20, 8, 60, 16); d.mins["q"] = (24, 4); p.draw()
+        self.assertTrue(d.stand_in("q", "session")); p.draw()
+        self.assertEqual(d.member_rects["p1"], b, "nothing else moved")
+        self.assertLess(d.member_rects["p0"][2] * d.member_rects["p0"][3], a[2] * a[3])
+        self.assertEqual(d.stand_room("session"), treed().desk.member_rects["session"])
+
+    def test_no_room_for_even_one_is_refused_and_changes_nothing(self):
+        p = treed(); d = p.desk
+        d.mins["p"] = (W, H)
+        p.draw()
+        rects, wins = dict(d.member_rects), len(d.wins)
+        self.assertFalse(d.stand_in("p", "session")); p.draw()
+        self.assertFalse(d.stand_in("session", "session"))
+        self.assertEqual((d.stands, d.member_rects, len(d.wins)), ({}, rects, wins))
+
+    def test_not_there_now_it_hides_nothing(self):
+        p, d, ids = self.crew(2)
+        with_two, rects = dict(d.member_rects), dict(treed().desk.member_rects)
+        p.names = [n for n in p.names if n not in ids]; p.draw()    # (process windows parked with their session)
+        self.assertEqual((d.member_rects, d.stands), (rects, {"session": ids}))
+        p.names += ids; p.draw()
+        self.assertEqual(d.member_rects, with_two)
 
     def test_lifted_and_put_back_it_stands_in_again(self):
-        p = treed(); d = p.desk
-        d.stand_in("p", "session"); p.draw()
+        p, d, ids = self.crew(2)
         rects = dict(d.member_rects)
-        place = d.lift("p", (10, 5, 60, 16)); p.draw()
-        self.assertEqual((place["stands"], d.stands, p.win("p").max), ("session", {}, True))
-        self.assertIn("session", d.member_rects, "the boxes show while it is lifted")
-        self.assertTrue(d.put_back("p", place)); p.draw()
-        self.assertEqual((d.stands, d.member_rects), ({"session": "p"}, rects))
-        place = d.lift("p", (10, 5, 60, 16)); p.draw()
-        d.groups["session"].own().kids[0].w = 2.0; p.draw()         # the group is not what it was: stood in again
-        self.assertTrue(d.put_back("p", place)); p.draw()
-        self.assertEqual((d.stands, "session" in d.member_rects), ({"session": "p"}, False))
-        self.assertEqual(d.member_rects["p"][2] + d.member_rects["tree"][2] - 1, W)
+        place = d.lift("p0", (10, 5, 60, 16)); p.draw()
+        self.assertEqual((place["stands"], d.stands, p.win("p0").max), ("session", {"session": ["p1"]}, True))
+        self.assertNotIn("session", d.member_rects, "the other one is still there")
+        self.assertTrue(d.put_back("p0", place)); p.draw()
+        self.assertEqual((sorted(d.standing("session")), d.member_rects), (ids, rects))
 
     def test_its_room_beside_a_short_host_and_it_gives_way_last(self):
-        """T2.1: the host is hidden at once, so its own least size refuses nothing (a short screen); narrow, the
-        stand-in stays and the member beside it gives way first, as the host it stands in for would."""
+        """The host is hidden at once, so its own least size refuses nothing (a short screen); narrow, the stand-in stays
+        and the member beside it gives way first, as the host it stands in for would."""
         p = treed((78, 19)); d = p.desk
         d.mins.update(session=(55, 18), tree=(24, 4), p=(24, 4))
         p.draw()
@@ -1386,24 +1473,33 @@ class StandIn(unittest.TestCase):
         self.assertEqual(list(d.member_rects), ["p"])
 
     def test_a_stand_in_that_leaves_its_group_stands_in_no_more(self):
-        p = treed(); d = p.desk
-        d.stand_in("p", "session"); p.draw()
-        self.assertTrue(d.undock("p", (10, 5, 60, 16))); p.draw()
-        self.assertEqual(d.stands, {})
-        self.assertIn("session", d.member_rects)
-        self.assertTrue(d.stand_in("p", "session"), "and may stand in again")
+        p, d, ids = self.crew(2)
+        self.assertTrue(d.undock("p0", (10, 5, 60, 16))); p.draw()
+        self.assertEqual((d.stands, "session" in d.member_rects), ({"session": ["p1"]}, False))
+        self.assertTrue(d.stand_in("p0", "session"), "and may stand in again")
 
-    def test_a_group_saved_while_one_stands_in_keeps_its_host_open(self):
+    def test_undo_of_a_step_before_one_came_keeps_it_there(self):
+        p, d, ids = self.crew(1)
+        self.assertTrue(d.undock("tree", (5, 5, 40, 14))); p.draw()
+        p.names.append("q"); p.floats["q"] = (20, 8, 60, 16); d.mins["q"] = (24, 4); p.draw()
+        self.assertTrue(d.stand_in("q", "session")); p.draw()
+        d.command("z"); p.draw()
+        self.assertEqual((d.host_of("tree"), d.standing("session")), ("session", ["p0", "q"]))
+        self.assertNotIn("session", d.member_rects)
+
+    def test_a_group_saved_while_they_stand_in_is_as_without_them(self):
         p = treed(); d = p.desk
         p.names.append("help"); p.floats["help"] = (30, 10, 50, 14); p.draw()
         self.assertTrue(d.dock("help", "session", None, "right")); p.draw()
-        d.stand_in("p", "session"); p.draw()
-        data, names = d.group_json("session", ("help",), ("tree",))
-        self.assertEqual((names, data["closed"]), (["help"], []))
+        before = d.group_json("session", ("help",), ("tree",))
+        for i in ("p", "q", "r"):
+            if i != "p":
+                p.names.append(i); p.floats[i] = (20, 8, 60, 16); p.draw()
+            self.assertTrue(d.stand_in(i, "session")); p.draw()
+        self.assertEqual(d.group_json("session", ("help",), ("tree",)), before)
 
     def test_w_r_ends_every_stand_in(self):
-        p = treed(); d = p.desk
-        d.stand_in("p", "session"); p.draw()
+        p, d, ids = self.crew(3)
         d.command("r"); p.draw()
         self.assertEqual((d.stands, d.groups), ({}, {}))
 

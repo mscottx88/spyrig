@@ -77,7 +77,10 @@ class DragMixin:
         g = self.grid_of(owner) if owner is not None else None
         if g is not None and qid in g.panes and self.part_window(qid) != qid:   # a part at home in its window (one out of it
             #                                              and docked somewhere is a member there: below)
-            self.choose_part(owner)                           # (the window commands act on it: chosen_part)
+            host = desk.host_of(owner) if self.proc_part(qid) == "list" else None
+            docked = host is not None and host != owner       # docked, a process window has no title line of its own: the
+            #    listing's label there is the process's name (proc_list) and stands for the window
+            self.choose_part(owner, not docked)               # (the window commands act on it: chosen_part)
             if back:
                 self._click = None
                 self.raise_keys(owner)
@@ -85,6 +88,10 @@ class DragMixin:
                 self.focus_pane(qid)
             if not back and self.double(("label", qid)):
                 self.doc_drag = None
+                if docked and owner in self.proc_stands():    # beside the tree: the window, in its group
+                    desk.step("down" if desk.groups[host].max == owner else "up", owner)
+                    self.after_desk()
+                    return True
                 if len(g.open_panes()) < 2:                   # alone in its window: the window
                     self.flash(desk.command("x", owner) or "")
                     self.after_desk()
@@ -95,9 +102,7 @@ class DragMixin:
                 return True
             if "region" in hit:
                 hit["_top"] = self._ws[0] + g.layout(g.area).panes[qid][1]
-            host = desk.host_of(owner) if self.proc_part(qid) == "list" else None
-            if host is not None and host != owner:            # docked, a process window has no title line of its own:
-                #    the listing's label there is the process's name (listing_panel), and dragged it pulls the window out
+            if docked:                                        # (dragged, it pulls the window out)
                 self.doc_drag = {"pane": owner, "x": at[0], "y": at[1], "moved": False, "split": False, "label": True,
                                  "before": desk._snapshot(), "level": "member", "grid": desk.groups[host], "owner": host}
             else:
@@ -131,6 +136,11 @@ class DragMixin:
         desk = self.desk()
         self.focus_pane(w.on)
         if self.double(("wtitle", w.on)):
+            lead = desk.stand_in_for(w.on) if w.on == self.DOC and "name" in (ev.hit or {}) else None
+            if lead is not None:                              # (the first process beside the tree: its name is there)
+                desk.step("down" if desk.groups[w.on].max == lead else "up", lead)
+                self.after_desk()
+                return True
             self.flash(desk.command("x", w.on) or "")
             self.after_desk()
             return True

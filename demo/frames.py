@@ -60,7 +60,7 @@ SCENES = [
     ("top-bar", ["prev"], "⇧Tab", "The top bar: project · branch, the session title and the machine's load", 2.8),
     ("zoom", ["enter"], "⏎", "Enter (or a double-click) zooms one process: a window of its own, maximized. Its figures in a header, its listing with a line cursor…", 2.4),
     ("zoom-line", ["up", "up", "up"], "↑ ↑ ↑", "…and the details: the highlighted line's full text", 2.6),
-    ("zoom-details", ["enter"], "⏎", "Enter (or a double-click) on a line opens it: its details come out as a window of their own", 2.6),
+    ("zoom-details", ["enter"], "⏎", "Enter (or a double-click) on a line opens it: its details come out as a window of their own, with its own - □ ✕", 2.6),
     ("zoom-follow", ["esc", "down"], "Esc ↓", "They name the process and the line, and follow the listing's cursor", 2.6),
     ("zoom-window", ["W", "x", "esc"], "W x", "W x (or its ❐) makes it a normal window: move it, dock it, keep two side by side; z maximizes it again, Esc closes it", 2.6),
     ("zoom-main", ["esc", "prev", "enter"], "⏎", "Zoom the main session", 1.8),
@@ -71,18 +71,20 @@ SCENES = [
     ("full-text-sideways", ["right", "right"], "→ →", "← → scroll them sideways (a sideways wheel too); u wraps them again", 2.4),
     ("full-text-wrap", ["u"], "u", "Wrapped again: Wrap details is a setting, kept for next time", 1.8),
     ("tree", ["esc", "esc", "v"], "v", "v: the process tree, a window docked beside the boxes as a sidebar. Agents under the session, commands under their agent, a workflow run's agents (and their commands) under it", 3.0),
-    ("tree-box", ["down"], "↓", "↑↓ pick a process in the tree: its box comes forward; ⏎ shows it beside the tree", 2.4),
+    ("tree-box", ["down"], "↓", "↑↓ pick a process in the tree: its box comes forward; ⏎ opens it beside the tree", 2.4),
     ("states", ["down"], "↓", "Each process has a state: running, quiet, waiting, done or failed", 3.0),
     ("tree-fold", ["-"], "-", "- folds every agent's commands into it, with a count of what it hides; ← → fold one", 2.6),
     ("tree-unfold", ["="], "=", "= unfolds the whole tree again", 1.8),
     ("tree-tab", ["next"], "Tab", "Tab goes round as the screen shows it: the tree, then each box; Shift+Tab goes back", 2.4),
 
-    # a drill-in with the tree on screen shows the process beside it, in the boxes' place; Esc brings the boxes back
+    # a drill-in with the tree on screen opens the process beside it, in the boxes' place, next to the ones there; the
+    # boxes are back when the last one closes
     ("tree-drill", ["prev", "enter"], "⏎",
-     "⏎ in the tree (or a double-click on a row, or on a line in a box) shows that process beside the tree, in the boxes' place", 3.0),
+     "⏎ in the tree (or a click on a row, or a double-click on a line in a box) opens that process beside the tree, in the boxes' place", 3.0),
     ("tree-drill-tab", ["next"], "Tab", "Tab goes round the tree, the listing and the details", 2.2),
-    ("tree-drill-follow", ["next", "down"], "Tab ↓", "Back in the tree, ↑↓ (or a click on a row) show another process beside it", 2.6),
-    ("tree-drill-back", ["esc", "esc"], "Esc Esc", "Esc gives the process the keys; Esc again brings the boxes back, the tree as wide as it was", 2.6),
+    ("tree-drill-more", ["next", "down", "enter"], "Tab ↓ ⏎", "Back in the tree, another one opens next to it: as many as you like, side by side (then as tabs)", 2.8),
+    ("tree-drill-esc", ["esc"], "Esc", "Esc gives the keys to the tree and closes nothing; ↑↓ there bring an open one forward", 2.6),
+    ("tree-drill-back", ["esc", "q", "esc", "q"], "Esc q Esc q", "q closes the one with the keys; the last one closed, the boxes are back, the tree as wide as it was", 2.6),
     # docked, it shares its group's - □ ✕ and minimizes with it
     ("tree-window", ["W", "u", "esc"], "W u", "The tree is a window: W u (or a drag of its label) pulls it out, with its own - □ ✕", 2.6),
     ("tree-window-min", ["W", "m", "esc"], "W m", "W m (or its -) minimizes it to the window list", 2.2),

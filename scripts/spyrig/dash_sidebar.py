@@ -97,8 +97,8 @@ class SidebarMixin:
         if w is None:
             return None
         if host is not None:
-            ms = desk.member_rects   # (a process beside the tree stands in for the boxes: in their place)
-            t, s = ms.get(self.TREE), ms.get(self.DOC) or ms.get(desk.stand_in_for(self.DOC))
+            ms = desk.member_rects   # (processes beside the tree are in the boxes' place, together)
+            t, s = ms.get(self.TREE), ms.get(self.DOC) or desk.stand_room(self.DOC)
             if host != self.DOC or t is None or s is None or t[0] < s[0]:
                 return None
             side = "top" if t[1] < s[1] else "bottom" if t[1] > s[1] else "right"
@@ -191,12 +191,19 @@ class SidebarMixin:
         self.sidebar = self.side_focus = True
         if keep and keep != self.TREE:
             self.front(keep)
-            # a process window maximized over the frame would hide the tree opened behind it: it moves beside the tree,
-            # standing in for the boxes (design tree-drill 4.2), as a drill-in with the tree on screen shows it. (Since
-            # the key v does nothing in a process window that does not stand in: the menu and settings get here)
-            if self.proc_of(keep) == keep and self.proc_maxed(keep) and self.tree_beside():
-                self.proc_beside(self._procs[keep]["nid"])
+            # process windows maximized over the frame would hide the tree opened behind them: they move beside it, as a
+            # drill-in with the tree on screen shows them (the key v there: tree_from_proc)
+            if self.proc_of(keep) == keep and self.proc_maxed(keep):
+                self.procs_beside()
         if not self.side_room():
+            self.flash("no room for the process tree: it shows when the window is wider")
+
+    def tree_from_proc(self) -> None:
+        """v in a maximized process window: the tree beside it, with the keys, and every maximized process window back in
+        the boxes' place; no room for the tree: it says so and nothing changes."""
+        if self.procs_beside():
+            self.side_focus = True
+        else:
             self.flash("no room for the process tree: it shows when the window is wider")
 
     def toggle_sidebar(self) -> None:
@@ -237,13 +244,13 @@ class SidebarMixin:
         elif k in ("enter", "z"):
             self.drill(self.sel)   # the process in a window of its own (redesign phase 2)
         elif k == "esc" and (wid := self.proc_standing()) is not None:
-            self.front(wid)            # the keys go to the process shown beside it
+            self.focus_pane(wid)       # the keys go to the process window beside it that had them last
         elif k == "esc":
             self.side_focus = False    # the keys go back to the boxes
         else:
             return False
         if self.sel != was:
-            self.proc_follow()         # a process shown beside the tree: the one selected now (Q1)
+            self.proc_follow()         # its window comes forward when it is open; none opens
         return True
 
     def tree_shape(self, root, share: float) -> None:

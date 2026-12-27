@@ -6,6 +6,7 @@ import copy
 
 from spyrig import panes
 from spyrig.windows_base import MIN_W, MIN_H, OPPOSITE, Win
+from spyrig.windows_stands import _sign
 
 
 class DeskGroupsMixin:
@@ -28,11 +29,6 @@ class DeskGroupsMixin:
                 g.closed = {m for m in g.panes if m not in here} | self._stood(g, here)
                 g.max = None if g.max in g.closed else g.max
                 g._expand_one()
-
-    def _stood(self, g, here: set) -> set:
-        """The members of group grid `g` hidden by a stand-in (stand_in): each whose stand-in is in the group and there
-        now."""
-        return {h for h, s in self.stands.items() if h in g.panes and s in g.panes and s in here} if self.stands else set()
 
     def _heir(self, host, here=None) -> str | None:
         """Who takes a group over from its host: a member in `hosts` first, then the first in the grid's reading order
@@ -65,8 +61,6 @@ class DeskGroupsMixin:
         host = self.host_of(pane)
         if host is None:
             return
-        if self.stands and pane in self.stands.values():          # a stand-in that leaves stands in no more
-            self.stands = {h: s for h, s in self.stands.items() if s != pane}
         if pane == host:
             new = self._heir(host)
             if new is None:
@@ -75,7 +69,12 @@ class DeskGroupsMixin:
             self._rehost(host, new)
             host = new
         g, w = self.groups[host], self._win(host)
+        # (the stand-ins left take the room of one that leaves: laid out again, unless somebody arranged them)
+        tiled = next((h for h in g.stands if h != pane and not self._by_hand(g, h)), None)
         g.remove(pane)
+        self._stand_gone(g, pane)
+        if tiled in g.stands:
+            g.laid, g.asked = _sign(self._stand_node(g, tiled)[0]), None
         if w is not None:
             w.members = [m for m in w.members if m != pane]
             w.docked = [m for m in w.docked if m != pane]
@@ -330,10 +329,8 @@ class DeskGroupsMixin:
             return None
         g = self.groups[host]
         place = {"host": host, "grid": copy.deepcopy(g), **dict(zip(("target", "side"), _side_of(g.tree(), wid)))}
-        stood = next((h for h, s in self.stands.items() if s == wid), None)
-        if stood is not None:                                        # a stand-in: its host shows meanwhile
-            del self.stands[stood]
-            place["stands"] = stood
+        if (stood := next((h for h, ss in g.stands.items() if wid in ss), None)) is not None:
+            place["stands"] = stood                                  # a stand-in: its host shows when it was the only one
         self.fly = self.assist = None
         self._ungroup(wid)
         self._settle()
@@ -352,9 +349,7 @@ class DeskGroupsMixin:
         if hw is None or w is None or w is hw or hw not in self.view or len(hw.panes) > 1 or w.panes != [wid]:
             return False
         now = set(self.groups[host].panes) if host in self.groups else {host}
-        stood = place.get("stands")                                  # (it stood in for that member: it does again)
-        if stood is not None and (self.stands.get(stood) not in (None, wid) or stood not in now):
-            stood = None
+        stood = place.get("stands") if place.get("stands") in now else None   # (it stood in for it: it does again)
         if now | {wid} == set(saved.panes) and wid not in now:
             self.fly = self.assist = None
             self.wins = [v for v in self.wins if v is not w]
@@ -365,13 +360,14 @@ class DeskGroupsMixin:
             hw.default = False
             hw.members += [wid] if wid not in hw.members else []
             self.groups[host] = copy.deepcopy(saved)
-            if stood is not None:
-                self.stands[stood] = wid
             self._touch()
             self.raise_(wid)
             return True
         if stood is not None:
-            return self.stand_in(wid, stood)
+            if not self.stand_in(wid, stood):
+                return False
+            self.raise_(wid)
+            return True
         target = place.get("target") if place.get("target") in now else None
         return self._quiet(lambda: self.dock(wid, host, target, place.get("side") or "right"))
 
@@ -385,86 +381,6 @@ class DeskGroupsMixin:
             self.on_change = told
         self.undo = undo
         return True
-
-    # ---------- a member standing in for another (the tree drill-in, design tree-drill §3.4 (c)) ----------
-    # the process
-    # window docks into the session window's group in the session window's place, the boxes hidden while it is there.
-    # `stands` {member hidden: its stand-in}; the hidden one is closed in its group's grid (_regroup) while its stand-in
-    # is in the group and there.
-    def stand_in(self, wid, host, squeeze: bool = False) -> bool:
-        """`wid` (a window alone, or a member of another group) docks into the group `host` is in (one made with
-        `host` alone) in `host`'s place, and `host` is hidden while it is there: nested beside `host` across the split
-        `host` is in, so it takes exactly `host`'s room and gives it back when it goes. Not remembered (as zoom).
-        `squeeze`: not refused for room (a layout put back has it so): what has none gives way, as in any group.
-        False, nothing changed: `host` has a stand-in already, or the dock is refused."""
-        if self.stands.get(host) not in (None, wid) or wid == host:
-            return False
-        if self.stands.get(host) == wid:
-            return True
-        g = self.groups.get(self.host_of(host) or host)
-        across = _side_of(g.tree(), host)[1] if g is not None else None
-        side = "right" if across in ("top", "bottom") else "bottom"   # (alone: under it, so a window docked beside the
-        #                                                                two later takes its share of the whole)
-        # (the others' splits as they were, to the digit: a dock evens every split's weights, and what is saved of the
-        # group, unstood, must be what it was)
-        was = {frozenset(k.names()): k.w for k in panes.walk(g.tree())} if g is not None else {}
-        # (the host is hidden at once: its own least size does not refuse the dock, only the stand-in's own)
-        least, had = (MIN_W, MIN_H), self.mins.get(host)
-        kept = g.panes.get(host) if g is not None else None
-        self.mins[host] = least
-        if kept is not None:
-            g.panes[host] = least
-        hw, big = self.win_of(host), g.max if g is not None else None
-        small = squeeze and hw is not None and hw.min
-        if small:
-            hw.min = False
-            self._touch()
-        if squeeze and hw is not None:
-            hw.rect = [0, 0, 10 ** 4, 10 ** 4]                       # (only while it docks: _seam has its own again)
-        try:
-            ok = self._quiet(lambda: self.dock(wid, host, host, side))
-        finally:
-            if had is None:
-                self.mins.pop(host, None)
-            else:
-                self.mins[host] = had
-            gg = self.groups.get(self.host_of(host) or host)
-            if gg is not None and host in gg.panes:
-                gg.panes[host] = panes.least(had or (MIN_W, MIN_H))
-        if not ok:
-            self._touch()
-            return False
-        g = self.groups[self.host_of(host)]                          # it gives way last, as the host it stands in for
-        g.panes = {**{k: v for k, v in g.panes.items() if k != wid}, wid: g.panes[wid]}
-        for k in panes.walk(g.own()):
-            names = set(k.names())
-            if names != {wid} and (w := was.get(frozenset(names - {wid}))) is not None:
-                k.w = w
-        self.stands[host] = wid
-        if squeeze:                                                  # (and as it was: a member maximized, minimized)
-            g.max = wid if big == host else big if big in g.panes else None
-            self.win_of(host).min = small
-        self._touch()
-        return True
-
-    def stand_out(self, host, rect=None) -> str | None:
-        """`host`'s stand-in leaves: `host` shows again, the stand-in floats at `rect` (else where it was drawn) as a
-        window of its own, for the caller to close or put elsewhere. Not remembered. Its id, None: none."""
-        wid = self.stands.pop(host, None)
-        if wid is None:
-            return None
-        if self.host_of(wid) is not None:
-            rect = list(rect or self.member_rects.get(wid) or (self.W // 10, self.H // 10, self.W * 4 // 5, self.H * 4 // 5))
-            self.fly = self.assist = None
-            self._ungroup(wid)
-            self._settle()
-            self._keep(Win([wid], free=self.fit(rect)))
-        self._touch()
-        return wid
-
-    def stand_in_for(self, host) -> str | None:
-        """The member standing in for `host`, None: none."""
-        return self.stands.get(host)
 
     def dock_zone(self, x: int, y: int, exclude=None) -> tuple | None:
         """Where a window dragged to this cell would dock: (the host, the member beside which or None, side), None for
@@ -595,20 +511,6 @@ class DeskGroupsMixin:
         names = [n for n in g.tree().names() if n != host]
         return (g.to_json(), names) if names else None
 
-    def unstood(self, host) -> panes.Grid | None:
-        """A copy of the group `host` hosts as it is without its stand-ins (stand_in): each out of it, the member it
-        stands in for open in its place with its room, as when the stand-in goes; what is saved of a group (a stand-in
-        is never saved). None: no such group."""
-        g = self.groups.get(host)
-        if g is None:
-            return None
-        g = copy.deepcopy(g)
-        for h, s in self.stands.items():
-            if s in g.panes and h in g.panes:
-                g.remove(s)
-                g.closed.discard(h)
-        return g
-
     def edge_docked(self, keep) -> dict:
         """{pane: its dock fractions} of each pane in `keep` alone in a window docked at a frame edge (by Ctrl+arrows, a
         drag to the edge, the layouts bar or Tile; maximized or minimized from there too): not stacked, not hosting a
@@ -651,10 +553,10 @@ class DeskGroupsMixin:
     # layout has and closes nothing: a window the layout does not name stays as it is.
     def layout_json(self, name) -> dict:
         """Every window there is now, back to front, each {"panes", "on", "members"} with "dock" or "free" (its rect as
-        fractions of the area), "max", "min" and "default" when so, and {"groups": {host: its grid}}. A stand-in is not
-        in it (the member it hides has its place), nor a pane `name` gives None for."""
-        named = lambda ps: [n for p in ps if p not in stand and (n := name(p)) is not None]
-        stand, rows, groups = set(self.stands.values()), [], {}
+        fractions of the area), "max", "min" and "default" when so, and {"groups": {host: its grid, with its stand-ins
+        (stands_json)}}. A pane `name` gives None for is not in it."""
+        named = lambda ps: [n for p in ps if (n := name(p)) is not None]
+        rows, groups = [], {}
         held = self._held()
         lone = [w for p, w in self._lone.items() if p in self.panes and p not in held]
         for w in [*lone, *self.wins]:
@@ -670,23 +572,23 @@ class DeskGroupsMixin:
             row.update({k: True for k, v in (("max", w.max), ("min", w.min), ("default", w.default)) if v})
             rows.append(row)
         for host in self.groups:
-            g, place = copy.deepcopy(self.groups[host]), {}
-            for h, s in self.stands.items():                       # (a stand-in's place is the hidden one's: as drawn)
-                if h in g.panes and s in g.panes:
-                    g.remove(h)
-                    place[s] = h
+            g = copy.deepcopy(self.groups[host])
             for n in list(g.panes):
-                if n not in self.panes or name(place.get(n, n)) is None:
+                if n not in self.panes or name(n) is None:
+                    tiled = [h for h in g.stands if not self._by_hand(g, h)]
                     g.remove(n)
+                    self._stand_gone(g, n)
+                    if tiled and tiled[0] in g.stands:             # (one parked with its session is no change by hand)
+                        g.laid = _sign(self._stand_node(g, tiled[0])[0])
             if len(g.panes) > 1 and name(host) is not None:
-                groups[name(host)] = panes.renamed(g.to_json(), {n: name(place.get(n, n)) for n in g.panes})
+                groups[name(host)] = {**panes.renamed(g.to_json(), {n: name(n) for n in g.panes}), **self.stands_json(g, name)}
         return {"wins": rows, "groups": groups}
 
     def layout_step(self) -> tuple:
         """The windows as they are, for the undo step of place_layout, taken before anything opens for it (_undo's
-        items: the floating dialogs and the stand-ins too)."""
+        items: the floating dialogs too)."""
         snap = self._snapshot()
-        return (*snap, {v.panes[0] for v in snap[0] if self.floating_dialog(v)}, dict(self.stands), True)
+        return (*snap, {v.panes[0] for v in snap[0] if self.floating_dialog(v)}, True)
 
     def place_layout(self, rows: list, groups: dict, before: tuple) -> None:
         """The windows put where a layout has them: `rows` and `groups` as layout_json gives them, with the panes' ids
@@ -727,6 +629,9 @@ class DeskGroupsMixin:
                 continue
             for m in [n for n in g.tree().names() if n not in used and n != host]:
                 w = self._win(host)
+                if (h := next((h for h, ss in g.stands.items() if m in ss), None)) is not None:
+                    strays.append((m, {"stands": h, "rect": self.own_rect(m) or [0, 0, self.W * 4 // 5, self.H * 4 // 5]}))
+                    continue
                 r = g.own_share(m)
                 target, side = _side_of(g.tree(), m)
                 near = target if target in used else None
@@ -769,13 +674,18 @@ class DeskGroupsMixin:
             g = panes.Grid({**{m: self._min(m) for m in mine}, t: self._min(t)}, {"g": (0, panes.TILE)}, shared=True)
             saved = next((js for h, js in groups.items() if h == t or t in (js.get("panes") or ())), None)
             g.from_json(saved)
+            self.stands_from(g, saved)
             self.groups[t] = g
         w.members = [m for m in w.members if m not in left]        # (one no tab can take floats at its own place)
         return w
 
     def _layout_back(self, wid, place: dict) -> None:
         """A window a layout does not place, docked again beside the neighbor it had with the share it had, the
-        others' sizes as the layout has them; its host not there: it floats where it was."""
+        others' sizes as the layout has them; its host not there: it floats where it was. A stand-in is one again, next
+        to those the layout has."""
+        if "stands" in place:
+            self.stand_in(wid, place["stands"], squeeze=True)
+            return
         host = self.host_of(place["host"]) or place["host"]
         hw, w = self.win_of(host), self.win_of(wid)
         if hw is None or w is None or hw is w or len(hw.panes) > 1 or w.panes != [wid]:

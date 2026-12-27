@@ -234,8 +234,8 @@ class CascadeAll(unittest.TestCase):
         self.assertEqual(states(dash)[wid], "float")
         win(dash, "r")
         got = states(dash)
-        self.assertEqual((got[dash.DOC], got[wid]), ("auto", "max"))
-        self.assertEqual(dash.desk().win_of(dash.DOC).docked, ["tree"])
+        self.assertEqual((got[dash.DOC], dash.proc_stands()), ("auto", [wid]), "beside the tree, its default place")
+        self.assertEqual(dash.desk().win_of(dash.DOC).docked, ["tree", wid])
         self.assertEqual(dash.desk().member_rects["tree"][0], 0)
         self.assertEqual(list(dash.desk().win_of(dash.DOC).rect), [0, 0, 160, dash._ws[1]])
         for n in ("help", "settings"):

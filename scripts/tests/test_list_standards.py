@@ -304,7 +304,7 @@ class Footers(Base):
                 dash.hooks_installed = lambda: False
                 rc.SCREENS[screen][0](dash, "emoji", "phosphor")
                 _, foot = panel(frame(dash, 80, 24), title)
-                text = foot_text(foot)
+                text = foot_text(foot.replace(" -  ✕ ─", "─" * 6))   # (the details' own - and X after it, on the line they share)
                 self.assertTrue(text.endswith(esc), foot)
                 self.assertNotIn("…", text)
                 self.assertNotIn("Esc / ", text)

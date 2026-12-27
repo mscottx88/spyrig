@@ -97,11 +97,19 @@ class MouseMixin:
             return self.title_press(ev, at, w)
         if grip != "in" and not (w.flows or w.max):   # its outer border: resizes a floating or placed window (one that
             return self.window_press(ev, at, w, back)  # fills the workspace has the cell belong to the part it bounds)
+        if back and (row := hit.get("hit") or ("",))[0] == "trow" and self.__dict__.get("_click") is not None \
+                and self.double(row):              # a double-click on a row of the tree floating: its first click gave
+            self._click = None                     # the keys to the process, open already
+            self.drill(row[1])
+            return True
         if back:                                   # its content (a line between its parts or members too): to the front
             return self.back_press(at, w)          # with the keys, nothing else
         if w.docked and self.member_line_press(at, w):
             return True
         m = desk.member_at(*at) if w.docked else w.on
+        if self.member_strip(m):                   # a member collapsed to a strip: opens, as a pane's does (doc_press)
+            self.flash(self.entry_op("min", m))
+            return True
         if self.has_parts(m):
             return self.doc_press(ev, at, m)
         self.focus_pane(m)                         # a dialog's or a part window's content
@@ -130,7 +138,7 @@ class MouseMixin:
 
     def raise_keys(self, m: str) -> None:
         """Window (or docked member) `m` to the front with the keys, as it was: the session's window keeps its selected
-        box (the process standing in for its boxes: that process's), a process window its focused pane."""
+        box (process windows in its boxes' place: the one that had the keys last), a process window its focused pane."""
         if m == self.DOC:
             m = self.proc_standing() or self.DOC
         self.focus_pane(m)
@@ -170,7 +178,7 @@ class MouseMixin:
         """The button at an event: ("quit",), ("key", key) a hint, ("frame", "min" | "max"), ("win", pane) of the window
         list, ("winmore",) its +N, or ("pane", "min" | "max" | "close", pane) of a window, a dialog or a pane."""
         target = (ev.hit or {}).get("hit")
-        if target and target[0] in ("quit", "key", "frame", "win", "winmore", "pclose"):   # (pclose: a box's X, box_close)
+        if target and target[0] in ("quit", "key", "frame", "win", "winmore", "pclose", "pmin"):   # (a box's X, details' -: box_close)
             return tuple(target)
         at, desk = self.on_desk(ev), self.desk()
         over = desk.hit(*at) if at is not None and not desk.fly and not desk.assist else None
@@ -207,6 +215,8 @@ class MouseMixin:
             self.all_windows()
         elif kind == "pclose":                     # a box's X on its label's line: the box closes
             self.close_pane(arg[0])
+        elif kind == "pmin":                       # details' - or +: only they collapse, or show again
+            self.flash(self.entry_op("min", arg[0]))
         elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home,
             #                                            a group's closes its member with the keys (close_pane)
             self.close_pane(arg[1])
@@ -260,14 +270,14 @@ class MouseMixin:
             self._click = None
             self.tree_fold_toggle(target[1])
             return True
-        if kind == "trow":                         # a row of the process tree: select it; a double-click: its window (owner
-            self.sel = target[1]                   # "Select; double-click opens", superseding the earlier
-            self.focus_pane("tree")                # "click selects, again: zoom")
+        if kind == "trow":                         # a row of the process tree: a click opens its process beside the
+            self.sel = nid = target[1]             # tree, the keys staying in the tree; one open comes forward with
+            self.focus_pane("tree")                # the keys, as a double-click's does
             if double:
                 self._click = None
-                self.drill(self.sel)
-            else:
-                self.proc_follow()                 # a process beside the tree: this one there now (owner Q1)
+                self.drill(nid)
+            elif nid != "finished" and self.tree_beside():   # (a row of the finished agents' heading: selected)
+                self.proc_beside(nid, keys=self.proc_wid(nid) in (self.__dict__.get("_procs") or {}))
             return True
         if kind in ("node", "detail") and (line := self.clicked_line(target[1], ev.y, hit)) is not None:
             # a line in a grid box: the box selected, that line lit; a double-click (or Enter) opens its process window,
@@ -680,7 +690,7 @@ class MouseMixin:
                 self.line_step(z, step * WHEEL_LINES)
         elif (tgt := hit.get("hit") or ("",))[0] == "trow" or (hit.get("region") or ("",))[0] == "side":   # over the sidebar: its selection, whoever has the keys
             self.side_step(step)
-            self.proc_follow()                     # (a process beside the tree follows the selection, owner Q1)
+            self.proc_follow()                     # (its window comes forward when it is open)
         elif tgt[0] in ("detail", "node"):
             # over a process box: scroll that box's lines. Up goes back in
             # time; down returns towards the newest line, where the box follows its output again.

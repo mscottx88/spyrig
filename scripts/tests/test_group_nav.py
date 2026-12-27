@@ -239,7 +239,7 @@ class GroupNav(unittest.TestCase):
         last = dash.help_groups()[-1][1][-1][1][:20]
         self.assertIn(last, row2)
         self.assertGreater(dash.help_top, 0)
-        for _ in range(60):                                                   # the wheel up: the cursor stays in view
+        for _ in range(90):                                                   # the wheel up: the cursor stays in view
             dash.mouse_wheel(-1, {})
         lit_row(frame(dash, "help"))
         self.assertEqual(dash.help_top, 0)

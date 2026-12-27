@@ -47,13 +47,14 @@ class Kind:
     own) or dialog; `reopen`: the keys that open it again after a close (none: its entry in the window list, D4);
     `item`: its name in View > Panes when it is not `entry`; `lone`: it runs on LoneDisk (the session's one box), so
     the window that takes the keys away from it is the waiting list; `out`: a member that takes a place of its own out
-    of its group, so it is moved and snapped as a window is (W Ctrl+←, Window > Dock the window left)."""
+    of its group, so it is moved and snapped as a window is (W Ctrl+←, Window > Dock the window left); `tile`: a process
+    window beside the tree, maximized and closed as a window is (W x, Window > Close), its parts being kinds of their own."""
 
     def __init__(self, label, wid, name, entry, role, view="grid", keys=(), reopen=(), bring=None, lines=False,
-                 home=None, item=None, lone=False, out=False):
+                 home=None, item=None, lone=False, out=False, tile=False):
         self.label, self.wid, self.name, self.entry, self.role = label, wid, name, entry, role
         self.view, self.keys, self.reopen, self._bring, self.lines = view, keys, reopen, bring, lines
-        self.home, self.item, self.lone, self.out = home, item, lone, out
+        self.home, self.item, self.lone, self.out, self.tile = home, item, lone, out, tile
 
     def bring(self, c):
         c.a.key(*self.keys)
@@ -69,6 +70,20 @@ def select_a1(c):
 def pull_out_a1(c):
     select_a1(c)
     c.a.key("W", "u", "esc")
+
+
+def open_two(c):
+    """Two process windows beside the tree: A1's by a click on its row, then main's by Enter on its own (the keys on it,
+    the tree's before it)."""
+    a = c.a
+    st = c.st()
+    x, y, w, h = c.screen(c.rect(st, "tree"), st)
+    r = next(r for r in range(y + 1, y + h - 1) if A1[:2] in a.line(r)[x:x + w])
+    a.click(x + 1 + a.line(r)[x:x + w].find(A1[:2]), r)
+    yes(c.rect(wid=PROC + A1), "a click on a tree row did not open its process")
+    a.key("home", "enter")
+    st = c.st()
+    yes(c.rect(st, PROC + A1) and c.keys_on(st), "the two are not side by side beside the tree")
 
 
 def select_main(c):
@@ -107,6 +122,8 @@ KINDS = [Kind("session window", "session", SESSION_TITLE, MAIN, "session"),
               bring=select_part, lines=True, home=PROC + "main", item="details"),
          Kind("box alone on its page", "main", MAIN, MAIN, "pane", bring=select_main, lines=True, lone=True),
          Kind("info's task list", "info", DIALOGS["info"][1], "info", "dialog", keys=("i",), reopen=("i",)),
+         Kind("process window beside the tree", PROC + "main", MAIN, MAIN, "member", view="tree", reopen=("enter",),
+              bring=open_two, lines=True, home="session", out=True, tile=True),
          Kind("info's details", "info:details", " details ", "details", "member", keys=("i",), bring=select_details,
               lines=True, home="info", out=True)]
 BY_LABEL = {k.label: k for k in KINDS}
@@ -214,9 +231,9 @@ class Cell:
         st = st or self.st()
         return 0, 0, self.a.w, st["ws"][1]
 
-    def maxed(self, st=None) -> bool:
+    def maxed(self, st=None, wid=None) -> bool:
         st = st or self.st()
-        e = self.entry(st)
+        e = self.entry(st, wid)
         return bool(e) and (e["state"] == "max" or e.get("rect") is not None and tuple(e["rect"]) == self.full(st))
 
     def screen(self, r, st=None):
@@ -368,7 +385,7 @@ def window_list(c, entry=None):
     too, its window's). One with no room there: its +N opens the Window menu on its list of every window, and the item
     there does what the entry's click does on a window without the keys."""
     a, name = c.a, entry or c.k.entry
-    window = entry is None and c.k.role in ("window", "part") and name == MAIN
+    window = entry is None and (c.k.role in ("window", "part") or c.k.wid.startswith(PROC)) and name == MAIN
     if at := in_list(a, name, window):
         return at
     more = re.search(r" \+\d+ ", a.line(a.h - 3))
@@ -389,6 +406,30 @@ def button(c, which):
             if r and (at := a.button_on(*c.screen(r, st)[:3], which)):
                 return at
         raise AssertionError(f"{c.k.label} has no {which} button")
+
+
+def own_close(c):
+    """The cell of a tile's own ✕: the first on its line, before the - □ ✕ of the group it is docked in."""
+    a, st = c.a, c.st()
+    x, y, w, _h = c.screen(c.rect(st), st)
+    close = "x" if a.icons == "ascii" else "✕"
+    at = next((i for i in range(x + 1, x + w - 1) if [a.cell(j, y) or " " for j in (i - 1, i, i + 1)] == [" ", close, " "]), None)
+    group = a.button_on(x, y, w, "close")
+    yes(at is not None and (group is None or at != group[0] or a.button_on(x, y, w, "min") is None), f"{c.k.label} has no ✕ of its own")
+    return at, y
+
+
+def own_min(c, mark="-"):
+    """The cell of the details' own − (+ while collapsed), before their ✕ on their line."""
+    a, st = c.a, c.st()
+    # (collapsed they are only a line: it is looked for in their process window)
+    x, y, w, h = c.screen(c.rect(st) or c.rect(st, c.k.wid.rsplit("/", 1)[0]), st)
+    close = "x" if a.icons == "ascii" else "✕"
+    if mark == "+":
+        y = next((j for j in range(y + h - 1, y, -1) if "details" in a.line(j)), y)
+    at = next((i for i in range(x + w - 5, x, -1) if [a.cell(i + j, y) or " " for j in range(-1, 5)] == [" ", mark, " ", " ", close, " "]), None)
+    yes(at is not None, f"{c.k.label} has no {mark} of its own")
+    return at, y
 
 
 def away(c):
@@ -517,7 +558,7 @@ def row_of(c, st):
     """A cell on a row to choose: a dialog's (ROWS), a tree row for a1, else a line near the kind's bottom."""
     a, k = c.a, c.k
     x, y, w, h = c.screen(c.rect(st), st)
-    want = ROWS[k.label][0] if k.label in ROWS else A1[:2] if k.role == "member" else None
+    want = ROWS[k.label][0] if k.label in ROWS else A1[:2] if k.wid == "tree" else None
     if want is None:
         return x + 12, y + h - 3
     r = next((y2 for y2 in range(y + 1, y + h - 1) if want in a.line(y2)[x:x + w]), None)
@@ -662,12 +703,12 @@ def c4(c, way):
     a, k = c.a, c.k
     st = c.st()
     before, was = c.maxed(st), c.rect(st)
-    pane = k.role in ("pane", "member", "part")   # Ctrl+↑ ↓ act on the pane with the keys (the contract's keys for C4)
+    pane = k.role in ("pane", "member", "part") and not k.tile   # Ctrl+↑ ↓ act on the pane with the keys (the contract's keys for C4)
 
     def act(n):
         if way == "mouse":   # its □ or ❐; a pane has none (a group's are the group's): its title double-clicked
             try:
-                at = None if pane else button(c, "max")
+                at = None if pane or k.tile else button(c, "max")
             except (AssertionError, TypeError):
                 at = None
             a.click(*at) if at else a.double(*c.grab())
@@ -688,9 +729,13 @@ def c5(c, way):
     st = c.st()
     was = c.rect(st)
     pane = k.role in ("pane", "member", "part")
+    details = k.wid.endswith("/detail")
+    rest = {(n, s) for n, s, _r in others(st, k)}
     if way == "mouse":
-        if pane:
-            at = in_list(a, k.entry, k.role == "part" and k.entry == MAIN)   # (its entry, the kind with the keys: a click
+        if details:
+            a.click(*own_min(c))
+        elif pane:
+            at = in_list(a, k.entry, k.wid.startswith(PROC) and k.entry == MAIN)   # (its entry, the kind with the keys: a click
             a.click(*(at or button(c, "min")))                    # minimizes it; behind the +N: its window's -)
         else:
             a.click(*button(c, "min"))
@@ -701,10 +746,13 @@ def c5(c, way):
     st = c.st()
     e = c.entry(st)
     yes(e and (e["state"] == "min" or not c.shown(st)), f"{k.label} is not minimized: {e}")
+    if details:         # they alone: the process window and those beside it stay
+        same({(n, s) for n, s, _r in others(st, k)}, rest, "minimizing the details minimized another window")
     time.sleep(.8)   # (a loaded machine reads the first click late: with it the next would be a double-click)
-    a.click(*window_list(c, MAIN if k.role == "session" else None))
+    # (details in their process window have no entry of their own: their + shows them again)
+    a.click(*(own_min(c, "+") if details else window_list(c, MAIN if k.role == "session" else None)))
     st = c.st()
-    yes(c.shown(st), "the window list did not restore it")
+    yes(c.shown(st) and (c.entry(st) or {}).get("state") != "min", "it did not come back")
     same(c.rect(st), was, "restored, it is not where it was")
 
 
@@ -713,17 +761,29 @@ def c6(c, way):
     if k.role == "session":
         raise Skip("D1: the session window has no ✕; q quits")
     was = (c.entry() or {}).get("state"), c.rect()
+    st = c.st()
+    rest = {n: s for n, s, _r in others(st, k)}
     if way == "mouse":
-        a.click(*button(c, "close"))
+        if k.tile:       # (the keys to the tree: the group's ✕ in the corner would close that, only its own closes it)
+            a.key("esc")
+        x, y = own_close(c) if k.tile else button(c, "close")
+        l, t, w, h = c.screen(c.rect(st), st)   # its own, not that of the window it is in; but a listing's is its process
+        #                                         window's (closing it closes the process), a box's alone on its page
+        #                                         the title line's, and the docked tree's the group's (contract D6)
+        yes(k.lone or k.wid == "tree" or k.wid.endswith("/list") or l <= x < l + w and t <= y < t + h, f"{k.label} has no ✕ of its own: {x, y} in {c.rect(st)}")
+        a.click(x, y)
     elif way == "keys":
         a.key("W", "w", "esc")
-    elif k.role in ("pane", "member", "part"):
+    elif k.role in ("pane", "member", "part") and not k.tile:
         panes_menu(a, k.item or k.entry, "Close")
     else:
         win_menu(a, "Close")
     st = c.st()
     e = c.entry(st)
     yes(e is None or e["state"] == "closed", f"{k.label} is not closed: {e}")
+    if k.wid.endswith("/detail") or k.tile:     # it alone: its process window, and those beside it, stay as they were
+        got = {n: s for n, s, _r in others(st, k)}
+        same({n: got.get(n) for n in rest}, rest, f"closing {k.label} closed or changed another window")
     if k.reopen:
         a.key(*k.reopen)
     else:   # D4: a closed box comes back from its entry in the window list
@@ -774,7 +834,7 @@ def c8(c, way):
     else:
         host = k.home or "session"   # (a member: back into its home, the window it was docked into)
         if k.role == "member":   # out first (to the middle of a box), then docked back
-            a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), c.middle_of("main", st))
+            a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), elsewhere(c, st))
             yes(docked_to(c, c.st()) is None, f"{k.label} did not come out to be docked again")
     st = c.st()
     c.mark()
@@ -806,13 +866,13 @@ def c9(c, way):
     c.mark()
     if way == "mouse":
         x, y = c.grab(st)
-        to = elsewhere(c, st) if k.role in ("pane", "part") else c.middle_of(A2, st)
+        to = elsewhere(c, st)
         a.drag((x, y), (x + 2, y + 3), (to[0] + 2, to[1]), to)
     elif way == "keys":
         focus(c) if k.role in ("pane", "part") else None
         a.key("W", "u", "esc")
     else:
-        panes_menu(a, k.item or k.entry, "Undock", last=k.role == "window")
+        panes_menu(a, k.item or k.entry, "Undock", last=k.role == "window" or k.wid.startswith(PROC))
     st = c.st()
     e = c.entry(st)
     alone = e and e.get("rect") and docked_to(c, st) is None and not e.get("home") and \
@@ -823,9 +883,10 @@ def c9(c, way):
 def c10(c, way):
     a, k = c.a, c.k
     st = c.st()
-    target = other(c) if k.role in ("session", "pane", "part") else "session"
+    # (the session's window hosting a group of others takes no tab: a tiled process window's is the waiting list)
+    target = other(c) if k.role in ("session", "pane", "part") or k.tile else "session"
     if k.role == "member":   # out first
-        a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), c.middle_of("main", st))
+        a.drag(c.grab(st), (c.grab(st)[0] + 2, c.grab(st)[1] + 2), elsewhere(c, st))
     if k.role in ("pane", "part"):   # a box (or a listing) stacks as its own window
         focus(c)
         a.key("W", "u", "esc")
@@ -955,13 +1016,27 @@ def c12(c, way):
         raise Skip("C12: the sessions list previews the highlighted session in the session window (owner's skip)")
     if k.role != "member":   # (the tree's selection is the boxes' too)
         same(others(st, k), was, "↓ changed another window")
-    if k.role in ("window", "part"):   # G5: v, which the session window uses, from a window of its own
+    if k.role == "window":   # G5: v, which the session window uses, from a window of its own
         a.key("v")
         st = c.st()
         same(others(st, k), was, "v changed another window")
     a.key("esc")
     st = c.st()
     yes(not c.keys_on(st), f"Esc did not give the keys back to the window behind: keys {st['keys']!r}")
+    if k.role == "part":   # G5: v in a maximized process window acts on that window: beside the tree, which has the keys
+        a.key(*k.keys)
+        yes(c.maxed(wid=k.home), f"{k.label}'s process window did not open maximized")
+        boxes = lambda s: [p[:2] for p in others(s, k) if not p[0].startswith(PROC) and p[0] != "tree"]
+        was = boxes(c.st())
+        a.key("v")
+        st = c.st()
+        t, r = c.rect(st, "tree"), c.rect(st, k.home)
+        if t:
+            yes(r and r[0] == t[0] + t[2] - 1, f"v did not put the process window beside the tree: {t} {r}")
+            yes("tree" in str(st["keys"]), f"v did not give the tree the keys: {st['keys']!r}")
+        else:                  # (no room for the tree)
+            yes(c.maxed(st, wid=k.home), "v with no room for the tree moved the window")
+        same(boxes(st), was, "v changed another window")
 
 
 def change(c):
@@ -1199,7 +1274,7 @@ def run_cell(disk, cell, look):
     label, cap, way = cell
     k = BY_LABEL[label]
     w, h, theme, icons = look
-    if k.wid == "tree" and w < 47:
+    if k.view == "tree" and w < 47:
         return "skip", "the process tree is hidden under 47 columns"
     path = os.path.join(disk.root, f"state-{'-'.join(cell).replace(' ', '_')}-{w}x{h}-{theme}.json")
     view = "tree" if cap == "C12" and k.role == "window" else k.view

@@ -18,8 +18,8 @@ class KeysMixin:
         """Which screen the keys row is for (a KEY_SCREENS name): windows:many (window mode, whatever is on
         screen: the windows' commands act on the session's alone too), help, viewer, sessions, settings, info (info:details),
         waits, timeline, overview, layouts, process (process:detail: a process window, its details focused; process:tree and
-        process:tree:detail: one shown beside the tree, standing in for the boxes), part (a part window of its own), tree
-        (the sidebar has the keys; tree:process: a process shown beside it), grid:tree (the boxes have them, the sidebar
+        process:tree:detail: one beside the tree, in the boxes' place), part (a part window of its own), tree
+        (the sidebar has the keys; tree:process: process windows beside it), grid:tree (the boxes have them, the sidebar
         beside them) or grid."""
         if self.__dict__.get("winmode"):
             return "windows:many"
@@ -29,7 +29,7 @@ class KeysMixin:
         if ov is not None:
             return "sessions" if ov == "picker" else ov
         if (pw := self.front_proc()) is not None:   # a process window (its listing, or its details), beside the tree
-            beside = ":tree" if self.proc_standing() == pw and self.side_shown() else ""   # (standing in for the boxes)
+            beside = ":tree" if pw in self.proc_stands() and self.side_shown() else ""
             return f"process{beside}:detail" if self.proc_focus(pw).endswith("/detail") else f"process{beside}"
         if self.part_of(self.front_window()) is not None and not self.session_front():
             return "part"   # a part window of its own: its keys, none of the session's window's
@@ -219,15 +219,20 @@ class KeysMixin:
         if k == "esc" and (fw := self.front_window()) and self.part_of(fw) is not None and not self.session_front():
             self.give_back(fw)      # a part window of its own: Esc gives the keys back to the window behind (window
             return True             # contract C12), as a docked dialog's does
+        if k == "v" and (fw := self.front_window()) and self.proc_of(fw) == fw and self.proc_maxed(fw):
+            self.tree_from_proc()   # (a process window maximized over the frame: beside the tree; its listing or its
+            #                         details out in a window of their own are other windows: nothing, as below)
+            self.remember()
+            return True
         if k in self.SESSION_KEYS and (not self.session_front() or (k == "v" and self.front_proc() is not None)):
             return True             # the session's window's own key, and another window has the keys: nothing (v, the
-            #                         tree's, from a process standing in for the boxes too: window contract C12, G5)
+            #                         tree's, from a process window beside the tree too: window contract C12, G5)
         self._deploys_on = False
         return self.main_key(k)
 
     # A key
     # acts on the window with the keys, never on another. The session's window's own keys act only while it has them
-    # (the windows docked into it are one window with it: the tree, a process standing in for its boxes (but for v: the
+    # (the windows docked into it are one window with it: the tree, the process windows in its boxes' place (but for v: the
     # tree is another window than the process's), a docked dialog) or the tree out on its own has them: v (the tree), f (active only), / (the filter, and Esc clearing it), the
     # arrows, Home / End and PgUp / PgDn (n / p, G, <: the selection across the boxes, their pages). In a part window, a
     # process window or a dialog of its own they do nothing (a process window's and a dialog's own keys go first:

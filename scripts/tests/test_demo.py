@@ -203,7 +203,7 @@ GAPS: set[str] = {   # the first run: the scenes still to build (Phase B of the 
     "setting:lock_line",   # (a settings row the film has not shown yet)
     # HELP rows never pressed
     "help:!", "help:Home  or  <  /  G  or  End", "help:Home / End", "help:Shift+drag", "help:a",
-    "help:click", "help:double-click", "help:f", "help:g", "help:n / p", "help:q", "help:wheel", "help:y",
+    "help:click", "help:double-click", "help:f", "help:g", "help:n / p", "help:wheel", "help:y",
     "help:-  □  ✕", "help:drag", "help:window list",
     # icon sets
     "icons:ascii", "icons:symbols",

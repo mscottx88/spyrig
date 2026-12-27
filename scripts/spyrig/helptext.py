@@ -10,7 +10,7 @@ HELP = [
     ("Move", [("↑ ↓ ← →  or  h j k l", "select a box, or a row while the process tree has the keys"),
               ("Tab / Shift+Tab", "the next window or pane, round every window in view, as the screen shows it, "
                                   "starting with the session's window (with the process tree on, the tree, then each box, left to "
-                                  "right, top to bottom, page by page; a process beside the tree: its listing, details; "
+                                  "right, top to bottom, page by page; processes beside the tree: each one's listing, details; "
                                   "it follows the screen after boxes were dragged too), then each other window shown, "
                                   "in the window list's order (a process window's listing and details, info's tasks and "
                                   "details, each a stop; a dialog's own Tab, group to group or row to row, hands on "
@@ -23,7 +23,9 @@ HELP = [
                               "= unfolds all; a click on ▾ / ▸ toggles")]),
     ("Look", [("Enter  or  z", "zoom: the selected process in a window of its own, one per process, several at once: beside "
                                "the process tree, in the boxes' place, while the tree is on screen (keys on its listing; "
-                               "another tree row clicked or moved to shows that process; Esc brings the boxes back; z "
+                               "next to the ones open there, none of which closes: side by side, and as tabs when there is "
+                               "no room; a click on a tree row opens its process too, the keys staying in the tree; Esc "
+                               "gives the keys to the tree; closing the last one brings the boxes back; z "
                                "maximizes it, Esc puts it back beside the tree), else maximized (one docked into another "
                                "window alone, Esc or z docks it back); Esc or z goes back, its ❐ makes it a normal window"),
               ("i", "info: background tasks, workflow runs, monitors, stories and the test-lock queue; ↑↓ select a task, its details "
@@ -50,10 +52,10 @@ HELP = [
               ("/", "in a process window: search the lines; in the details, find (lines holding every word, each word lit): "
                     "⏎ or ] next, [ previous; Esc clears"),
               ("Esc", "one step back: clear a search, leave a focused pane (a process window's or info's details; the "
-                      "process tree: the keys go to the boxes, or the process beside it), then close the "
+                      "process tree: the keys go to the boxes, or a process beside it), then close the "
                       "screen (a docked dialog gives the keys back instead: see dialogs); a process window zoom opened "
                       "closes, one maximized from a window goes back to its place (docked there again, if it was), "
-                      "a docked one gives the keys back, one shown beside the tree gives the boxes back; a pane "
+                      "a docked one gives the keys back, one beside the tree gives them to the tree and stays; a pane "
                       "undocked into its own window gives the keys back to the window behind")]),
     ("Sessions", [("s", "list recent sessions over a live preview: ↑↓ show each one behind the list (every key works on it); ⏎ or "
                          "1–9 keeps it, Esc goes back; / searches them; d shows / hides dead ones; • marks where you were"),
@@ -65,7 +67,7 @@ HELP = [
                        "session's window as a sidebar (a quarter; it gives way under 47 columns), with the keys. A "
                        "window like any other: minimized with its group, closed, pulled out "
                        "by its label or W u into a window of its own (- □ ✕), docked back on any side. v, f, / and the "
-                       "moves act only in the session's window or the tree (v not from a process shown beside it: "
+                       "moves act only in the session's window or the tree (v in a maximized process window: the tree, and every maximized one beside it; not from one beside it: "
                        "View > Process tree there)"),
                  ("f", "hide / show finished processes"),
                  ("g", "token gauge: top border right ⇄ bottom border left ⇄ off"),
@@ -110,7 +112,7 @@ HELP.insert(len(HELP) - 1, ("Panes", [
             "2 columns or a row a press (docked or maximized, it comes off first; a box: the session's window), each "
             "press its own undo (a floating dialog's too), "
             "Ctrl+arrows dock it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m "
-            "minimizes them all, w closes the member with the keys (never the session's window; on it, the box with "
+            "minimizes them all, w closes the member with the keys (the details, when they have them: m and w act on them alone; never the session's window; on it, the box with "
             "the keys, the last one too: the session's window then says so)"),
     ("L", "saved layouts: every window's place, size and state under a name, one list for every session: ⏎ (1–9, a "
           "double-click) uses one, s saves the windows as they are, c copies, r renames, d deletes (d again: sure), / "
@@ -129,7 +131,7 @@ HELP.insert(len(HELP) - 1, ("Panes", [
                 "it. Docked (W d, Ctrl+arrows, a drag to an edge) it stays until q, its key, ✕ or W w; Esc and a key "
                 "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
-    ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
+    ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its process opens beside the tree, the keys staying there; an open one comes forward with the keys), a session, a box's name, a settings row, "
               "a waiting item, an info task, a history event; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), open a process window's line (its details), switch, jump to it, change the setting; a pane's name maximizes or restores it "
@@ -140,7 +142,9 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
                 "workspace to a window of its own); docked windows share one (- minimizes them all, ✕ closes the "
                 "member with the keys, never the session's window: q quits); a box "
                 "and a window docked below a group's title line (info's details too) have only ✕, at the right of "
-                "their name, closing them; other panes have none (- and □: double-click the name, Ctrl+arrows, View "
+                "their name, closing them; each of several process windows side by side "
+                "has one while its name has room; a process window's details have - and ✕ wherever they are, for them alone (+ "
+                "shows them again; in a very narrow one, W m and W w); other panes have none (- and □: double-click the name, Ctrl+arrows, View "
                 "> Panes); a process window's ❐ makes it a normal "
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (where lines meet, of panes or windows, both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
@@ -320,15 +324,15 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   but in window mode, where they move the window with the keys (window contract D7).
 #   Esc first takes back a drag under way, then steps back as below.
 # - Esc steps back one level: it clears a kept / search first, then leaves a focused second pane (a process window's
-#   details, info's details; the process tree gives the keys to the boxes, or to the process shown beside it), then closes
+#   details, info's details; the process tree gives the keys to the boxes, or to a process window beside it), then closes
 #   the screen. A process window (redesign phase 2; "zoom: back to the view it came from" until then): one
 #   zoom opened maximized closes, one maximized from a window goes back to its place, a floating one closes, a placed
 #   one gives the keys back (the docked dialogs' rule). zoom on a docked process window maximizes it
-#   alone; Esc puts it back docked. ("clicking a process in the tree closes tree, it should just show
-#   that process list of output"), superseding, while the process tree is on screen, the earlier "zoom maximizes a
-#   process window" (the tree was then hidden behind it): a drill-in shows the process beside the tree, standing in for
-#   the boxes; Esc on its listing brings the boxes back (the tree as wide as it was), z maximizes it over the frame and
-#   Esc puts it back beside the tree. With the tree closed, minimized or too narrow, zoom still maximizes.
+#   alone; Esc puts it back docked. While the process tree is on screen a drill-in opens the process beside the tree, in
+#   the boxes' place, next to the process windows there, none of which closes; so does a click on a tree row, the keys
+#   staying in the tree. Esc on its listing gives the keys to the tree and closes nothing; the boxes are back (the tree
+#   as wide as it was) when the last one closes; z maximizes it over the frame and Esc puts it back beside the tree.
+#   With the tree closed, minimized or too narrow, zoom maximizes.
 # - / searches; while you type, letters are text and the move keys still move (the grid / tree filter too); Enter keeps
 #   it, Esc clears it. A click keeps it too and then acts, so a window drags while a filter is typed.
 # - The view follows the cursor the same way everywhere (follow_view): it moves only as far as needed to show the
@@ -379,7 +383,7 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 # Exceptions, each an owner decision kept on purpose:
 # - settings: ←→ (and Enter) on a row change its value, so a section folds from its heading (Tab) or with Space;
 # - the main screen: Tab / Shift+Tab cycle the focus round (the process tree when it is on screen, then the boxes as
-#   drawn; a process shown beside the tree: the tree, its listing, its details), then every other window in view
+#   drawn; process windows beside the tree: the tree, each one's listing and details), then every other window in view
 #   (tab_ring; a grouped list's own Tab hands on to it at the list's end), Space pauses, ← → in the grid move
 #   between boxes; in the tree ← → fold and unfold, as on a heading;
 # - a full text, the e viewer and info's details: Enter or ] go to the next match of a kept find, [ to the
@@ -443,21 +447,21 @@ KEY_SCREENS["part"] = [("", "?", "help"), ("key_zoom", "@enter", "zoom"), ("key_
 
 
 def _beside(rows: list, esc: str | None) -> list:
-    """A process window's row while it is shown beside the tree, standing in for the boxes (design tree-drill 4.5):
-    Tab goes round the tree, the listing and the details ("next"), Esc (on the listing) brings the boxes back. v is the
+    """A process window's row while it is beside the tree, in the boxes' place:
+    Tab goes round the tree, the listing and the details ("next"), Esc (on the listing) gives the keys to the tree. v is the
     tree's own key there, not the process window's (window contract C12, G5)."""
     return [("key_cycle", "Tab", "next") if h[1] == "Tab" else ("", "Esc", esc) if esc and h[1] == "Esc" else h
             for h in rows]
 
 
-# the listing beside the tree (its Esc: the boxes back); its details (their Esc: back to the listing, as ever)
-KEY_SCREENS["process:tree"] = _beside(KEY_SCREENS["process"], "boxes")
+# the listing beside the tree (its Esc: the tree); its details (their Esc: back to the listing, as ever)
+KEY_SCREENS["process:tree"] = _beside(KEY_SCREENS["process"], "tree")
 KEY_SCREENS["process:tree:detail"] = _beside(KEY_SCREENS["process:detail"], None)
 for _screen in ("grid", "grid:tree", "tree", "process", "process:tree", "process:tree:detail"):   # window mode: after
     KEY_SCREENS[_screen].insert(len(KEY_SCREENS[_screen]) - 1, ("", "W", "windows"))           # the waiting-on-you keys
 for _screen in ("grid", "grid:tree", "tree"):   # the waiting-on-you keys: the last hint before quit (shown when there is room)
     KEY_SCREENS[_screen].insert(len(KEY_SCREENS[_screen]) - 1, ("", "w/!", "waiting"))
-# the tree with the keys while a process is shown beside it: Esc gives the keys to that process, not the boxes
+# the tree with the keys while process windows are beside it: Esc gives the keys to the one that had them last, not the boxes
 KEY_SCREENS["tree:process"] = [("", "Esc", "process") if h[1] == "Esc" else h for h in KEY_SCREENS["tree"]]
 
 

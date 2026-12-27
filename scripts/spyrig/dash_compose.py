@@ -111,26 +111,63 @@ class ComposeMixin:
     def box_close(self, p: str) -> Text | None:
         """A box's X at the right end of its label's line, while the mouse is on: it closes the box (the window list
         brings it back), as W w does while it has the keys; a window docked into a group has one there too (a member
-        on its group's title line: the group's X closes it). A process window's parts close with it (its own X). The
-        box on the session's title line has the window's (lone_box)."""
+        on its group's title line: the group's X closes it). A process window's details have a - and an X
+        of their own wherever they are, in it or docked elsewhere (own_buttons): only they collapse (+ shows them again)
+        or close; its listing's X closes the process, in a window docked into a group (alone, the window has its own). The box on the session's title line has the window's (lone_box)."""
         if not self.mouse_on():
             return None
-        if p not in (self.__dict__.get("_boxes") or {}) and p != "deploys" and self.desk().host_of(p) in (None, p):
+        if (part := self.proc_part(p)) is not None:
+            wid = self.proc_of(p)
+            if not self.own_buttons(p):          # (its listing, or details alone in it: the process's)
+                if self.desk().host_of(wid) is None:
+                    return None
+                p = wid
+        elif p not in (self.__dict__.get("_boxes") or {}) and p != "deploys" and self.desk().host_of(p) in (None, p):
             return None
-        held = self.held_button() == ("pclose", p)
-        key = ("pclose", p, self.theme, self.icon_set(), held)
+        held, mark = self.held_button(), self.min_mark(p) if self.own_buttons(p) else ""
+        key = ("pclose", p, self.theme, self.icon_set(), held if held in (("pclose", p), ("pmin", p)) else None, mark)
         cache = self.__dict__.setdefault("_box_close", {})
         got = cache.get(key)
         if got is None:
             if len(cache) >= 256:
                 cache.clear()
-            got = Text.assemble((" ", self.th["title"]), (self.ic("close"), self.th["title"]))   # (as window_buttons)
-            got.stylize(Style(meta={"hit": ("pclose", p)}), 1, 2)
-            if held:
-                got.stylize(Style(reverse=True), 1, 2)
+            got = Text(f" {mark}  {self.ic('close')}" if mark else f" {self.ic('close')}", style=self.th["title"])
+            for what, at in (("pmin", 1), ("pclose", 4)) if mark else (("pclose", 1),):   # (as window_buttons)
+                got.stylize(Style(meta={"hit": (what, p)}), at, at + 1)
+                if key[4] == (what, p):
+                    got.stylize(Style(reverse=True), at, at + 1)
             got.no_wrap, got.end = True, ""
             cache[key] = got
         return got
+
+    def member_strip(self, m: str) -> bool:
+        """Whether `m` is a window docked into a group and collapsed there to a strip (the group's host has the title
+        line: never one)."""
+        desk = self.desk()
+        host = desk.host_of(m)
+        return host not in (None, m) and m in desk.groups[host].collapsed and desk.groups[host].max != m \
+            and (desk.member_rects.get(m) or (0, 0, 99))[2] <= panes.RAIL
+
+    def own_buttons(self, p: str) -> bool:
+        """Whether a part has a - and an X of its own on its line: a process window's details, beside the listing in it
+        (whichever of the two is drawn) or docked into another window."""
+        if self.proc_part(p) != "detail":
+            return False
+        return self.part_window(p) == p or not self.proc_alone(self.proc_of(p))
+
+    def min_mark(self, p: str) -> str:
+        """The mark of its -: + while it is collapsed (a click shows it again)."""
+        g = self.desk().groups.get(self.desk().host_of(p)) if self.part_window(p) == p else self.grid_of(self.proc_of(p))
+        return "+" if g is not None and p in g.collapsed else "-"
+
+    def title_close(self, p: str, w: int, corner: bool) -> bool:
+        """Whether a process window's part on a title line has an X of its own there (box_close's), w cells wide, the
+        window's buttons in them too at its right end (`corner`): its details always, its listing when other process
+        windows are beside it (alone, the window's X says it), and each while its name keeps its room."""
+        room = w - 4 - (11 if corner else 0)
+        if self.own_buttons(p):
+            return room - 7 >= 8
+        return self.proc_x(self.proc_of(p), room)
 
     def label_tag(self, p: str) -> Style:
         """The mouse's tag on a part's label (made once: a Style's meta is pickled when it is made)."""
@@ -245,6 +282,8 @@ class ComposeMixin:
         if tree and self.tree_place():   # then the tree, placed by nobody: docked at the left of it all
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if tree and self.tree_joined():   # docked back at the session's left since the last frame: the sidebar's shape
+            desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
+        if procs and self.procs_beside_tree():   # after W r: the process windows beside it
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if self.DETAILS in open_ and self.details_place():   # info's details, placed by nobody: under info
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
@@ -364,10 +403,10 @@ class ComposeMixin:
             return None
         g = self.doc_grid()
         w, h = g.need() if g is not None else self.BOX_MIN   # (the first frame: no boxes laid out yet)
-        stand = self.proc_standing(mine=False)   # (beside the tree: as a box, at least)
+        crew = desk.stands.get(self.DOC, ())   # (the process windows beside the tree: each as a box, at least)
         if (dw := desk.win_of(self.DOC)) is not None and not dw.max:
             H = max(windows.MIN_H, min(H, dw.rect[3] or H))
-        return {self.DOC: (w, min(h + 1, H)), self.TREE: self.SIDE_MIN, **({stand: self.BOX_MIN} if stand else {})}
+        return {self.DOC: (w, min(h + 1, H)), self.TREE: self.SIDE_MIN, **{p: self.BOX_MIN for p in crew}}
 
     def seam_join(self, view: list, sets: list):
         """Placed windows that touch share their line (windows.seams, §4.7): where it meets theirs, or a line inside one
@@ -390,13 +429,13 @@ class ComposeMixin:
 
     def group_hides(self, w, m: str) -> bool:
         """Whether member `m` of the group `w` hosts is hidden: by another member maximized there (W Ctrl+↑, a window
-        list double-click: the group shows that one alone), or by a member standing in for it (the session's boxes
-        while a process is shown beside the tree, Desk.stand_in)."""
+        list double-click: the group shows that one alone), by members standing in for it (the session's boxes while
+        process windows are beside the tree, Desk.stand_in), or as a tab behind one of those."""
         desk = self.desk()
         g = desk.groups.get(desk.group_host(w)) if w.docked else None
         if g is None:
             return False
-        return (g.max is not None and g.max != m) or (bool(desk.stands) and desk.stands.get(m) in w.docked)
+        return (g.max is not None and g.max != m) or (bool(g.stands) and m in desk._stood(g, {*w.docked, w.on}))
 
     def shared_window(self, w, ns: dict[str, Node], lay, fresh: bool, moving: set, dashed: bool,
                       front: list = ()) -> tuple:
@@ -445,7 +484,8 @@ class ComposeMixin:
         labels, put, comet = [], {}, None
         # a part's X on its top line (box_close): an upper part's tail there ends before it, a line cell between (its
         # panel draws the X, rich's pad, a line cell and the corner at its right end)
-        xs = {it[0]: it[2] - 4 - x.cell_len for it in plan if not it[6] and not it[7]
+        line = lambda it: not it[7] or it[2] > panes.RAIL and self.own_buttons(it[1])   # (collapsed, only its own - and X)
+        xs = {it[0]: it[2] - 4 - x.cell_len for it in plan if not it[6] and line(it)
               for x in [self.box_close(it[1])] if x is not None}
         if strip is not None:
             drawn[0] = self.strip_line(strip)
@@ -470,6 +510,8 @@ class ComposeMixin:
             if tail is not None and to is not None:   # in the part that draws the end of its span on that line
                 end = min(to[3], xs[to[0]]) if to[0] in xs and to[1] == 0 else to[3]
                 put.setdefault(to[0], []).append((to[1], to[2], end, *tail))
+        ends = [(it[9], it[2], x) for it in plan if it[6] and line(it) and self.proc_part(it[1]) is not None
+                and self.title_close(it[1], it[2], X + it[9] + it[2] == X + WW) and (x := self.box_close(it[1])) is not None]
         crops, fcrop = [], None
         for k in order:   # the part with the keys first: the others take its line styles
             rect, cr, cb, memo, has_keys, at = cells[k]
@@ -488,7 +530,7 @@ class ComposeMixin:
         #                            finds the buttons where closable() puts them)
         buttons = self.window_buttons(host, WW, close=close)
         return Workspace(crops, self.base, post=self.window_finish(host, title, forms, lit, labels, buttons, span[1],
-                                                                   start=span[0], comet=comet, chars=lines)), boxes
+                                                                   start=span[0], comet=comet, chars=lines, ends=ends)), boxes
 
     def window_scaffold(self, w, lays: dict, grids: dict, focus: str, front, name: str, plain: bool,
                         rect: tuple, host: str, members: list, mrect: dict) -> tuple:
@@ -507,7 +549,9 @@ class ComposeMixin:
         for m in members:
             if m == self.DOC:   # the boxes hang one row under the title line: that row is a line of its own (a box alone
                 strip = self.__dict__.get("_strip")   # on its page is on the title line): the layout says (doc_layout)
-            if m in lays:
+            if self.member_strip(m):   # collapsed to a strip: drawn as a pane's, a mark and its name down it
+                parts.append((m, mrect[m], None))
+            elif m in lays:
                 parts += [(p, r, m) for p, r in lays[m].panes.items()]
             else:
                 parts.append((m, mrect[m], None))
@@ -522,7 +566,7 @@ class ComposeMixin:
                 continue   # wholly behind a window in front
             cr, cb = int(x + ww < X + WW), int(y + hh < Y + HH)
             g = grids.get(doc) if doc is not None else None
-            collapsed = bool(g is not None and p in g.collapsed and g.max != p)
+            collapsed = bool(g is not None and p in g.collapsed and g.max != p) or doc is None and self.member_strip(p)
             plan.append([len(drawn), p, ww, hh, doc, cb, y == Y, collapsed, bool(g is not None and g.max == p),
                          x - X, None])
             ends.append((y + hh - 1 - Y, x - X, ww) if cb and not collapsed else None)
@@ -552,7 +596,7 @@ class ComposeMixin:
                  for k, (p, r, cr, cb) in enumerate(drawn)]
         # the host's title: in its span (a member docked at its left: the title starts right of it)
         # (its stand-in's span while it is hidden behind one: the title is the stand-in's, window_title)
-        own = host if host in mrect else self.desk().stands.get(host)
+        own = host if host in mrect else self.desk().stand_in_for(host)
         span = (mrect[own][0] - X, mrect[own][0] + mrect[own][2] - X) if w.docked and own in mrect else (0, WW)
         return ([tuple(it) for it in plan], strip[2] if strip is not None else None, cells, joins, marks, order, lines,
                 flat, span, tuple(boxes))
@@ -606,19 +650,21 @@ class ComposeMixin:
         return got
 
     def window_finish(self, wid: str, title, forms, lit, labels: list, buttons, span: int, start: int = 0,
-                      comet=None, chars=frozenset()):
+                      comet=None, chars=frozenset(), ends=()):
         """What goes over a window's parts once they are put side by side (Workspace's post): its title line. (The
         junctions, the focus mark and the tails are each part's own: Crop.) `lit`: the style of the form placed (a
         question or a permission), or None. `start` and `span`: where the window's own (its host's) span begins and
         ends, its title in it. `comet`: (x, panel) of the part with the keys on the title line: the letters its comet
         lit on its own top line are lit on the title line too (its title, labels and buttons there are the line's
-        text now), `chars` the line characters it leaves to the part's own painting."""
+        text now), `chars` the line characters it leaves to the part's own painting. `ends`: (x, width, its X) of each
+        part on the title line with an X of its own there (title_close), at its right end, before the window's buttons."""
         th = self.th
         tag = Style(meta={"hit": ("wtitle", wid)}) if self.mouse_on() else None
         base = self.frame(th["title"])
         # what the line is drawn from: the title, forms and buttons by identity (doc_title and window_buttons keep
         # them while unchanged), the rest by value
-        said = (lit, tuple((x, text_sig(lb), ww) for x, lb, ww in labels), span, base, tag, start)
+        said = (lit, tuple((x, text_sig(lb), ww) for x, lb, ww in labels), span, base, tag, start,
+                tuple((x, ww, text_sig(t)) for x, ww, t in ends))
 
         def title_runs(console, W) -> list:
             """The title line's texts, [(x, segments, cells)]: the window's title, then the labels of the parts on it,
@@ -631,11 +677,13 @@ class ComposeMixin:
             stop = right
             # as a panel's title: the corner, a line, rich's pad (a space), the text; [x, text, where its span's text
             # ends, the x it starts at when nothing is before it]
+            crosses = [(x, min(right, x + ww - 2) - t.cell_len - 1, t) for x, ww, t in ends]
+            limit = lambda x, end: min([end, *(c - 1 for _x, c, _t in crosses if x < c)])   # (a line cell before the next X)
             tt = Text.assemble(" ", title) if title is not None else None
             if tt is not None and tag is not None:
                 tt.stylize(self.NAME_TAG)
-            items = ([[start + 2, tt, stop, start + 2]] if title is not None else []) + \
-                [[x + 2, Text.assemble(" ", lb), min(right, x + ww - 2), x + 2] for x, lb, ww in sorted(labels, key=lambda v: v[0])]
+            items = ([[start + 2, tt, limit(start, stop), start + 2]] if title is not None else []) + \
+                [[x + 2, Text.assemble(" ", lb), limit(x, min(right, x + ww - 2)), x + 2] for x, lb, ww in sorted(labels, key=lambda v: v[0])]
             items.sort(key=lambda it: it[3])              # (in place order: the title first where it ties a label)
             ti = next((k for k, it in enumerate(items) if it[1] is tt), 0)
             if title is not None and (span < W or start):   # a group: the host's title in the host's span
@@ -652,7 +700,7 @@ class ComposeMixin:
                 t = items[ti][1]
                 t.truncate(max(min(4, t.cell_len), t.cell_len - (at - stop)), overflow="ellipsis")
                 at = lay()
-            if title is not None and len(items) > ti + 1 and items[ti + 1][0] > items[ti + 1][2] - items[ti + 1][1].cell_len:
+            if title is not None and len(items) > ti + 1 and items[ti + 1][3] < span and items[ti + 1][0] > items[ti + 1][2] - items[ti + 1][1].cell_len:
                 # a label sharing the title's span (a part on the title line, docked at its left) is that part's only
                 # name on screen: the title gives up cells first, so the label keeps up to 12 of its own
                 lb, t = items[ti + 1], items[ti][1]
@@ -668,7 +716,7 @@ class ComposeMixin:
                     t.truncate(end - x, overflow="ellipsis")
                 placed.append((x, t))
             at = max((x + t.cell_len for x, t in placed if x < span), default=1)
-            fend = min(right, span - 3)   # the forms are the host's: right in its span (a group's members follow it)
+            fend = limit(at, min(right, span - 3))   # the forms are the host's: right in its span (a group's members follow it)
             for f in forms:
                 if at + 1 + f.cell_len <= fend:
                     f = f.copy()
@@ -678,6 +726,12 @@ class ComposeMixin:
                     break
             runs = []
             for x, t in placed:
+                t.stylize_before(base)
+                if tag is not None:
+                    t.stylize_before(tag)
+                runs.append((x, t))
+            for _x0, x, t in crosses:
+                t = Text.assemble(t, " ")
                 t.stylize_before(base)
                 if tag is not None:
                     t.stylize_before(tag)
@@ -734,9 +788,9 @@ class ComposeMixin:
         """A window's title line drawn by shared_window: (title, forms, lit) as doc_title's; the session's is doc_title,
         a process window's proc_title, a group's member none (its title is its label)."""
         if wid == self.DOC:
-            stand = self.proc_standing() if self.__dict__.get("_procs") else None
-            if stand is not None and stand in self.desk().member_rects:
-                return self.proc_title(stand)   # the process beside the tree: its title in its place (window_finish)
+            stand = self.desk().stand_in_for(self.DOC) if self.__dict__.get("_procs") else None
+            if stand in (self.__dict__.get("_procs") or ()) and stand in self.desk().member_rects:
+                return self.proc_title(stand)   # the first process beside the tree: its title in its place (window_finish)
             return self.doc_title(ns)
         return self.proc_title(wid) if self.proc_of(wid) == wid else (None, (), None)
 
@@ -799,8 +853,12 @@ class ComposeMixin:
             out.no_wrap, out.overflow = True, "crop"
             return out
         t = Text(b.top_left + b.top, style=line)
-        t.append(f" {mark}{one_line(name, max(1, w - 8))} ", style=st + self.label_tag(p) if self.mouse_on() else st)
-        t.append(b.top * max(0, w - t.cell_len - 1), style=line)
+        own = self.box_close(p) if self.own_buttons(p) else None   # (its + and X, at the right end as when it is open)
+        room = own.cell_len + 2 if own is not None else 0
+        t.append(f" {mark}{one_line(name, max(1, w - 8 - room))} ", style=st + self.label_tag(p) if self.mouse_on() else st)
+        t.append(b.top * max(0, w - t.cell_len - 1 - room), style=line)
+        if own is not None:
+            t.append_text(own).append(" ", style=line).append(b.top, style=line)
         t.append(b.top_right, style=line)
         rows = [t, *[Text(b.mid_left + " " * max(0, w - 2) + b.mid_right, style=line) for _ in range(max(0, h - 2))]]
         if h > 1:

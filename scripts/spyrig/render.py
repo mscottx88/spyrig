@@ -561,7 +561,8 @@ def join_cells(boxes: tuple, name: str, skip: tuple = ()) -> dict:
 
 def recell(row: list, edits: dict, lines: frozenset, plain: bool = False) -> list:
     """`row` with some line cells changed in one pass, no Segment.divide: edits {x: (glyph or None, style or None)}.
-    A cell holding anything but a line character (a label's or a tail's letter) keeps it. `plain` (the ascii icon
+    A cell holding anything but a line character (a label's or a tail's letter) keeps it, and so does a - or + that is
+    a button (ascii draws its lines with the same characters). `plain` (the ascii icon
     set): a junction on a dotted line (a part being moved, whose corners are +) is a + too."""
     xs = sorted(edits)
     out, at, k, n = [], 0, 0, len(xs)
@@ -582,6 +583,8 @@ def recell(row: list, edits: dict, lines: frozenset, plain: bool = False) -> lis
         for j, ch in enumerate(text):
             cw = 1 if len(text) == w else cell_len(ch)
             got = edits.get(pos) if cw == 1 and ch in lines else None
+            if got is not None and ch in "-+" and seg.style and (seg.style.meta.get("hit") or ("",))[0] in ("pmin", "pane"):
+                got = None
             if got is not None:
                 if j > start:
                     piece.append(Segment(text[start:j], seg.style))

@@ -13,7 +13,7 @@ from spyrig import facade                                     # noqa: E402
 PKG = HERE / "spyrig"
 # The self-contained modules moved in from scripts/ (they import nothing of the app; export.py, which main() imports
 # when a text output is asked for, reads the app's names it prints).
-MOVED_IN = {"menu", "windows", "windows_base", "windows_drag", "windows_groups", "panes", "motion", "record", "play",
+MOVED_IN = {"menu", "windows", "windows_base", "windows_drag", "windows_groups", "windows_stands", "panes", "motion", "record", "play",
             "workflows", "eta", "overview", "timeline", "export", "statusline"}
 READS_THE_APP = {"export"}
 # Dashboard's bases, in this order (split plan §2.3): each dash_*.py adds its mixin where it stands here.

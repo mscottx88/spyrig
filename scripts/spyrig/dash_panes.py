@@ -68,8 +68,8 @@ class PanesMixin:
         windows, each where it is."""
         desk, out = self.desk(), {}
         w = desk.win_of(self.DOC)
-        beside = desk.stand_in_for(self.DOC)   # (the tree docked in it, a process beside the tree: as alone)
-        alone = w is not None and not [m for m in w.members if m not in (self.TREE, beside) and m in desk.panes]
+        beside = desk.stands.get(self.DOC, ())   # (the tree docked in it, processes beside the tree: as alone)
+        alone = w is not None and not [m for m in w.members if m != self.TREE and m not in beside and m in desk.panes]
         if w is not None and w.panes == [self.DOC] and alone and (st := self.place_record(self.DOC)):
             out["session"] = st
         open_ = self.open_overlays()
@@ -142,7 +142,7 @@ class PanesMixin:
         it (the grid JSON of "tree" beside "boxes"), so an older build reads it; {} at the default quarter. None: not
         docked there, or at the width saved (nothing to say: what was saved stays as it is)."""
         desk = self.desk()
-        g = desk.unstood(self.DOC)   # (a process shown beside the tree stands in for the boxes: their room as it is)
+        g = desk.unstood(self.DOC)   # (processes beside the tree are in the boxes' place: that room as it is)
         root = g.tree() if g is not None and desk.host_of(self.TREE) == self.DOC else None
         leaf = next((k for k in root.kids if k.name == self.TREE), None) if root is not None and root.axis == "row" else None
         if leaf is None:
@@ -611,20 +611,22 @@ class PanesMixin:
         return out + [i for i in self.order if i not in out]
 
     def focus_ring(self) -> list[str]:
-        """Every stop of Tab, in order: "tree" (the process tree, when it is on screen), then screen_boxes(); while a
-        process is shown beside the tree (standing in for the boxes), its listing and details instead of the boxes."""
+        """Every stop of Tab, in order: "tree" (the process tree, when it is on screen), then screen_boxes(); while
+        process windows are beside the tree (in the boxes' place), each one's listing and details instead of the boxes, as
+        they are on screen."""
         tree = ["tree"] if self.side_shown() else []
-        if (wid := self.proc_standing()) is not None:
-            return [*tree, *(p for p in (f"{wid}/list", f"{wid}/detail") if p not in self._procs[wid]["grid"].closed)]
+        if stands := [w for w in self.proc_stands() if not self.desk().behind(w)]:
+            return [*tree, *(p for wid in stands for p in (f"{wid}/list", f"{wid}/detail")
+                             if p not in self._procs[wid]["grid"].closed)]
         return [*tree, *self.screen_boxes()]
 
     def focus_stop(self) -> str:
-        """The stop the keys are at: "tree" while the process tree has them, the part with the keys of the process
-        shown beside it, else the selected box."""
+        """The stop the keys are at: "tree" while the process tree has them, the part with the keys of a process window
+        beside it, else the selected box."""
         if self.side_active():
             return "tree"
-        wid = self.proc_standing()
-        return self.proc_focus(wid) if wid is not None and self.front_window() == wid else self.sel
+        wid = self.front_window()
+        return self.proc_focus(wid) if wid in self.proc_stands() else self.sel
 
     # Tab's ring reaches every window in view (window contract C1): the session window's stops (focus_ring), then each
     # other window shown, in the window list's order (a group's members after their host; a process window's listing
@@ -634,7 +636,7 @@ class PanesMixin:
     def tab_ring(self) -> list[str]:
         """Every stop of Tab, in order (above)."""
         ring, desk = list(self.focus_ring()), self.desk()
-        standing = self.proc_standing()
+        standing = self.proc_stands()
         for w in desk.windows():
             win = desk.win_of(w["on"])
             if w["state"] in ("min", "closed") or win is None or win not in desk.view:
@@ -642,7 +644,7 @@ class PanesMixin:
             g_ = desk.groups.get(w["on"])   # (a member collapsed in its group is skipped, as a minimized window is)
             folded = set(g_.collapsed) - {g_.max} if g_ is not None else set()
             for n in (w["on"], *w["members"]):
-                if n in (self.DOC, standing, self.TREE) or n in ring or n in folded:   # (the tree: focus_ring's, when
+                if n in (self.DOC, self.TREE) or n in standing or n in ring or n in folded:   # (the tree: focus_ring's, when
                     continue                                                       # it shows)
                 if self.proc_of(n) == n:   # a process window: its parts at home in it
                     g = self.grid_of(n)
@@ -658,7 +660,7 @@ class PanesMixin:
     def tab_stop(self) -> str:
         """The stop of tab_ring the keys are at."""
         fw = self.front_window()
-        if not fw or fw == self.TREE or fw == self.proc_standing():
+        if not fw or fw == self.TREE or fw in self.proc_stands():
             return self.focus_stop()
         if self.proc_of(fw) == fw:
             return self.proc_focus(fw)
@@ -684,9 +686,10 @@ class PanesMixin:
         a group (the part windows), then the dialogs; the one it stops on gets the keys."""
         rects = self.__dict__.get("_rects", {})
         stops = [*self.focus_ring(), *(["deploys"] if "deploys" in self.doc_panes() else [])]
+        stands = self.proc_stands()
         names = [p for p in stops if p in rects] + \
             [w for w in self.desk().panes if (self.part_of(w) is not None or self.proc_of(w) == w) and w in rects
-             and w != self.proc_standing()] + \
+             and w not in stands] + \
             [n for n in self.open_overlays() if n in rects or self.desk().win_of(n) is None]
         if names:
             p = self.active_pane()
@@ -766,7 +769,10 @@ class PanesMixin:
             if wid in (self.__dict__.get("_parked") or ()):
                 self._parked.discard(wid)
                 self.__dict__.setdefault("_show", []).append(wid)   # (back in the Desk's panes at the next frame)
-            self.desk().activate(wid)               # torn off: its window, in front
+            desk = self.desk()
+            if (host := desk.host_of(wid)) not in (None, wid) and wid in desk.groups[host].collapsed:
+                desk.step("up", wid)                # docked and collapsed in its group: expanded
+            desk.activate(wid)                      # torn off: its window, in front
             self.focus_pane(wid)
             return
         if p in (self.__dict__.get("_part_shut") or {}) and p in self.shut():   # closed as a window of its own: open
@@ -777,10 +783,16 @@ class PanesMixin:
             return
         sw = self.desk().win_of(self.DOC)
         if sw is not None and sw.min and p in self.doc_panes() and self.proc_standing() is not None:
-            self.desk().activate(self.DOC)   # minimized: its group back whole, the process standing in for the boxes too
+            self.desk().activate(self.DOC)   # minimized: its group back whole, the processes in the boxes' place too
             return                           # (window contract G3)
-        if (stand := self.proc_standing()) is not None and p in self.doc_panes():
-            self.proc_unstand(stand, keys=False)   # a box chosen: the boxes back, as Esc in the process beside the tree
+        if p in self.doc_panes() and p in (self.__dict__.get("_ns_all") or self.__dict__.get("_ns") or {}) \
+                and p != "finished" and self.proc_standing() is not None:
+            if p in self.shut():             # a box chosen while process windows are in the boxes' place: its process
+                before = self.pane_undo()    # shows there with them (a closed box is open again when the boxes are back)
+                self.shut().pop(p, None)
+                self.panes_changed(before)
+            self.drill(p)
+            return
         desk = self.desk()
         host = desk.host_of(p)
         if host not in (None, p) and host in desk.groups and p in desk.groups[host].collapsed:
@@ -889,7 +901,7 @@ class PanesMixin:
 
     def group_keys(self) -> str:
         """The member of the session window's group with the keys, or that had them last while another window has
-        them (the tree, a docked dialog, a process standing in for the boxes); DOC: the session's own boxes, or no
+        them (the tree, a docked dialog, a process window in the boxes' place); DOC: the session's own boxes, or no
         member."""
         desk = self.desk()
         mine = desk.win_of(self.DOC)

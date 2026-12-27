@@ -1,13 +1,14 @@
 """Process windows (redesign phase 2): one window per process,
-its listing over its details, opened maximized by zoom; restored, it is a window like any other.
-("clicking a process in the tree closes tree, it should just show that process list of output"), superseding
-while the process tree is on screen: a drill-in (drill) shows the window beside the tree, standing in for the boxes
-(proc_beside); Esc brings the boxes back, z maximizes it and Esc puts it back beside the tree. With the tree closed,
-minimized or too narrow it opens maximized as before. Their listing and details panes and their search.
+its listing over its details. While the process tree is on screen a drill-in (drill) opens the window beside the tree,
+in the boxes' place (proc_beside), next to the process windows open there already: none closes another, and the boxes are
+back when the last one closes. Esc gives the keys to the tree, z maximizes one and Esc puts it back beside the tree. With
+the tree closed, minimized or too narrow it opens maximized. Their listing and details panes and their search.
 One of the two may be out in a window of its own (proc_out): opening a line brings the details out (open_details)."""
 from __future__ import annotations
 
 import textwrap
+from rich.cells import cell_len
+from rich.style import Style
 from rich.text import Text
 from rich import box
 from spyrig import panes
@@ -82,9 +83,12 @@ class ProcessMixin:
                 for p in g.panes if self.part_window(p) is None and p not in (self.__dict__.get("_part_shut") or {})]
 
     def proc_maxed(self, wid) -> bool:
-        """Whether process window `wid` is maximized (as zoom opens it, or docked and maximized alone)."""
-        w = self.desk().win_of(wid) if wid is not None else None
-        return w is not None and bool(w.max)
+        """Whether process window `wid` is maximized: its own window (as zoom opens it), or it alone in the group it is
+        docked in (not that group's whole window: the others show there too)."""
+        desk = self.desk()
+        w = desk.win_of(wid) if wid is not None else None
+        g = desk.groups.get(desk.host_of(wid)) if w is not None else None
+        return g.max == wid if g is not None and (g.max or desk.host_of(wid) != wid) else w is not None and bool(w.max)
 
     def proc_windows(self) -> list[str]:
         """This session's process windows (those of a session switched away from are parked: not drawn, not listed)."""
@@ -127,9 +131,10 @@ class ProcessMixin:
     # jump from a process window.
     def drill(self, nid: str, line: int | None = None) -> str | None:
         """A drill-in on process `nid` (`line`: the listing's cursor on that line; the keys go to the listing): with the
-        process tree on screen, its process window beside the tree, standing in for the boxes (proc_beside); else
-        maximized (open_proc), as before the tree was a window. The finished agents' box has no window of its own: the
-        process tree shows instead (their rows are there). Returns the window's id, None: none opened."""
+        process tree on screen, its process window beside the tree with the others there (proc_beside), or where it is
+        when it is open; else maximized (open_proc). No other process window closes. The finished agents' box has no
+        window of its own: the process tree shows instead (their rows are there). Returns the window's id, None: none
+        opened."""
         if nid == "finished":
             self.show_sidebar()
             return None
@@ -137,12 +142,8 @@ class ProcessMixin:
             return self.proc_beside(nid, line)
         return self.open_proc(nid, line)
 
-
-    # with the tree on screen a drill-in shows the process's window in the boxes' place (it stands in for the session's
-    # window in its group, Desk.stand_in, design tree-drill §3.4 (c)), the tree where it is. rec["beside"] while it stands
-    # in: {"born": opened by the drill (Esc closes it), "was": where it was before (Esc puts it back there), "from": the
-    # window that had the keys (Esc gives them back)}. Supersedes, while the tree is on screen, the earlier "zoom =
-    # maximize a process window"; with the tree closed, minimized or given way a drill-in maximizes as before.
+    # With the tree on screen the process windows take the boxes' place: each stands in for the session's window in its
+    # group (Desk.stand_in), the tree where it is. They tile that room, and what has no room for a tile is a tab of one.
     def tree_beside(self) -> bool:
         """Whether a drill-in shows the process beside the tree: the tree is on screen (open, not minimized, with room:
         side_shown) and not wholly behind a window in front of it (a maximized one)."""
@@ -158,147 +159,138 @@ class ProcessMixin:
         return not any(v.rect[0] <= x and v.rect[1] <= y and v.rect[0] + v.rect[2] >= x + ww and v.rect[1] + v.rect[3] >= y + hh
                        for v in later)
 
-    def proc_standing(self, mine: bool = True) -> str | None:
-        """The process window standing in for the boxes (beside the tree): this session's (mine=False: any session's,
-        one parked with its session too), None: none."""
+    def proc_stands(self) -> list[str]:
+        """This session's process windows beside the tree, in the boxes' place, in reading order (one hidden as a tab
+        after the one shown in its tile)."""
         procs = self.__dict__.get("_procs")
-        rec = procs.get(self.desk().stand_in_for(self.DOC)) if procs else None
-        if rec is None or (mine and rec["tasks"] != self.__dict__.get("tasks")):
-            return None
-        return self.desk().stand_in_for(self.DOC)
+        if not procs:
+            return []
+        tasks = self.__dict__.get("tasks")
+        return [w for w in self.desk().standing(self.DOC) if w in procs and procs[w]["tasks"] == tasks]
 
-    def proc_beside(self, nid: str, line: int | None = None) -> str | None:
-        """Process `nid`'s window in the boxes' place, beside the tree, with the keys (its listing; `line`: its cursor
-        on that line): a new one is born there; one open elsewhere is moved in (Esc puts it back); one standing in
-        already for another process gives way (closed if born there, else back where it was). No undo step (as zoom).
-        Not possible (the dock refused): maximized instead (open_proc)."""
+    def proc_standing(self) -> str | None:
+        """The one of them that had the keys last (else the first), None: none is there."""
+        got = self.proc_stands()
+        return next((w for w in reversed(self.__dict__.get("_recent") or []) if w in got), got[0] if got else None)
+
+    def proc_beside(self, nid: str, line: int | None = None, keys: bool = True) -> str | None:
+        """Process `nid`'s window beside the tree, in the boxes' place next to those there (`line`: its listing's cursor
+        on that line): a new one, or the one maximized; one open in a place of its own comes forward there. `keys`: it
+        has them, else they stay where they are and it is the next to have them. No undo step. No room for it there:
+        maximized (open_proc)."""
         ns = self.__dict__.get("_ns_all") or self.__dict__.get("_ns") or {}
         if nid not in ns or nid == "finished":
             return None
         wid, desk = self.proc_wid(nid), self.desk()
         procs = self.__dict__.setdefault("_procs", {})
-        old, came = self.proc_standing(), self.front_window()
-        came = "" if came == wid else came       # (v in it maximized: Esc gives the boxes the keys)
-        other = self.proc_standing(mine=False)
-        if other is not None and other != old:   # another session's, parked: a window of its own when it is back
-            desk.stand_out(self.DOC, procs[other]["rect"])
-            procs[other].pop("beside", None)
-        if old is not None and old != wid:
-            came = procs[old].get("beside", {}).get("from", came)
-            self.proc_unstand(old, keys=False)
-        rec = procs.get(wid)
-        if old != wid:
-            if rec is None:
-                rec = procs[wid] = {"nid": nid, "tasks": self.__dict__.get("tasks"), "grid": self.proc_grid(wid),
-                                    "z": dict(cursor=None, top=0, follow=True, focus="list", dscroll=0,
-                                              total=len(getattr(ns[nid], "lines", None) or ())),
-                                    "born_max": False, "rect": self.proc_rect(), "last": ns[nid], "docked": None}
-                desk.add(wid, rec["rect"])
-                born, was = True, None
-            else:
-                born, was = self.proc_was(wid)
-            desk.mins[wid] = self.BOX_MIN
-            if not desk.stand_in(wid, self.DOC):
-                desk.mins.pop(wid, None)
-                if born:
-                    self.close_proc(wid)
-                elif was is not None:
-                    self.proc_return(wid, was)
+        rec, had = procs.get(wid), self.front_window()
+        if rec is None:
+            rec = procs[wid] = {"nid": nid, "tasks": self.__dict__.get("tasks"), "grid": self.proc_grid(wid),
+                                "z": dict(cursor=None, top=0, follow=True, focus="list", dscroll=0,
+                                          total=len(getattr(ns[nid], "lines", None) or ())),
+                                "born_max": False, "rect": self.proc_rect(), "last": ns[nid], "docked": None}
+            desk.add(wid, rec["rect"])
+            if not self.proc_place(wid):
+                self.close_proc(wid)
                 return self.open_proc(nid, line)
-            rec.update(born_max=False, docked=None, beside={"born": born, "was": was, "from": came})
+        else:
+            w = desk.win_of(wid)
+            if w is None or w.min:
+                desk.activate(wid)
+            if self.proc_maxed(wid) and not self.proc_place(wid):
+                return self.open_proc(nid, line)
         if line is not None:
             n = ns[nid]
             rec["z"].update(cursor=line, follow=line >= max(0, len(n.lines) - 1), dscroll=0)
-        rec["z"]["focus"] = "list"
         self.sel = nid
-        desk.raise_(wid)
-        self.front(wid)
+        if keys:
+            rec["z"]["focus"] = "list"
+            desk.surface(wid)                    # (another maximized in the group gives way: it is on the screen)
+            desk.raise_(wid)
+            self.front(wid)
+        else:
+            self.proc_forward(wid, had)
         return wid
 
-    # (Q1 = yes, follow): "once a process is shown beside the tree, a click on another row (and ↑↓)
-    # shows that process at once; before any drill-in a first click still only selects and brings the box forward"
-    def proc_follow(self) -> str | None:
-        """The tree's selection moved (a click on a row, ↑↓ and the other moves, the wheel over it) while a process is
-        shown beside it: the selected process is shown there instead, the keys staying where they are (the tree).
-        Nothing while none is shown beside it, or for a row with no window of its own (the finished agents). Returns
-        the window shown beside the tree, None: none changed."""
-        wid = self.proc_standing()
-        if wid is None or self._procs[wid]["nid"] == getattr(self, "sel", None) or not self.tree_beside():
-            return None
-        tree = self.front_window() == self.TREE
-        got = self.proc_beside(self.sel)
-        if got is not None and tree:
-            self.side_focus = True
-        return got
-
-    def proc_was(self, wid: str) -> tuple:
-        """A process window open already, about to stand in: (born there: Esc closes it, where it was: what
-        proc_return puts back). Shown first (a minimized one restored); one docked into a group leaves it (where it was
-        kept, as zoom keeps it); one maximized by zoom (born so) closes on Esc as before."""
+    def proc_place(self, wid: str) -> bool:
+        """A process window, new or maximized, put beside the tree with the others there; one lifted out of a group by
+        zoom goes back there. False, nothing changed: no room for it."""
         desk, rec = self.desk(), self._procs[wid]
+        if rec.get("docked"):
+            self.proc_put_back(wid)
+            return True
         w = desk.win_of(wid)
-        if w is None or w.min:
-            desk.activate(wid)
-            w = desk.win_of(wid)
-        if rec.get("docked"):                    # lifted out of a group by zoom: that place
-            return False, {"place": rec["docked"]}
-        if rec.get("born_max") and w is not None and w.max:
+        big = w is not None and w.max
+        if big and desk.host_of(wid) in (None, wid):
             w.max = False
-            return True, None
-        host = desk.host_of(wid)
-        if host is not None and host != wid:
-            place = desk.lift(wid, rec["rect"])
-            if place is not None:
-                desk.win_of(wid).max = False
-                return False, {"place": place}
-        if w is None:
-            return False, None
-        was = {"free": list(w.free) if w.free else None, "dock": w.dock, "max": w.max}
-        w.max = False
-        return False, was
+        desk.mins[wid] = self.BOX_MIN
+        if not desk.stand_in(wid, self.DOC):
+            desk.mins.pop(wid, None)
+            if big:
+                w.max = True
+            return False
+        rec["born_max"] = False
+        return True
 
-    def proc_return(self, wid: str, was: dict) -> None:
-        """A process window back where it was before it stood in (proc_was): docked into its group again, or its own
-        place (floating, at an edge, maximized)."""
-        desk = self.desk()
-        if "place" in was:
-            if not desk.put_back(wid, was["place"]):
-                w = desk.win_of(wid)
-                if w is not None:
-                    w.dock, w.max = None, False
-            return
-        w = desk.win_of(wid)
-        if w is None:
-            return
-        if was.get("free"):
-            w.free = desk.fit(was["free"])
-        w.dock, w.max = (tuple(was["dock"]) if was.get("dock") else None), bool(was.get("max"))
-        desk._touch()
+    def proc_forward(self, wid: str, had: str) -> None:
+        """An open process window in front, the keys staying with the window that has them (`had`): the next to have
+        them, once that one gives them back."""
+        desk, rec = self.desk(), self.__dict__.setdefault("_recent", [])
+        desk.surface(wid)
+        kw = desk.win_of(had or self.DOC)
+        if kw is not None and kw is not desk.win_of(wid) and kw.free and not kw.dock and not kw.max:
+            desk.raise_(had or self.DOC)         # (the tree floating: it stays in front of what it shows)
+        if wid in rec:
+            rec.remove(wid)
+        at = rec.index(had) if had in rec else len(rec)
+        rec.insert(at, wid)
+        if at == len(rec) - 1:                   # (nothing had them: the session's window has)
+            rec.append(had)
 
-    def proc_unstand(self, wid: str, keys: bool = True) -> None:
-        """The process standing in for the boxes leaves (Esc's last step there, another process shown beside the tree,
-        a box chosen in the window list): the boxes come back at the same tree width; the window closes when the drill
-        opened it, else goes back where it was. `keys`: they go back to where the drill came from (the tree or the
-        boxes)."""
-        desk, rec = self.desk(), self._procs[wid]
-        b = rec.pop("beside", None) or {}
-        desk.mins.pop(wid, None)
-        if desk.stand_in_for(self.DOC) == wid:
-            desk.stand_out(self.DOC, rec["rect"])
-        if b.get("born", True):
-            self.close_proc(wid)
-        else:
-            if b.get("was") is not None:
-                self.proc_return(wid, b["was"])
-            self.give_back(wid)
-        came = b.get("from")
-        if not keys or came is None:
-            return
-        if came == self.TREE:
-            if self.side_shown():
-                self.side_focus = True
-        elif not came or came in self.open_overlays() or self.proc_of(came) == came:
-            self.front(came)
+    # A click on a row opens its process; the keys' moves and the wheel only bring forward one that is open.
+    def proc_follow(self) -> str | None:
+        """The tree's selection moved (↑↓ and the other moves, the wheel over it): the selected process's window, when
+        it is open, comes forward, the keys staying where they are. It opens nothing, and leaves a minimized or a
+        maximized one as it is. Returns the window, None: none came forward."""
+        procs, wid = self.__dict__.get("_procs"), self.proc_wid(getattr(self, "sel", "") or "")
+        if not procs or wid not in procs:
+            return None
+        w = self.desk().win_of(wid)
+        if w is None or w.min or self.proc_maxed(wid):
+            return None
+        self.proc_forward(wid, self.front_window())
+        return wid
+
+    def procs_beside(self) -> bool:
+        """Every maximized process window beside the tree, the tree opened (or restored) for them, one in a stack or with
+        others docked into it taken out first; the keys stay with the window that had them, else the last. False: there
+        is no room for the tree, or for the window with the keys beside it."""
+        desk, w = self.desk(), self.desk().win_of(self.TREE)
+        open_ = bool(self.__dict__.get("sidebar"))
+        self.sidebar = True
+        if w is not None and w.min:
+            desk.activate(self.TREE)
+        rec, had = self.__dict__.get("_recent") or [], self.front_window()
+        big = [p for p in self.proc_windows() if self.proc_maxed(p)]
+        filled = [(g, g.max) for g in desk.groups.values() if g.max in big]
+        for g, _ in filled:                      # (maximized in its group, over the tree there: the others show again)
+            g.max = None
+        if not self.side_room():
+            for g, p in filled:
+                g.max = p
+            self.sidebar = open_
+            return False
+        if filled:
+            desk._touch()
+        for p in sorted(big, key=lambda p: (p == had, rec.index(p) if p in rec else -1)):   # (the front one last: shown)
+            desk.stand_free(p)
+            self.proc_place(p)
+        if had in big and had not in self.proc_stands():
+            self.sidebar = open_
+            return False
+        if had:
+            desk.raise_(had)
+        return True
 
     def open_proc(self, nid: str, line: int | None = None, place: str = "max") -> str | None:
         """Zoom: process `nid`'s window, maximized (place "max"; None: as it is), in front with the keys. A new one is
@@ -360,6 +352,7 @@ class ProcessMixin:
         for n in (wid, *parts):
             if n in rec_:
                 rec_.remove(n)
+        self.desk().mins.pop(wid, None)
         (self.__dict__.get("_proc_titles") or {}).pop(wid, None)
 
     def park_procs(self) -> None:
@@ -376,14 +369,17 @@ class ProcessMixin:
         return w is not None and len(w.panes) == 1 and not w.members and w.dock is None and not w.max
 
     def proc_back(self, wid: str) -> None:
-        """Esc's last step in a process window (the dialogs' rule, plan-v2 §7): beside the tree (standing in for the
-        boxes), it leaves them their place (proc_unstand); maximized by zoom, it closes; maximized from a window, it is
-        put back (restored); floating, it closes; placed (at an edge, tiled, in a stack or a group), it gives the keys
-        back and stays."""
+        """Esc's last step in a process window (the dialogs' rule, plan-v2 §7): beside the tree, the keys go to the tree
+        and every window stays (with the tree off the screen it closes); maximized by zoom, it closes; maximized from a
+        window, it is put back (restored); floating, it closes; placed (at an edge, tiled, in a stack or a group), it
+        gives the keys back and stays."""
         desk, rec = self.desk(), self._procs[wid]
         w = desk.win_of(wid)
-        if self.proc_standing() == wid:          # beside the tree: the boxes back (closed when the drill opened it)
-            self.proc_unstand(wid)
+        if wid in self.proc_stands():
+            if self.side_shown():
+                self.focus_pane(self.TREE)
+            else:
+                self.close_proc(wid)
         elif w is not None and w.max and rec.get("docked"):
             self.proc_put_back(wid)
         elif w is None or (w.max and rec["born_max"]) or self.proc_floating(w):
@@ -472,14 +468,15 @@ class ProcessMixin:
         W x, a double-click on its title, a drag, W r), so Esc and z no longer close it but put it back. owner
         ❐ makes it a normal window; Esc, z and ✕ are the ways back."""
         desk = self.desk()
+        crew = desk.stands.get(self.DOC, ()) if self.__dict__.get("_procs") else ()
         for wid, rec in (self.__dict__.get("_procs") or {}).items():
+            if wid not in crew:
+                desk.mins.pop(wid, None)         # (out of the boxes' place: a window like any other)
             if rec["born_max"] or rec.get("docked"):
                 w = desk.win_of(wid)
                 if w is not None and not w.max:
                     rec["born_max"] = False
                     rec["docked"] = None   # (lifted out of a group: ❐ makes it a normal floating window, undocked)
-                    if rec.pop("beside", None) is not None and self.proc_standing() != wid:
-                        desk.mins.pop(wid, None)   # (it stood in beside the tree: a window of its own now)
 
     def proc_key(self, wid: str, k) -> bool | None:
         """A key for the process window with the keys: its listing's and its details' (as zoom's were), Esc back
@@ -583,18 +580,74 @@ class ProcessMixin:
                 lit = self.wait_style(keys_, th["warn"]) if n.perm or self.attn_level() != "off" else None
         mark = (self.spin_mark(n) or state_icon(n.state, self.icon_set(), n.kind)) if n is not None else ""
         name = n.title if n is not None else rec["nid"]
-        key = (self.theme, id(th), mark, name, keys, listed, id(got))
+        key = (self.theme, id(th), mark, name, keys, listed, id(got), self.mouse_on(),
+               tuple((t, self.pane_name(t)) for t in self.proc_tabbed(wid)), self.proc_label_room(wid))
         memo = self.__dict__.setdefault("_proc_titles", {})
         m = memo.get(wid) if FRAME_CACHE_ON else None
         if m is not None and m[0] == key and m[1] is got:
             return (*m[2], lit)
-        name = one_line(name, 80)
-        title = Text(f" {mark} {name} " if mark else f" {name} ", style=("reverse " if keys else "") + th["title"])
+        title = self.proc_label(wid, f" {mark} " if mark else " ", one_line(name, 80), ("reverse " if keys else "") + th["title"])
         if not listed:
             title = Text.assemble(title, (" no longer listed ", th["dim"]))
         forms = list(got or ())
         memo[wid] = (key, got, (title, forms))
         return title, forms, lit
+
+    def proc_tabbed(self, wid: str) -> list[str]:
+        """The process windows behind `wid` in its tile beside the tree."""
+        return [t for t in self.desk().tabbed(wid) if t in self._procs]
+
+    def proc_label_room(self, wid: str) -> int:
+        """The cells a process window's label has on its tile's title line (the tile at the group's top right corner
+        has the group's buttons there too)."""
+        rects, w = self.desk().member_rects, self.desk().win_of(wid)
+        if w is None or wid not in rects:
+            return 80
+        x, y, ww, _h = rects[wid]
+        room = ww - 4 - (11 if y == w.rect[1] and x + ww == w.rect[0] + w.rect[2] else 0)
+        return room - 4 if self.mouse_on() and (y != w.rect[1] or self.proc_x(wid, room)) else room
+
+    def details_keys(self) -> str | None:
+        """The details with the keys while they share a window: beside their listing, or docked into another window."""
+        me = self.front_child()
+        if self.proc_part(me) == "detail":
+            return me if self.desk().host_of(me) is not None else None
+        return self.proc_details_front(me)
+
+    def proc_x(self, wid: str, room: int) -> bool:
+        """Whether a process window on a title line with others beside it has an X of its own there, its label having
+        `room` cells without it: its name (and those behind it) comes first."""
+        rects = self.desk().member_rects
+        return sum(p in rects for p in self.proc_stands()) > 1 and room - 4 >= (12 if self.proc_tabbed(wid) else 8)
+
+    def proc_details_front(self, wid) -> str | None:
+        """The details of process window `wid` when they have its keys and its listing is there too: what W w closes
+        then; None: it closes the process."""
+        rec = (self.__dict__.get("_procs") or {}).get(wid)
+        det = f"{wid}/detail"
+        return det if rec is not None and self.proc_focus(wid) == det and not self.proc_alone(wid) else None
+
+    def proc_label(self, wid: str, lead: str, name: str, style: str) -> Text:
+        """A process window's label: `lead` (its mark) and `name`, then the names of those behind it in its tile, a
+        click on one showing it (list_click). In less room their names are cut, then their count stands for them
+        (+2), a click on it showing the one that waited longest, so clicks go round them all."""
+        t, tabs = Text(f"{lead}{name} ", style=style), self.proc_tabbed(wid)
+        if not tabs:
+            return t
+        room, bar = self.proc_label_room(wid), "| " if self.icon_set() == "ascii" else "│ "
+        for cells in (self.LABEL_CELLS, 12, 8):
+            names = [(one_line(self.pane_name(p), cells), p) for p in tabs]
+            if cell_len(t.plain) + sum(cell_len(n) + 3 for n, _ in names) <= room:
+                break
+        else:
+            names = [(f"+{len(tabs)}", tabs[0])]
+            cells = room - cell_len(lead) - 1 - len(names[0][0]) - 3
+            t = Text(f"{lead}{one_line(name, max(3, cells))} ", style=style)
+        for n, p in names:
+            t.append(bar, style=self.th["dim"])
+            t.append(n, style=Style.parse(self.th["dim"]) + Style(meta={"hit": ("win", p)}) if self.mouse_on() else self.th["dim"])
+            t.append(" ")
+        return t
 
     # ---------- its listing and details ----------
     def list_cursor(self, n: Node, z: dict) -> list:
@@ -675,8 +728,8 @@ class ProcessMixin:
         # its window's title line names the process: the listing's label there is its own name, "listing" (docked into
         # another window, or pulled out into a window of its own, it names the process)
         own = self.part_window(f"{wid}/list") is None and self.desk().host_of(wid) in (None, wid) \
-            and not self.proc_alone(wid) and self.desk().stand_in_for(self.DOC) != wid
-        title = Text(" listing " if own else f" {n.title} ", style=self.th["title"])
+            and not self.proc_alone(wid)
+        title = Text(" listing ", style=self.th["title"]) if own else self.proc_label(wid, " ", n.title, self.th["title"])
         lst = self.overlay_box(txt, win=f"{wid}/list", rate_of=n.id,
                     title=title, title_align="left",
                     subtitle=Text(f" {hint} ", style=self.th["dim"]) if hint else None,

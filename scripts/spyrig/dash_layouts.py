@@ -43,6 +43,7 @@ def read_layout(rec) -> dict:
             "procs": {k: js for k, js in table(rec.get("procs")).items() if isinstance(js, dict)},
             "viewer": v if isinstance(v.get("file"), str) and v["file"] else None,
             "tree": rec.get("tree") is True, "info_shut": rec.get("info_shut") is True,
+            # (a layout saved when one process at a time showed beside the tree: that one)
             "beside": rec["beside"] if isinstance(rec.get("beside"), str) else None,
             "sel": rec["sel"] if isinstance(rec.get("sel"), str) else None,
             "page": rec["page"] if type(rec.get("page")) is int and 0 <= rec["page"] < 1000 else 0,
@@ -136,8 +137,8 @@ class LayoutsMixin:
 
     def layout_record(self) -> dict:
         """Everything a layout brings back, as saved: every window (Desk.layout_json), the pages of boxes, the boxes there
-        were and those closed, each process window's split, the file in the viewer, the tree open or not, the process
-        beside the tree, and the window with the keys."""
+        were and those closed, each process window's split, the file in the viewer, the tree open or not, and the window
+        with the keys."""
         desk = self.desk()
         grids = (self.__dict__.get("box_grids") or [])[:len(self.__dict__.get("per_page") or [])]
         rec = {**desk.layout_json(self.layout_id), "tree": bool(self.__dict__.get("sidebar")),
@@ -152,8 +153,6 @@ class LayoutsMixin:
         v = self.__dict__.get("viewer")
         if v:
             rec["viewer"] = {"file": str(v["fv"].path), "what": v["what"]}
-        if (stand := self.proc_standing()) is not None:
-            rec["beside"] = self.layout_id(stand)
         shown = lambda n: not n or ((w := desk.win_of(n)) is not None and not w.min)
         front = next((n for n in reversed(self.__dict__.get("_recent") or []) if n != self.LAYOUTS and shown(n)), "")
         rec["info_shut"] = bool((self.__dict__.get("info") or {}).get("shut"))   # (not there with nothing listed: not closed)
@@ -195,16 +194,12 @@ class LayoutsMixin:
         before, keys = desk.layout_step(), self.front_window()
         rec["ids"] = ids = {n: self.layout_here(n) for r in rec["wins"] for n in (*r["panes"], *r["members"])}
         want = {*ids.values(), *([self.layout_here(rec["beside"])] if rec["beside"] else [])}
-        stand = self.proc_standing()
-        if stand is not None:                    # (beside the tree: out while the windows move, back there after)
-            desk.stand_out(self.DOC, self._procs[stand]["rect"])
         self.grid_boxes(ns)
         procs = self.__dict__.get("_procs") or {}
         was = (*self.pane_undo(), self.parts_now(), {w: r["grid"].to_json() for w, r in procs.items()})
         info = self.__dict__.get("info")
         extra = {"tree": bool(self.__dict__.get("sidebar")), "opened": [], "sel": getattr(self, "sel", "main"), "page": getattr(self, "page", 0), "keys": keys, "room": self.layout_room(),
                  "shut": bool((info or {}).get("shut")),
-                 "besides": {w: r.get("beside") for w, r in procs.items()},
                  "pages": [g.to_json() if g.moved() else None for g in self.__dict__.get("box_grids") or []]}
         recent = list(self.__dict__.setdefault("_recent", []))
         recent = recent if "" in recent else ["", *recent]
@@ -219,7 +214,7 @@ class LayoutsMixin:
         self._recent[:] = [*opened, *recent]     # (behind the windows there were: they have not had the keys)
         self._show = [n for n in self.__dict__.get("_show") or [] if n not in opened]
         self._was_open = [*self.__dict__.get("_was_open", []), *opened]   # (not brought to the front as just opened)
-        return {"rec": rec, "before": before, "step": (*was, extra), "keys": keys, "want": want, "stand": stand}
+        return {"rec": rec, "before": before, "step": (*was, extra), "keys": keys, "want": want}
 
     def layout_pages(self, pages: list, room: list | None, ns: dict) -> None:
         """The pages of boxes as a layout has them, from the next frame on. Tiled at once in the room they had (fractions
@@ -330,7 +325,10 @@ class LayoutsMixin:
         move = lambda names: [here[n] for n in names]
         rows = [{**r, "panes": move(r["panes"]), "members": move(r["members"]), "on": here.get(r["on"])
                  if isinstance(r["on"], str) else None} for r in rec["wins"]]
-        groups = {here[h]: panes.renamed(js, here) for h, js in rec["groups"].items()}
+        groups = {here[h]: desk.stands_named(js, here) for h, js in rec["groups"].items()}
+        for wid in self.__dict__.get("_procs") or ():
+            if any(wid in v for js in groups.values() for v in (js.get("stands") or {}).values() if isinstance(v, list)):
+                desk.mins[wid] = self.BOX_MIN
         if self.TREE in desk.panes:
             desk.mins[self.TREE] = self.SIDE_MIN
             self._tree_loaded = True             # (it is placed here, not where the settings had it)
@@ -340,10 +338,11 @@ class LayoutsMixin:
         self._tree_host = desk.host_of(self.TREE)   # (docked at the width saved, not at the default one)
 
     def layout_keys(self, got: dict) -> None:
-        """Once the frame has laid the windows out there: the process beside the tree again, and the keys."""
+        """Once the frame has laid the windows out there: the process an older layout had beside the tree, and the
+        keys."""
         rec, desk = got["rec"], self.desk()
         self._frame_memo = {} if self.__dict__.get("_frame_memo") is not None else None
-        self.layout_beside(rec, got["stand"], got["want"])
+        self.layout_beside(rec)
         if got["step"][-1]["tree"] != rec["tree"]:
             self.remember()                      # (the tree open or closed is a setting)
         keys = got["keys"]
@@ -353,22 +352,14 @@ class LayoutsMixin:
         if w is not None and not w.min:
             self.focus_pane(keys)
 
-    def layout_beside(self, rec: dict, stand: str | None, want: set) -> None:
-        """The process that stood in for the boxes beside the tree: the layout's, else the one that did, which stays, but
-        for one the layout has in a place of its own (`want`)."""
-        beside = self.layout_here(rec["beside"]) if rec["beside"] else None
-        procs = self.__dict__.get("_procs") or {}
-        if stand in procs and stand != beside and (beside in procs or stand in want):
-            procs[stand].pop("beside", None)     # (W z brings it back: layout_back)
-            self.desk().mins.pop(stand, None)
-            stand = None
-        wid = beside if beside in procs else stand
-        if wid is None or wid not in procs:
+    def layout_beside(self, rec: dict) -> None:
+        """The process an older layout had beside the tree, there again with those that are."""
+        wid, desk = self.layout_here(rec["beside"]) if rec["beside"] else None, self.desk()
+        if wid not in (self.__dict__.get("_procs") or {}):
             return
-        old, desk = procs[wid].pop("beside", None), self.desk()
         desk.mins[wid] = self.BOX_MIN
         if desk.stand_in(wid, self.DOC, squeeze=True):
-            procs[wid].update(born_max=False, docked=None, beside=old or {"born": True, "was": None, "from": self.TREE})
+            self._procs[wid].update(born_max=False, docked=None)
         else:
             desk.mins.pop(wid, None)
 
@@ -383,14 +374,7 @@ class LayoutsMixin:
                 self.close_proc(n)
         if (info := self.__dict__.get("info")) is not None:
             info["shut"] = extra["shut"]
-        desk, stands = self.desk(), self.desk().stand_in_for(self.DOC)
-        for wid, came in extra["besides"].items():   # (what Esc does with the process beside the tree: proc_unstand)
-            if (r := (self.__dict__.get("_procs") or {}).get(wid)) is None:
-                continue
-            r.pop("beside", None)
-            desk.mins.pop(wid, None)
-            if came is not None and wid == stands:
-                r["beside"], desk.mins[wid] = came, self.BOX_MIN
+        desk = self.desk()
         self._tree_host = desk.host_of(self.TREE)
         desk.active = extra["keys"] if extra["keys"] and self.window_open(extra["keys"]) else self.DOC   # (after_desk)
         self.remember()

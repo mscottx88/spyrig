@@ -337,7 +337,8 @@ class Tails(unittest.TestCase):
                 x, y, w, h = parts(dash)[zpart(dash)]
                 row = cells(lines, y + h - 1)
                 self.assertIn("details · line", row)
-                tail = row[row.index("details · line"):].split("  ", 1)[1].strip(" ─┤")   # after the label
+                self.assertTrue(row.rstrip().endswith(" -  ✕ ─┤"), row)                    # (the details' own - and X)
+                tail = row[row.index("details · line"):].partition("─")[2].strip(" ─┤✕-")   # after the label, before the buttons
                 if W >= 80:
                     self.assertTrue(tail.endswith("Esc back"), row)
                 if W < 100:

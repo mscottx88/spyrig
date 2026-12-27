@@ -31,9 +31,10 @@ it minimizes, closes, comes out into a window of its own by its label or W u, an
 Zoom (Enter or z) opens a process in a window of its own, maximized: one per process, several at once; Esc or z goes
 back, its ❐ makes it a normal window you move, dock and tile like any other, q closes it. In it, Enter (or a double-click)
 on a line brings the line's details out as a window of their own, which follows the listing's cursor. With the process tree on
-screen it shows beside the tree instead, in the boxes' place (a click on another tree row, or ↑↓ there, shows that
-process; Esc brings the boxes back, z maximizes it and Esc puts it back beside the tree; the ✕ on the session window's
-title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
+screen it shows beside the tree instead, in the boxes' place next to the ones open there, none of which closes (side
+by side, and as tabs when there is no room; a click on a tree row opens its process too, the keys staying in the tree,
+and ↑↓ there bring an open one forward; Esc gives the keys to the tree, closing the last one brings the boxes back, z
+maximizes it and Esc puts it back beside the tree; the ✕ on the session window's title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
 title, - + ✕), the menu bar (File, View, Process, Tools, Window, Help: every command; F10, Alt+letter or a click), the
 workspace, the window list (every pane with its state mark, then every other window; a click shows it, on the one
 with the keys collapses or minimizes it, a double-click maximizes it), the keys row (the active pane's keys; a
@@ -48,7 +49,7 @@ Gauges (main session and agent boxes): ctx = the last reply's context as a share
 auto-compacts, as its "N% until auto-compact" reads (warn ≥ 70 %, fail > 90 %); window from the status line or
 Claude Code's model table, auto-compact window from its settings (autoCompactWindow); out/in = tokens written/read
 over the whole transcript, cache = cache-hit rate.
-Keys: F10 menus · arrows/hjkl select · Enter zoom (in a process window: open the line) · Esc back · v process tree · Tab / Shift+Tab the next window or pane, round every window in view: the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details), then each other window (a process window's listing and details, info's tasks and details, each a stop; the lists go row to row first) · n/p page · f active only ·
+Keys: F10 menus · arrows/hjkl select · Enter zoom (in a process window: open the line) · Esc back · v process tree · Tab / Shift+Tab the next window or pane, round every window in view: the tree and the boxes as drawn (processes beside the tree: the tree, each one's listing and details), then each other window (a process window's listing and details, info's tasks and details, each a stop; the lists go row to row first) · n/p page · f active only ·
 u wrap / unwrap the details (a process window's; saved as Wrap details) and the e viewer: unwrapped, ← → scroll them
 sideways and a bar along the bottom shows where ·
 t theme · o (or ,) settings · i info · Z screensaver · A about · R record · ? help · q quit (in a process window: close it). Groups fold (help's key groups, the
@@ -113,7 +114,9 @@ Panes: they always fill the session's window, with no gaps and none behind anoth
 Drag the line between two to resize both (where lines meet, of panes or windows, both ways); a double-click on it makes
 the two sides equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
 right that closes it (W w too; the last box as well: the session's window then says so), as has a window docked below
-a group's title line (info's details). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
+a group's title line (info's details) and each of several process windows side by side, while its name has room. A process
+window's details have a - and a ✕ of their own wherever they are, docked or not: only they collapse to their name or a
+strip (+ shows them again, or a click on the strip or in the window list) or close (W m and W w too while they have the keys; q closes the process). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
 dock it there, or anywhere else to undock it as a window of its own (a process window's listing or details too, while the other shows: closing
 the listing closes the process window, closing the details only them; a frosted preview shows where; Esc takes it back); a double-click on it maximizes or
 restores the pane (a box's too; alone in its window, the window). Ctrl+↓ collapses a
@@ -124,8 +127,8 @@ closes them alone. A process window's
 title moves it, as any window's (docked into another window, its name there pulls it out); zoom on one docked into another window maximizes it alone, and Esc or z docks it back
 where it was. In a small terminal the process tree docked as a sidebar gives way first (under 47 columns; a drill-in is maximized then). The title
 bar's - and + minimize and restore all, its ✕ quits. Keys go to the active pane or dialog, and act on its window only:
-v, f, / and the moves act only while the session's window (or the process tree) has the keys (v not from a process
-shown beside the tree: View > Process tree there). Settings, help, info, the lists and the viewer are dialogs: they open
+v, f, / and the moves act only while the session's window (or the process tree) has the keys (v in a maximized
+process window opens the tree with every maximized one beside it; from one beside the tree: View > Process tree). Settings, help, info, the lists and the viewer are dialogs: they open
 floating, centered over the panes, and move and resize, windows like any other. A window's title dragged to the top
 edge opens the layouts bar (halves side by side or top over bottom, thirds, quarters; W a too); past the bar's ends it
 maximizes. A title on the top rows drags sideways there: the top edge counts once the pointer has left them. Dragged to
@@ -163,8 +166,8 @@ is built in: the layout W r gives. A window the layout has that is not there (it
 that it does not name stays as it is; W z takes a switch back.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
-else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its box comes forward;
-while a process is shown beside the tree, a click shows that process), a session or a settings row, and a double-click does what Enter does
+else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its process opens beside
+the tree, the keys staying there; an open one comes forward with the keys), a session or a settings row, and a double-click does what Enter does
 (on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen; on a line in a process window: its details, out), a key hint acts as its
 key, a window's - □ ✕ minimize, maximize (❐ restore while maximized) and close it (a process window's ❐ makes it a normal window); a button
 and a key hint act when let go, and dragged off or with Esc they do nothing. The

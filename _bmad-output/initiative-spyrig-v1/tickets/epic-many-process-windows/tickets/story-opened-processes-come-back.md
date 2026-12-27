@@ -58,3 +58,4 @@ Verify: Open 3 processes beside the tree, resize one, restart: all 3 are back at
 ## Notes
 
 - This story supersedes the rule that a process beside the tree is never saved, recorded in the tests and the code; the PRD's saved list (owner) asks for the windows to come back.
+- From story 1.1's review: sizes set by hand in one session's process windows are evened out when a process opens beside the tree in another session (stands_tile rebuilds the shared group); E01-REQ-17 must keep them.

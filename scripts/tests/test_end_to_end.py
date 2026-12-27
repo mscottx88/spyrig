@@ -96,10 +96,7 @@ def new_output_appears_by_itself(disk, a):
 def sidebar_row_to_box_to_zoom_and_back(disk, a):
     a.click(*a.find(A2[:8]))
     yes(a.until(lambda: pane(a, "process tree") and a.find("a2 step 59")), "a click on a row does not select its box")
-    a.key("z")   # (with the tree on screen the process shows beside it, in the boxes' place)
-    yes(a.until(lambda: pane(a, "process tree") and a.frame("details"), 3), "z does not show the process beside the tree")
-    a.key("esc")
-    yes(a.until(lambda: pane(a, "process tree") and not a.frame("details"), 3), "Esc does not bring the boxes back")
+    a.key("q")   # (a click opened it beside the tree, the keys still in the tree)
     a.key("esc", "tab")
     yes(a.until(lambda: "Esc boxes" not in a.text(), 3), "Esc and Tab do not leave the sidebar for the boxes")
 
@@ -401,18 +398,21 @@ def tear_off_a_box_cascade_and_reset(disk, a):
 
 @journey("tree")
 def drill_beside_the_tree_pull_it_out_dock_it_on_top_and_restart(disk, a):
-    """a drill-in shows the process beside the tree (it follows the tree's selection; Esc brings the
-    boxes back), and the tree is a window: pulled out (W u), dragged onto the session window's top band it docks full
+    """A drill-in shows the process beside the tree, a second one next to it (↓ opens nothing; Esc gives the keys to the
+    tree; the boxes are back when both are closed), and the tree is a window: pulled out (W u), dragged onto the session window's top band it docks full
     width above the boxes ("Move a tree to the top maxes it wide"), and a restart brings it back there."""
     t0 = pane(a, "process tree")
     a.key("down", "enter")
     yes(a.until(lambda: pane(a, "process tree") and a.frame("details") and a.find(A1[:8], ws_top(a), ws_top(a) + 1), 3),
         "Enter on a tree row does not show the process beside the tree")
-    a.key("tab", "tab", "down")                   # listing → details → the tree; ↓ there: the next process follows
-    yes(a.until(lambda: a.find(A2[:8], ws_top(a), ws_top(a) + 1) and a.frame("details"), 3), "the process shown does not follow the tree")
-    a.key("esc", "esc")                           # the keys to the process, then the boxes back
+    beside = lambda n: a.find(n[:8], ws_top(a), ws_top(a) + 1) is not None
+    a.key("esc", "down")                          # the keys to the tree; ↓ there opens nothing
+    yes(beside(A1) and not beside(A2), "↓ in the tree opened a process or closed one")
+    a.key("enter")
+    yes(a.until(lambda: beside(A1) and beside(A2), 3), "Enter on the next row: the two are not side by side")
+    a.key("q", "esc", "q")                        # one closed (the keys to the tree), then the other: the boxes back
     yes(a.until(lambda: pane(a, "process tree") == t0 and not a.frame("details") and pane(a, A3), 3),
-        f"Esc Esc does not bring the boxes back beside the tree as it was: {pane(a, 'process tree')} vs {t0}")
+        f"both closed: not the boxes back beside the tree as it was: {pane(a, 'process tree')} vs {t0}")
     a.key("W", "u", "esc")
     x, y, _w, _h = a.window("Process tree") or (None,) * 4
     yes(x is not None, "W u does not pull the tree out into a window of its own")

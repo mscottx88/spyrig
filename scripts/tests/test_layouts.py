@@ -252,26 +252,47 @@ class Switch(LayoutBase):
         self.keys(again, "W", "z", "esc")
         self.assertEqual(where(again), was)
 
-    def test_after_an_undo_esc_puts_the_process_beside_the_tree_back_where_it_was(self):
+    def test_processes_beside_the_tree_a_layout_does_not_name_stay_there_and_an_undo_brings_theirs_back(self):
         dash = self.start(True)
         beside(self, dash)
         self.save(dash, "one")
-        for switch in (False, True):
-            with self.subTest(switch=switch):
+        again = self.start(True, windows_={})
+        for nid in ("a1", "b1"):
+            again.drill(nid); draw(again)
+        was, a, b = where(again), again.proc_wid("a1"), again.proc_wid("b1")
+        self.use(again, "one")
+        self.assertEqual(sorted(again.proc_stands()), sorted([again.proc_wid("b2"), a, b]))
+        self.assertNotIn(again.DOC, again.desk().member_rects)
+        self.keys(again, "W", "z", "esc")
+        self.assertEqual((where(again), sorted(again.proc_stands())), (was, sorted([a, b])))
+
+    def test_several_beside_the_tree_tiled_by_hand_or_as_tabs_come_back_as_they_were(self):
+        for how in ("tiled", "by hand", "tabs"):
+            with self.subTest(how=how), unittest.mock.patch.object(d.Dashboard, "BOX_MIN", (70, 16) if how == "tabs" else (24, 4)):
+                dash = self.start(True)
+                for nid in ("b2", "a1", "b1"):
+                    dash.drill(nid); draw(dash)
+                desk = dash.desk()
+                if how == "by hand":
+                    node = desk._stand_node(desk.groups[dash.DOC], dash.DOC)[0]
+                    next(n for n in d.panes.walk(node) if n.name == dash.proc_wid("b2")).w *= 2
+                    desk._touch(); draw(dash)
+                self.assertEqual(bool(desk.groups[dash.DOC].tabs), how == "tabs")
+                want = {w: tuple(desk.member_rects[w]) for w in dash.proc_stands() if w in desk.member_rects}
+                self.save(dash, how)
                 again = self.start(True, windows_={})
-                again.open_proc("a1", place=None); draw(again)
-                wid = again.proc_wid("a1")
-                at = again._rects[wid]
-                again.focus_pane("tree"); draw(again)
-                again.drill("a1"); draw(again)
-                if switch:
-                    self.use(again, "one")
-                    self.assertEqual(again.proc_standing(), again.proc_wid("b2"))
-                    self.keys(again, "W", "z", "esc")
-                    self.assertEqual(again.proc_standing(), wid)
-                again.focus_pane(wid); draw(again)
-                self.keys(again, "esc")
-                self.assertEqual(again._rects.get(wid), at)
+                self.use(again, how)
+                got = again.desk().member_rects
+                self.assertEqual({w: tuple(got[w]) for w in again.proc_stands() if w in got}, want)
+
+    def test_a_layout_saved_with_one_process_beside_the_tree_the_older_way_still_loads(self):
+        dash = self.start(True)
+        rec = dash.layout_record()
+        rec["procs"], rec["beside"] = {"proc:b2": {}}, "proc:b2"
+        self.assertEqual(dash_layouts.read_layout(rec)["beside"], "proc:b2")
+        dash.__dict__["_layout_next"] = dash_layouts.read_layout(rec)
+        draw(dash)
+        self.assertEqual(dash.proc_stands(), [dash.proc_wid("b2")])
 
     def test_a_window_closed_comes_back_in_a_window_of_its_own(self):
         def box(dash):

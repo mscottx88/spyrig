@@ -113,8 +113,9 @@ class HelpMixin:
             if k not in ("right", "enter"):
                 if self.docked_dialog("help") and k not in ("?", "q", "Q"):
                     # docked, it stays (plan 4.6 [C20]): Esc gives the keys back, another key goes back and acts there
+                    # (help still in front: no other window can take the keys, every one minimized or parked)
                     self.give_back("help")
-                    return True if k == "esc" else self.take_key(k)
+                    return True if k == "esc" or self.front_window() == "help" else self.take_key(k)
                 if k in ("esc", "?", "q", "Q"):        # floating: these close it; a key it does not use does nothing
                     self.close_help()
             return True

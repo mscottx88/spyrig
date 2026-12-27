@@ -42,7 +42,7 @@ class OtherWindows(unittest.TestCase):
                     self.assertEqual(state(dash), was)
                     self.assertEqual(dash.front_window(), WID, "the part window keeps the keys")
 
-    def test_in_a_process_window_of_its_own_v_and_f_do_nothing(self):
+    def test_in_a_process_window_of_its_own_v_and_f_do_nothing_v_but_in_a_maximized_one(self):
         for how in ("floating", "maximized"):
             for k in ("v", "f"):
                 with self.subTest(how=how, key=k):
@@ -54,6 +54,9 @@ class OtherWindows(unittest.TestCase):
                         wid = dash.front_proc()
                     was = state(dash)
                     dash.key(k); draw(dash)
+                    if (how, k) == ("maximized", "v"):   # the tree, with the keys, and the process beside it
+                        self.assertEqual((dash.front_window(), dash.proc_stands()), (dash.TREE, [wid]))
+                        continue
                     self.assertEqual(state(dash), was)
                     self.assertEqual(dash.front_window(), wid)
 

@@ -156,6 +156,12 @@ class Grid:
             self.start_closed = set()
         self.order = list(reversed(self.panes))      # the tiles' order
         self.hints: dict[str, tuple] = {}            # an added pane -> (beside which, side)
+        # members in the place of another, for the Desk (windows_stands): {the one hidden: its stand-ins}, {one hidden in
+        # a tile of theirs: the one shown there}, their part of the tree as last laid out, what it was laid out from, and
+        # the one that had the keys last
+        self.stands: dict[str, list] = {}
+        self.tabs: dict[str, str] = {}
+        self.laid = self.asked = self.led = None
         self.keep: str | None = None                 # a pane that never gives way to the others (the one with the keys)
         self.area = (0, 0, 80, 24)
         self.reset(all=True)

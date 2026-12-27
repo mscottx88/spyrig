@@ -29,7 +29,8 @@ info with its details), which is one window to the user: it stacks as a tab and 
 hosts any group that holds it, so the group keeps its title and its place. Windows placed edge to edge (docked, tiled,
 or flowing beside a dock) share the line between them (seams()); a float never does.
 Here: the Desk's core (arranging, finding, changing, the keys, saving). Its pieces: windows_base (the sizes, buttons(),
-seams(), Win), windows_drag (the mouse, the layouts bar, the fill offer), windows_groups (the groups).
+seams(), Win), windows_drag (the mouse, the layouts bar, the fill offer), windows_groups (the groups),
+windows_stands (members in the place of another).
 """
 from __future__ import annotations
 
@@ -43,9 +44,10 @@ from spyrig.windows_base import (   # noqa: F401
     COMMANDS, FIXED, OPPOSITE, over, buttons, seams, largest_free, Win, _test, _numbers, _dock, _rect, read_dock)
 from spyrig.windows_drag import DeskDragMixin
 from spyrig.windows_groups import DeskGroupsMixin
+from spyrig.windows_stands import DeskStandsMixin
 
 
-class Desk(DeskDragMixin, DeskGroupsMixin):
+class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
     """The windows of one view. After arrange(): `view` (what is drawn, back to front), `minimized`, `closed` (panes),
     `active` (a pane), `drag`, `hover` (a zone name, a ("lay", layout, zone) of the layouts bar, the Win it would stack
     onto, or None), `fly` (the layouts bar is open: {"win", "pick"}) and `assist` (the fill offer: {"slots", "wins"}).
@@ -70,7 +72,6 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self.member_rects: dict[str, tuple] = {}
         self.mins: dict[str, tuple] = {}   # a member's least size in a group when not MIN_W x MIN_H (arrange's `mins`)
         self.slim: dict[str, int] = {}     # a host's least width of all, when `mins` asks for its layout as it is now
-        self.stands: dict[str, str] = {}   # a member hidden in its group -> the member standing in for it (stand_in)
         self._gdrag: tuple | None = None   # a line between members held: (host, the snapshot before)
         self.wins: list[Win] = []          # the stored windows, back to front
         self.all: list[str] = []           # the panes there are, closed ones too
@@ -220,6 +221,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 g = self.groups[self.group_host(w)]
                 for n in g.panes:
                     g.panes[n] = panes.least(self.mins.get(n, (MIN_W, MIN_H)))
+                if g.stands:
+                    self.stands_fit(g, tuple(w.rect), {*w.docked, self.group_host(w)})
                 self.member_rects.update(g.layout(tuple(w.rect)).panes)
 
     def place(self, dock) -> list:
@@ -273,8 +276,6 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         self._settle()
         self._lone.pop(pane, None)
         self.seen.pop(pane, None)
-        if self.stands:
-            self.stands = {h: s for h, s in self.stands.items() if pane not in (h, s)}
         if self.active == pane:
             self.active = None
         live = self.wins, self.closed, self.groups
@@ -509,6 +510,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
             self.wins = [v for v in was if v is not w and v not in on] + [w, *on]
             self.dirty = self.dirty or (self.wins != was and not self.floating_dialog(w))
         self.active = what if isinstance(what, str) and what in w.docked else w.on
+        self.tab_front(self.active)
         self._touch()
 
     def surface(self, pane) -> None:
@@ -524,6 +526,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         if (g := self.groups.get(self.host_of(pane))) is not None:
             g.expand(pane)
             g.max = g.max if g.max == pane else None
+            self.tab_front(pane)
         self.raise_(w)
         self.active = active
 
@@ -685,7 +688,6 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 return "no window"
         elif k == "r":                                             # groups too: docked dialogs float again
             self.wins, self._lone, self.closed, self.groups = [], {}, {}, {}
-            self.stands = {}
         elif w is None:
             return "no window"
         elif k == "t":
@@ -696,8 +698,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
             self._cascade(wins, w)
         elif k == "C":                                             # every group and stack apart first, then as c
             me = member or w.on
-            # (undone, the dialogs that floated and a member's stand-in are back too: _undo)
-            before = (*before, {v.panes[0] for v in before[0] if self.floating_dialog(v)}, dict(self.stands))
+            # (undone, the dialogs that floated are back too: _undo)
+            before = (*before, {v.panes[0] for v in before[0] if self.floating_dialog(v)})
             wins = self.take_apart(wins)
             w = self.win_of(me)
             self._cascade(wins, w)
@@ -770,11 +772,12 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         """Back to an undo step: the windows, the closed panes and the groups (docked and undocked dialogs too). A
         dialog floating now stays where it is, unless the step had it placed; one the step had floating, or that is
         closed since, is not brought back from it (a dialog undocked by an undo floats at its default place), but for
-        the ones a move by the keys or a cascade of all took the step for (the step's fourth item: move, command C;
-        C's fifth: which member stood in for which; a sixth: place_layout's)."""
+        the ones a move by the keys or a cascade of all took the step for (the step's fourth item: move, command C; a
+        fifth: place_layout's). A stand-in that came since stays among the others (stand_again)."""
         wins, closed, groups = snap[:3]
+        crew = self.stands
         moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)   # (open)
-                 or (len(snap) > 5 and p in self.all)}               # (a layout chosen may have docked or stacked it)
+                 or (len(snap) > 4 and p in self.all)}               # (a layout chosen may have docked or stacked it)
         back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]
@@ -783,10 +786,9 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
                 g = groups.get(v.panes[0])
                 v.members = [m for m in v.members if g is not None and m in g.panes and m not in placed]
         self._restore((back + now, closed, groups))
-        if len(snap) > 4:
-            self.stands = {h: s for h, s in snap[4].items() if any(h in g.panes and s in g.panes for g in groups.values())}
         self.dirty = True
         self._touch()
+        self.stand_again(crew, placed)
 
     def _step_member(self, m: str, arrow: str) -> bool:
         """Ctrl+arrow on a docked member: ← → to that side of its group, ↑ expands a collapsed one, else maximizes it in

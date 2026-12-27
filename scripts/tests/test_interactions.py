@@ -161,7 +161,7 @@ def zoomed(a, name):
 
 
 def by_the_tree(a, name):
-    """A drill-in with the tree on screen (design tree-drill §4): the process's window beside the tree, standing in for the boxes:
+    """A drill-in with the tree on screen (design tree-drill §4): the process's window beside the tree, in the boxes' place:
     the tree is there, the process's details under its listing right of the tree, its name on the title line."""
     t, det = pane(a, "process tree"), a.frame("details")
     return bool(t and det and det[0] >= t[0] + t[2] - 2 and a.find(name[:8], t[1], t[1] + 1))
@@ -645,31 +645,32 @@ def side_has_the_keys(a):
 
 def at_focus(a):
     """The box that has the keys, found by drilling into it: Enter (its window beside the tree, or maximized with no
-    tree on screen), then Esc back."""
+    tree on screen), then q closes that window and the keys are back."""
     a.key("enter")
     got = next((n for n in (MAIN, A1, A2, A3) if zoomed(a, n) or by_the_tree(a, n)), None)
-    a.key("esc")
+    if got:                                          # (nothing opened: q would quit)
+        a.key("q")
     return got
 
 
 @check("tree")
-def sidebar_click_another_row_selects_it(a):
+def sidebar_click_another_row_opens_it_the_keys_in_the_sidebar(a):
     a.click(*row_of(a, A2))
-    yes(pane(a, "process tree") and selected(a, A2), "not selected")
-    yes(not zoomed(a, A2), "it zoomed")
+    yes(by_the_tree(a, A2), "not opened beside the tree")
+    yes(not zoomed(a, A2), "it zoomed over the frame")
     yes(side_has_the_keys(a), "the sidebar lost the keys")
 
 
 @check("tree")
-def sidebar_second_click_selects_and_a_double_click_shows_it_beside_the_tree(a):
-    # (converted by design: a second click showed it beside the tree)
+def sidebar_a_click_on_an_open_row_or_a_double_click_gives_it_the_keys(a):
     a.click(*row_of(a, A2))
     time.sleep(.5)
+    yes(by_the_tree(a, A2) and side_has_the_keys(a), "a click: not opened, the keys in the tree")
     a.click(*row_of(a, A2))
-    yes(selected(a, A2) and not by_the_tree(a, A2), "a second click opened it")
+    yes("Esc tree" in menu(a), f"a click on its row again: no keys: {menu(a)!r}")
     time.sleep(.5)
-    a.double(*row_of(a, A2))
-    yes(by_the_tree(a, A2), "a double-click: not shown beside the tree")
+    a.double(*row_of(a, A1))
+    yes("Esc tree" in menu(a), f"a double-click: no keys: {menu(a)!r}")
 
 
 @check("tree")
@@ -787,6 +788,11 @@ def boxes_back(a):
     return all(pane(a, n) for n in (A1, A2)) and a.frame("details") is None
 
 
+def listings(a):
+    """How many process windows show beside the tree: the details panes on screen."""
+    return sum(len(re.findall(r" details · ", a.line(r))) for r in range(ws_top(a), a.h - 3))
+
+
 def title_x(a):
     """The cell of the ✕ (x in ASCII) at the right of the session window's title line, None: there is none."""
     y = ws_top(a)
@@ -804,7 +810,7 @@ def tree_drill_shows_the_process_beside_the_tree(a):
     yes(by_the_tree(a, A1), "Enter on a tree row: not shown beside the tree")
     same(tree_width(a), w0, "the tree keeps its place and width")
     yes(not pane(a, A2), "the boxes are hidden while it stands in for them")
-    yes("Esc boxes" in menu(a), f"the keys row: {menu(a)!r}")
+    yes("Esc tree" in menu(a), f"the keys row: {menu(a)!r}")
     one_line(a, "beside the tree")
 
 
@@ -825,19 +831,83 @@ def tree_box_line_double_click_shows_its_details_beside_the_tree(a):
     det = a.frame("details")
     first = "".join(a.cell(k, det[1] + 1) for k in range(det[0] + 1, det[0] + det[2] - 1))
     yes(m.group(0) + " " in first, f"the details do not show {m.group(0)!r}: {first[:60]!r}")
-    yes("Esc boxes" in menu(a), f"the keys are on the listing: {menu(a)!r}")
+    yes("Esc tree" in menu(a), f"the keys are on the listing: {menu(a)!r}")
 
 
 @check("tree")
-def tree_drill_esc_brings_the_boxes_back(a):
+def tree_drill_esc_gives_the_tree_the_keys_and_closing_brings_the_boxes_back(a):
     w0 = tree_width(a)
     a.key("enter")
     yes(by_the_tree(a, MAIN), "Enter: not beside the tree")
     a.key("esc")
-    yes(boxes_back(a), "Esc: the boxes are not back")
+    yes(by_the_tree(a, MAIN) and side_has_the_keys(a), "Esc: not the tree with the keys, the process still there")
+    a.key("esc", "q")
+    yes(boxes_back(a), "q: the boxes are not back")
     same(tree_width(a), w0, "the tree as wide as it was")
     yes(side_has_the_keys(a), "the keys go back to the tree")
     one_line(a, "boxes back")
+
+
+@check("tree")
+def tree_drill_three_clicked_rows_show_side_by_side_and_close_one_at_a_time(a):
+    a.resize(160, 45)
+    w0 = tree_width(a)
+    for k, n in enumerate((A1, A2, A3), 1):
+        a.click(*row_of(a, n))
+        time.sleep(.5)
+        same(listings(a), k, f"process windows beside the tree after {k} clicks")
+        yes(side_has_the_keys(a), "the keys left the tree")
+    same(tree_width(a), w0, "the tree as wide as it was")
+    one_line(a, "three beside the tree")
+    a.key("up")
+    yes(side_has_the_keys(a) and listings(a) == 3, "↑ in the tree opened, closed or took something")
+    a.key("esc")
+    yes("Esc tree" in menu(a), f"Esc in the tree: not to a process: {menu(a)!r}")
+    a.key("esc")
+    yes(side_has_the_keys(a) and listings(a) == 3, "Esc in a listing: not the tree with the keys, all three there")
+    a.key("esc", "q")
+    same(listings(a), 2, "q closes one")
+    a.click(*row_of(a, A1 if a.find(A1[:8], ws_top(a), ws_top(a) + 1) else A2))
+    time.sleep(.5)
+    a.click(*title_x(a))
+    same(listings(a), 1, "the ✕ closes the one with the keys")
+    yes(a.p.poll() is None, "the app ended")
+    if not side_has_the_keys(a):
+        a.key("esc")
+    a.key("esc", "W", "w", "esc")
+    yes(boxes_back(a), "the last one closed by W w: the boxes are not back")
+    same(tree_width(a), w0, "the tree's width at the end")
+
+
+@check("tree")
+def tree_drill_z_then_v_puts_it_back_among_the_others(a):
+    a.resize(160, 45)
+    for n in (A1, A2):
+        a.click(*row_of(a, n))
+        time.sleep(.5)
+    a.key("esc", "z")
+    yes(not pane(a, "process tree"), "z: not over the frame")
+    a.key("v")
+    yes(pane(a, "process tree") and side_has_the_keys(a), "v: the tree does not have the keys")
+    same(listings(a), 2, "both beside the tree")
+
+
+@check("tree")
+def tree_drill_no_room_makes_tabs(a):
+    """With room for two listings beside the tree the third is a tab: its tile's title counts the one behind it, a
+    click there swaps them, and with room again all three are side by side."""
+    a.resize(78, 10)
+    title_ = lambda: a.line(ws_top(a))
+    for n in (A1, A2, A3):
+        a.key("down", "enter", "esc")
+        yes(n[:4] in title_(), f"{n} is not shown: {title_()!r}")
+    yes(A1[:4] in title_() and A2[:4] not in title_(), f"the third did not take the second's tile: {title_()!r}")
+    at = a.find("+1", ws_top(a), ws_top(a) + 1)
+    yes(at, f"no count of the one behind it: {title_()!r}")
+    a.click(*at)
+    yes(A2[:4] in title_() and A3[:4] not in title_() and "+1" in title_(), f"a click on +1: {title_()!r}")
+    a.resize(160, 45)
+    same(listings(a), 3, "with room again, all three are side by side")
 
 
 @check("tree")
@@ -849,7 +919,7 @@ def tree_drill_z_fills_the_frame_and_esc_puts_it_back(a):
     yes(by_the_tree(a, A1), "Esc after z: not back beside the tree")
     same(tree_width(a), w0, "the tree's width")
     a.key("esc")
-    yes(boxes_back(a), "Esc again: the boxes")
+    yes(by_the_tree(a, A1) and side_has_the_keys(a), "Esc again: the keys to the tree, nothing closed")
 
 
 @check("tree")
@@ -2161,7 +2231,7 @@ def reads_an_older_saved_layout(a, shape):
     yes(det, "Enter did not open main's window")
     listing, details = det[1] - top, det[3]
     yes(listing < details if moved else listing > details, f"the split: listing {listing}, details {details}")
-    a.key("esc", "v", "v")                           # the sidebar hidden and shown again (or shown and hidden): two saves
+    a.key("q", "v", "v")                             # its window closed; the sidebar hidden and shown again (or shown and hidden): two saves
     a.send("q", False)
     yes(a.ended(8), "q does not quit")
     got = json.loads(a.prefs.read_text())

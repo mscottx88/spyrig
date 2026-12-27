@@ -575,17 +575,18 @@ class EntryPoints(unittest.TestCase):
         self.assertEqual(dash.proc_windows(), [dash.proc_wid("b2"), dash.proc_wid("a1")])
 
     def test_view_process_tree_shows_the_sidebar_and_the_window_moves_beside_it(self):
-        """(It stayed maximized, the tree opened behind it; now a drill-in with the tree on screen shows the
-        process beside it, so v moved it there, design tree-drill 4.2. Now the key v does nothing in
-        a process window, converted by design: the menu's View > Process tree does it.)"""
-        dash = proc_dash()
-        dash.key("enter"); draw(dash)
-        wid = dash.front_proc()
-        dash.key("v"); draw(dash)
-        self.assertEqual((dash.sidebar, dash.desk().win_of(wid).max), (False, True))
-        dash.menu_do(("main", "v")); draw(dash)
-        self.assertEqual((dash.sidebar, dash.front_proc(), dash.desk().win_of(wid).max), (True, wid, False))
-        self.assertEqual(dash.desk().stand_in_for(dash.DOC), wid)
+        """By the menu the process keeps the keys, by the key v (the tree's) the tree has them."""
+        for how in ("key", "menu"):
+            with self.subTest(how=how):
+                dash = proc_dash()
+                dash.key("enter"); draw(dash)
+                wid = dash.front_proc()
+                self.assertTrue(dash.desk().win_of(wid).max)
+                dash.key("v") if how == "key" else dash.menu_do(("main", "v"))
+                draw(dash)
+                self.assertEqual((dash.sidebar, dash.front_window(), dash.desk().win_of(wid).max),
+                                 (True, wid if how == "menu" else dash.TREE, False))
+                self.assertEqual(dash.desk().stand_in_for(dash.DOC), wid)
 
     def test_process_zoom_in_the_menu_acts_as_enter_in_the_window(self):
         dash = proc_dash()

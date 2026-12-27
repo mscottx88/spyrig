@@ -137,7 +137,7 @@ class TheFrame(unittest.TestCase):
     def test_the_parts_tile_the_workspace_and_only_the_window_carries_buttons(self):
         """Plan 4.3: the session window's minimize and maximize buttons sit on its title line (alone it is never closed:
         no close mark; hosting the tree, its close mark closes the member with the keys, window contract D6); its parts
-        have no - or □ of their own (a box has its ✕, box_close). It opens maximized, so the middle one is restore."""
+        have no - or □ of their own (a box has its ✕, a process window's details their - and ✕: box_close). It opens maximized, so the middle one is restore."""
         for theme, icons in LOOKS:
             for make in (dash_in, side_dash, zoom_dash):
                 with self.subTest(theme=theme, icons=icons, view=make.__name__):
@@ -160,8 +160,10 @@ class TheFrame(unittest.TestCase):
                             got = dash.button_at(ev)
                             if pane == host:
                                 self.assertEqual(got, ("pane", name, host), row)
-                            elif y:   # (a box's own ✕ at its name's right end, where a window's is: box_close)
-                                self.assertIn(got, (None,) + ((("pclose", pane),) if name == "close" else ()),
+                            elif y:   # (a box's own ✕ at its name's right end, where a window's is; the details' own - too,
+                                # where a window's middle one is: box_close)
+                                own = {"close": ("pclose", pane), "max": ("pmin", pane) if pane.endswith("/detail") else None}
+                                self.assertIn(got, (None, own.get(name)),
                                               f"{pane}: {name} at row {y}")
                             else:                                                     # on the title line: the window's
                                 self.assertNotEqual(got and got[2], pane, f"{pane}: {name} at row {y}")

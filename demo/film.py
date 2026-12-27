@@ -41,8 +41,9 @@ SCENES = [
                                              (6.8, "right"), (7.4, "right"), (8.6, "u"), (9.2, "prev"),
                                              (10.0, "enter"), (11.6, "esc"), (12.0, "up"), (12.6, "up")]),
     ("tree", "The process tree", 6.0, [(0.3, "esc"), (1.2, "v"), (3.0, "down"), (3.8, "down"), (4.8, "down")]),
-    # a drill-in shows the process beside the tree, in the boxes' place; Esc brings the boxes back
-    ("tree-drill", "A process beside the tree", 9.0, [(2.4, "enter"), (4.4, "up"), (4.8, "up"), (7.4, "esc")]),
+    # a drill-in opens the process beside the tree, in the boxes' place, the next one next to it; the last one closed,
+    # the boxes are back
+    ("tree-drill", "Processes beside the tree", 12.0, [(2.0, "enter"), (4.4, "esc"), (4.8, "up"), (5.2, "enter"), (7.4, "esc"), (9.4, "esc"), (9.8, "q"), (10.3, "esc"), (10.7, "q")]),
     # the tree is a window: pulled out (W u), minimized alone (W m), back (v) and docked again (W d); then every window
     # cascaded, the docked tree on its own (C), and back (z)
     ("tree-window", "The tree is a window", 13.0, [(2.0, "W"), (2.4, "u"), (2.9, "esc"), (4.4, "W"), (4.8, "m"), (5.2, "esc"),
