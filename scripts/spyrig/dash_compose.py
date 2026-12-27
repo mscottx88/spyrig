@@ -49,6 +49,8 @@ class ComposeMixin:
             self._buttons[key] = got
         return got
 
+    NAME_TAG = Style(meta={"name": True})   # a window's name: a drag there moves the window (Desk.press)
+
     def dress(self, r, p: str, w: int, dashed: bool, part: bool = False, on_title: bool = False, tail: bool = False,
               maxed: bool = False, focused: bool = False, joint: int | None = None) -> tuple:
         """A window's or pane's chrome on what draws it, and dashed borders while it is moved or resized (owner
@@ -99,6 +101,9 @@ class ComposeMixin:
             elif isinstance(top.title, Text) and top.title.plain.strip():
                 top.title = top.title.copy()
                 top.title.stylize(self.label_tag(p))
+        if not part and self.mouse_on() and isinstance(top.title, Text) and top.title.plain.strip():
+            top.title = top.title.copy()
+            top.title.stylize(self.NAME_TAG)
         for x in got if dashed else ():
             x.box = dashed_box(x.box, self.icon_set() == "ascii")
         return label, tails
@@ -274,7 +279,7 @@ class ComposeMixin:
         moving = set() if d is None or not d["moved"] or d.get("level") == "member" and d["split"] else \
             d.get("sides", set()) if d["split"] else {d["pane"]}
         dashed, wins, sets, jb = desk.dashed(), [], [], []
-        view = list(desk.view)
+        view = list(desk.drawn())
         for i, w in enumerate(view):
             rect = tuple(w.rect)
             x, y, ww, hh = rect
@@ -404,6 +409,9 @@ class ComposeMixin:
         # the members with parts of their own (has_parts): the session's, its boxes' grid laid out as `lay`; any other,
         # its own grid in its member rect (redesign phase 2: a process window)
         grids = {m: self.doc_grid() if m == self.DOC else self.grid_of(m) for m in members if self.has_parts(m)}
+        for m, gg in grids.items():   # (a process window too small for both its parts shows the one with the keys)
+            if gg is not None and self.proc_of(m) == m:
+                gg.keep = self.proc_focus(m)
         lays = {m: lay if m == self.DOC else gg.layout(mrect[m]) for m, gg in grids.items() if m == self.DOC or gg is not None}
         for m, ly in lays.items():   # (a process window's parts: where they are, for the mouse and the keys)
             if m != self.DOC:
@@ -615,6 +623,8 @@ class ComposeMixin:
             # as a panel's title: the corner, a line, rich's pad (a space), the text; [x, text, where its span's text
             # ends, the x it starts at when nothing is before it]
             tt = Text.assemble(" ", title) if title is not None else None
+            if tt is not None and tag is not None:
+                tt.stylize(self.NAME_TAG)
             items = ([[start + 2, tt, stop, start + 2]] if title is not None else []) + \
                 [[x + 2, Text.assemble(" ", lb), min(right, x + ww - 2), x + 2] for x, lb, ww in sorted(labels, key=lambda v: v[0])]
             items.sort(key=lambda it: it[3])              # (in place order: the title first where it ties a label)

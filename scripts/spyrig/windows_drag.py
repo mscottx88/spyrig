@@ -139,11 +139,12 @@ class DeskDragMixin:
         return self.fly is not None
 
     # ---------- the mouse ----------
-    def press(self, x: int, y: int) -> str:
+    def press(self, x: int, y: int, name: bool = True) -> str:
         """A left press: "done" (the layouts bar, the fill offer, - or + took it), "close" (an X: `last_closed` is the
         pane), "grab" (a title or border: a drag may follow; nothing has changed yet, and drop() says "click" if none
         did) or "" (not the desk's: content, or nothing). A press elsewhere closes the bar and the offer; on an open bar
-        that is all it does."""
+        that is all it does. `name`: the cell is on the window's name (the caller drew it): on a line shared with the window
+        above, only the name moves the window; the rest of the line is the border between the two (_start)."""
         self.drag = self.hover = None                              # a lost release: start over
         fly, assist, self.fly, self.assist = self.fly, self.assist, None, None
         if fly:
@@ -171,7 +172,7 @@ class DeskDragMixin:
             return "done"
         tab = self.tab_at(w, x) if g == "tab" else None
         self.drag = {"win": w, "grip": "move" if g == "tab" else g, "x": x, "y": y, "rect": list(w.base), "tab": tab,
-                     "moved": False, "before": self._snapshot(), "win0": w, "home": (list(w.base), list(w.rect))}
+                     "moved": False, "name": name, "before": self._snapshot(), "win0": w, "home": (list(w.base), list(w.rect))}
         if w.free is not None and not (w.dock or w.max):           # floating: the top rows' edge waits (TOP_ROWS)
             self.drag.update(edge=y < BAR_ROWS, band=y < TOP_ROWS)
         return "grab"
@@ -193,10 +194,35 @@ class DeskDragMixin:
                 self._keep(w)
                 w.dock = (x / self.W, y / self.H, (x + ww) / self.W, (y + hh) / self.H)
 
+    def _inner(self, w: Win, x: int, y: int) -> bool:
+        """Whether a cell of a placed window's title line is on the line it shares with a window placed above it."""
+        return y == w.rect[1] and not w.max and bool(w.dock or w.flows) and any(
+            v is not w and not v.max and (v.dock or v.flows) and v.base[1] + v.base[3] == w.base[1]
+            and v.rect[0] <= x < v.rect[0] + v.rect[2] for v in self.view)
+
+    def _lines_at(self, w: Win, grip: str, x: int, y: int) -> list:
+        """The lines a press at a cell takes: [(axis, its place as a dock's part of the area, its cell)]: those of `w`'s
+        `grip`, and at a joint every other placed window's line through that cell, so a joint moves both ways and all
+        the windows round it, whichever of them the cell is part of."""
+        got = []
+        for v in [w] + [v for v in self.view if v is not w and v.dock and not v.max]:
+            l, t, ww, hh = v.rect
+            if v is not w and not (l <= x < l + ww and t <= y < t + hh):
+                continue
+            bx, by, bw, bh = v.base
+            for j, (g, cell, size) in enumerate((("L", bx, self.W), ("T", by, self.H), ("R", bx + bw, self.W), ("B", by + bh, self.H))):
+                if (g in grip if v is w else cell == (x, y)[j % 2]) and 0 < cell < size \
+                        and not any(a == j % 2 and abs(at - v.dock[j]) < EPS for a, at, _c in got):
+                    got.append((j % 2, v.dock[j], cell))
+        return got
+
     def _start(self, d: dict) -> None:
-        """The drag's first motion: what was grabbed leaves its stack, its dock or the view's layout."""
+        """The drag's first motion: what was grabbed leaves its stack, its dock or the view's layout; a line between
+        placed windows moves, off a window's name, and they stay where they are."""
         w = d["win"]
         d["moved"] = True
+        if d["grip"] == "move" and not d["name"] and d["tab"] is None and self._inner(w, d["x"], d["y"]):
+            d["grip"] = "T"
         if d["grip"] == "move":
             if d["tab"] is not None and len(w.tabs) > 1:           # a tab pulled out of its stack
                 _, _, ww, hh = w.free or self._loose(w)
@@ -216,11 +242,13 @@ class DeskDragMixin:
             w.max, w.dock, w.free = False, None, list(w.base)
         elif w.dock or w.flows:
             edges = {"L": w.base[0], "T": w.base[1], "R": w.base[0] + w.base[2], "B": w.base[1] + w.base[3]}
-            if all(0 < edges[g] < (self.W if g in "LR" else self.H) for g in d["grip"]):   # a border between windows
+            inner = "".join(g for g in d["grip"] if 0 < edges[g] < (self.W if g in "LR" else self.H))
+            if inner:                                              # a border between windows (at a corner on the area's
+                d["grip"] = inner                                  # edge: the one that is)
                 self._adopt()
                 self.raise_(w)
                 d["docks"] = [(v, v.dock) for v in self.view if v.dock and not v.max]
-                d["lines"] = [(j % 2, w.dock[j], j) for j in ("LTRB".index(g) for g in d["grip"])]
+                d["lines"] = self._lines_at(w, d["grip"], d["x"], d["y"])
                 d["rect"] = list(w.base)
                 return
             w.dock, w.free = None, list(w.base)                    # the area's edge: no longer docked
@@ -317,11 +345,10 @@ a top band; the frame's side edges and corners still count."""
 
     def _shift(self, d: dict, dx: int, dy: int) -> None:
         """Move a border between docked windows: every one on that line moves with it."""
-        docks, rect = {id(v): list(dock) for v, dock in d["docks"]}, d["rect"]
-        for axis, was, j in d["lines"]:
+        docks = {id(v): list(dock) for v, dock in d["docks"]}
+        for axis, was, edge in d["lines"]:
             off, size = self._base[axis], self._base[axis + 2]
             least = ((MIN_W, MIN_H)[axis] + 1) / size
-            edge = (rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3])[j]
             at = (edge + (dx, dy)[axis] - off) / size
             low = [dock[axis] for _, dock in d["docks"] if abs(dock[axis + 2] - was) < EPS]
             high = [dock[axis + 2] for _, dock in d["docks"] if abs(dock[axis] - was) < EPS]

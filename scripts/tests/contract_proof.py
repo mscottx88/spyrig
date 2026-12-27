@@ -103,6 +103,8 @@ KINDS = [Kind("session window", "session", SESSION_TITLE, MAIN, "session"),
               reopen=(DIALOGS[n][0],), lines=n == "sessions") for n in DIALOGS] + \
         [Kind("listing", PROC + "main/list", "listing", MAIN, "part", keys=("enter",), reopen=("enter",), bring=select_part,
               lines=True, home=PROC + "main", item="listing"),
+         Kind("process's details", PROC + "main/detail", " details ", MAIN, "part", keys=("enter",), reopen=("enter",),
+              bring=select_part, lines=True, home=PROC + "main", item="details"),
          Kind("box alone on its page", "main", MAIN, MAIN, "pane", bring=select_main, lines=True, lone=True),
          Kind("info's task list", "info", DIALOGS["info"][1], "info", "dialog", keys=("i",), reopen=("i",)),
          Kind("info's details", "info:details", " details ", "details", "member", keys=("i",), bring=select_details,
@@ -397,7 +399,9 @@ def other(c):
         c.a.key(DIALOGS[OTHER][0])
     st = c.st()
     yes(c.rect(st, OTHER), "the waiting list did not open")
-    if c.k.role == "pane":   # dragged by its title to the bottom: on a small screen it opens over the box's own line
+    if c.k.role == "pane" or c.k.wid.endswith("/detail"):   # dragged by its title to the bottom: on a small screen it
+        # opens over the box's own line, and over the line between a process window's listing and its details, whose
+        # own edge bands come before another window's
         x, y = c.grab(st, OTHER, DIALOGS[OTHER][1].strip())
         low = st["ws"][0] + st["ws"][1] - c.rect(st, OTHER)[3]
         if y < low:
@@ -578,9 +582,11 @@ def c2(c, way):
         else:
             same(r, (was[0] + to[0] - x, was[1] + to[1] - y, was[2], was[3]), f"dragged by {(to[0] - x, to[1] - y)}")
     else:
+        moves = k.home if k.role == "part" else None   # (a part at home moves with its window, which also comes off
+        was = c.rect(st, moves)                        # its maximized size: the window's place is judged)
         a.key("W", "down", "left", "esc")
         st = c.st()
-        r = c.rect(st)
+        r = c.rect(st, moves)
         yes(r and c.shown(st), f"{k.label} is gone")
         yes(r != was and (r[1] > was[1] or r[0] < was[0]), f"W then arrows did not move it: {was} -> {r}")
 
@@ -606,6 +612,8 @@ def border_drag(c, st, n=4):
         pts = ((x + w // 2, low), (x + w // 2, low - 1), (x + w // 2, low - 2))
     elif x > 0:
         pts = ((x, y + h // 2), (x + n // 2, y + h // 2), (x + n, y + h // 2))
+    elif y > st["ws"][0]:    # (a process window's details: the line they share with the listing over them)
+        pts = ((x + w // 2, y), (x + w // 2, y + 1), (x + w // 2, y + 2))
     else:
         raise AssertionError(f"no border of {c.k.label} to drag: {c.rect(st)}")
     a.drag(*pts)
@@ -1029,9 +1037,6 @@ EXPECTED = table("""
     box/C15/mouse                   C15   no saved layouts in the Window menu (C#, built in E#)
     box pulled out/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
     process tree/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    process window/C1b/mouse        C1b   a row of process window did not open
-    process window/C1b/keys         C1b   a row of process window did not open
-    process window/C1b/menu         C1b   a row of process window did not open
     process window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
     settings/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
     info/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
@@ -1041,11 +1046,9 @@ EXPECTED = table("""
     live sessions/C15/mouse         C15   no saved layouts in the Window menu (C#, built in E#)
     help/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
     transcript viewer/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
-    listing/C1b/mouse               C1b   a row of listing did not open
-    listing/C1b/keys                C1b   a row of listing did not open
-    listing/C1b/menu                C1b   a row of listing did not open
     listing/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
     box alone on its page/C15/mouse  C15   no saved layouts in the Window menu (C#, built in E#)
+    process's details/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
     info's task list/C15/mouse      C15   no saved layouts in the Window menu (C#, built in E#)
     info's details/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
 """)

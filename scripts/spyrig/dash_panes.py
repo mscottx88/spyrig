@@ -30,7 +30,8 @@ class PanesMixin:
     def save_panes(self, owner: str | None = None) -> None:
         """A layout changed: into prefs.json with the other settings (write_prefs: not with --fresh or --once), under the
         key of the one saved layout that `owner` has: a process window's is saved as the split of the next one ("zoom",
-        its parts named as zoom's were), else the first page of boxes as "grid" (the tree's width: save_group)."""
+        its parts named as zoom's were; details in a window of their own, or closed there, are at home in the next one's),
+        else the first page of boxes as "grid" (the tree's width: save_group)."""
         a, key = getattr(self, "a", None), "grid"   # (a.windows: prefs.SAVED_WINDOWS)
         g = (self.__dict__.get("box_grids") or [None])[0]
         if (wid := self.proc_of(owner)) is not None:
@@ -39,6 +40,8 @@ class PanesMixin:
             return
         shut = list(self.shut())[-windows.KEEP:] if key == "grid" else []
         js = g.to_json() if wid is None else panes.renamed(g.to_json(), {f"{wid}/list": "zoom:list", f"{wid}/detail": "zoom:detail"})
+        if wid is not None and any(f"{wid}/detail" in (self.__dict__.get(k) or {}) for k in ("_parts", "_part_shut")):
+            js["closed"] = [p for p in js["closed"] if p != "zoom:detail"]
         data = {**({"panes": js} if g.moved() else {}), **({"closed": shut} if shut else {})}
         saved = getattr(a, "windows", None)
         saved = a.windows = saved if isinstance(saved, dict) else {}
@@ -229,11 +232,13 @@ class PanesMixin:
                     out[wid] = st
         if procs:
             self.sel = sel   # (opening one selects its process: the selection stays as it was)
-        for p, st in (parts.items() if isinstance(parts, dict) else ()):   # a listing pulled out of its window
+        for p, st in (parts.items() if isinstance(parts, dict) else ()):   # a listing or details pulled out
             pw = self.proc_of(p) if isinstance(p, str) and p.startswith(self.PROC) else None
             g = self.grid_of(pw) if pw is not None and pw in out and p != pw else None
-            if isinstance(st, dict) and g is not None and self.proc_part(p) == "list" and len(g.open_panes()) > 1:
-                g.close(p)
+            if isinstance(st, dict) and g is not None and self.proc_out(pw) is None:
+                g.open(p)                                     # (closed in the split saved from another process window)
+                if not g.close(p):
+                    continue
                 self.__dict__.setdefault("_parts", {})[p] = pw
                 self.__dict__.setdefault("_part_rects", {})[p] = tuple(self.proc_rect())
                 out[p] = st
@@ -729,6 +734,14 @@ class PanesMixin:
         if p == self.DETAILS and self.__dict__.get("info") is not None:   # info's details closed: open again (where
             self.info.pop("shut", None)                                    # they were, docked into info)
             self.info_targets()
+        if self.proc_part(p) == "detail" and self.part_window(p) is None and p in self.grid_of(self.proc_of(p)).closed:
+            pw = self.proc_of(p)                       # a process window's details closed: open again where they were,
+            before = (*self.pane_undo(owner=pw), self.parts_now())   # in a window of their own or in their window
+            if self.part_back(p) is None:
+                self.grid_of(pw).open(p)
+            self.panes_changed(before)
+            self.focus_pane(p)
+            return
         if (wid := self.part_window(p) or (p if self.part_of(p) is not None else None)) is not None:
             if wid in (self.__dict__.get("_parked") or ()):
                 self._parked.discard(wid)
@@ -871,12 +884,14 @@ class PanesMixin:
     def pane_name(self, p: str) -> str:
         """A window's name in the window list and on a tab (a part window's: its part's; a process window's: its
         process's, its parts "listing" and "details"; its listing pulled out into a window of its own: the process's,
-        as that window's title says)."""
+        its details there: "details" and the process's, as those windows' titles say)."""
         if (wid := self.proc_of(p)) is not None:
-            if p != wid and self.part_window(p) != p:
+            shut = p in (self.__dict__.get("_part_shut") or {})   # (details closed in a window of their own)
+            if p != wid and self.part_window(p) != p and not shut:
                 return "listing" if self.proc_part(p) == "list" else "details"
             n = self.proc_node(wid)
             name = n.title if n is not None else self._procs[wid]["nid"]
+            name = f"details · {name}" if self.proc_part(p) == "detail" else name
             return name if cell_len(name) <= self.LABEL_CELLS else one_line(name, self.LABEL_CELLS)
         p = self.part_of(p) or p
         if p in self.PANE_NAMES:

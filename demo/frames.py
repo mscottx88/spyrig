@@ -60,6 +60,8 @@ SCENES = [
     ("top-bar", ["prev"], "⇧Tab", "The top bar: project · branch, the session title and the machine's load", 2.8),
     ("zoom", ["enter"], "⏎", "Enter (or a double-click) zooms one process: a window of its own, maximized. Its figures in a header, its listing with a line cursor…", 2.4),
     ("zoom-line", ["up", "up", "up"], "↑ ↑ ↑", "…and the details: the highlighted line's full text", 2.6),
+    ("zoom-details", ["enter"], "⏎", "Enter (or a double-click) on a line opens it: its details come out as a window of their own", 2.6),
+    ("zoom-follow", ["esc", "down"], "Esc ↓", "They name the process and the line, and follow the listing's cursor", 2.6),
     ("zoom-window", ["W", "x", "esc"], "W x", "W x (or its ❐) makes it a normal window: move it, dock it, keep two side by side; z maximizes it again, Esc closes it", 2.6),
     ("zoom-main", ["esc", "prev", "enter"], "⏎", "Zoom the main session", 1.8),
     ("tool-call", ["up", "up"], "↑ ↑", "A tool call shows its whole input and its result", 3.0),

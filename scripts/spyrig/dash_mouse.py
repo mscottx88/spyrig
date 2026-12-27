@@ -137,7 +137,7 @@ class MouseMixin:
         """A press the Desk takes: a window's title (a drag moves it), a tab, an edge (a drag resizes it), or its
         content (its keys, then click(); `back`: the window had not the keys, so only them)."""
         desk, hit = self.desk(), ev.hit or {}
-        did = desk.press(*at)
+        did = desk.press(*at, name="name" in hit)
         if did == "close":                         # (the fill offer or the layouts bar was open: button_at)
             self.close_pane(desk.last_closed)
             return True
@@ -245,11 +245,14 @@ class MouseMixin:
         if (wid := self.proc_of(reg[2] if reg[0] == "zlist" and len(reg) > 2 else
                                 target[1] if kind == "zdetail" and len(target) > 1 else None)) is not None:
             z = self._procs[wid]["z"]   # a process window's listing or details (its tags carry the window)
-            if reg[0] == "zlist":
-                self.zlist_click(z, ev, hit)
+            if reg[0] == "zlist":      # a line: selected; a double-click opens it (its details come out)
+                double = self.zlist_click(z, ev, hit) and detect and self.double(("zline", wid, z["cursor"]))
             else:
                 z["focus"] = "detail"
             self.focus_pane(f"{wid}/{z['focus']}")
+            if double:
+                self._click = None
+                self.open_details(wid)
             return True
         if kind == "fold":                         # a tree node's ▾/▸ mark: folds or unfolds it
             self._click = None
@@ -280,15 +283,15 @@ class MouseMixin:
                 self.drill(self.sel)
         return True
 
-    def zlist_click(self, z: dict, ev: "Mouse", hit: dict) -> None:
+    def zlist_click(self, z: dict, ev: "Mouse", hit: dict) -> bool:
         """A click on a process window's listing (`z` its state): the row clicked, past the border, the
         header and the search line (z["lead"]); with a search the rows are the lines it leaves (z["idx"]). A click on
         the header, its rule or the search line only gives the list the keys (it moved the cursor to a line above the
-        view: step-4 review)."""
+        view: step-4 review). Whether a line was clicked."""
         off = ev.y - hit.get("_top", ev.y) - 1 - z.get("lead", 0)
         if off < 0:
             z["focus"] = "list"
-            return
+            return False
         i = hit["region"][1] + off
         rows = z.get("idx")
         if rows is not None:
@@ -296,6 +299,8 @@ class MouseMixin:
         if 0 <= i < z.get("total", 0):
             last = rows[-1] if rows else z["total"] - 1
             z.update(cursor=i, follow=i == last, dscroll=0, focus="list")
+            return True
+        return False
 
     def mouse_hold(self, ev: "Mouse") -> bool:
         """A release or a drag, before key() (run_screen): whether it needs a redraw. The left press a drag starts from

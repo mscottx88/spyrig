@@ -3,7 +3,8 @@ its listing over its details, opened maximized by zoom; restored, it is a window
 ("clicking a process in the tree closes tree, it should just show that process list of output"), superseding
 while the process tree is on screen: a drill-in (drill) shows the window beside the tree, standing in for the boxes
 (proc_beside); Esc brings the boxes back, z maximizes it and Esc puts it back beside the tree. With the tree closed,
-minimized or too narrow it opens maximized as before. Their listing and details panes and their search."""
+minimized or too narrow it opens maximized as before. Their listing and details panes and their search.
+One of the two may be out in a window of its own (proc_out): opening a line brings the details out (open_details)."""
 from __future__ import annotations
 
 import textwrap
@@ -58,21 +59,27 @@ class ProcessMixin:
         wid = self.proc_of(p)
         return p.rpartition("/")[2] if wid is not None and p != wid else None
 
+    def proc_out(self, wid) -> str | None:
+        """The part of a process window that is out in a window of its own (its listing or its details: the other one
+        stays in the process window), None: both are at home (or closed there)."""
+        return next((p for k in self.PROC_PARTS if self.part_window(p := f"{wid}/{k}") == p), None)
+
     def proc_alone(self, wid) -> bool:
-        """Whether a process window's listing is alone in it (its details closed, or the listing pulled out)."""
+        """Whether a process window has one part in it (its details closed, or either part pulled out)."""
         g = self.grid_of(wid)
         return g is None or len(g.open_panes()) < 2
 
     def proc_part_rows(self, wid) -> list[dict]:
         """A process window's parts at home in it, as window_rows has a group's members ("member": the window): its
-        listing and its details, each closed, min (collapsed there, or the window minimized), max or auto."""
+        listing and its details, each closed, min (collapsed there, or the window minimized), max or auto. (Details
+        closed while they were in a window of their own are listed as that window: window_rows.)"""
         g, w = self.grid_of(wid), self.desk().win_of(wid)
         if g is None:
             return []
         state = lambda p: "closed" if p in g.closed else "min" if (w is not None and w.min) or p in g.collapsed \
             else "max" if g.max == p else "auto"
         return [{"panes": [p], "on": p, "state": state(p), "member": wid}
-                for p in g.panes if self.part_window(p) is None]
+                for p in g.panes if self.part_window(p) is None and p not in (self.__dict__.get("_part_shut") or {})]
 
     def proc_maxed(self, wid) -> bool:
         """Whether process window `wid` is maximized (as zoom opens it, or docked and maximized alone)."""
@@ -342,11 +349,15 @@ class ProcessMixin:
             TEXT_ENTRY.clear()
         self.desk().forget(wid)
         rec_ = self.__dict__.get("_recent") or []
-        lst = f"{wid}/list"
-        (self.__dict__.get("_parts") or {}).pop(lst, None)   # its listing pulled out: that window goes with it
-        self.__dict__.get("_part_rects", {}).pop(lst, None)    # (forgotten even when close_part took it off _parts)
-        self.desk().forget(lst)
-        for n in (wid, lst):
+        parts = [f"{wid}/{k}" for k in self.PROC_PARTS]
+        for p in parts:                          # its listing or its details pulled out: that window goes with it
+            for kept in ("_parts", "_part_rects", "_part_shut"):   # (forgotten even when close_part took it off _parts)
+                (self.__dict__.get(kept) or {}).pop(p, None)
+            for step in self.__dict__.get("_pane_undos") or ():   # (nor does an undo bring it back)
+                for kept in step[4] if len(step) > 4 else ():
+                    kept.pop(p, None)
+            self.desk().forget(p)
+        for n in (wid, *parts):
             if n in rec_:
                 rec_.remove(n)
         (self.__dict__.get("_proc_titles") or {}).pop(wid, None)
@@ -407,8 +418,8 @@ class ProcessMixin:
         self.after_desk()
 
     def proc_zoom(self, wid: str) -> None:
-        """z (or Enter on the listing) in a process window: maximized, back as Esc goes (closed when zoom opened it,
-        else restored); not, maximized."""
+        """z in a process window: maximized, back as Esc goes (closed when zoom opened it, else restored); not,
+        maximized."""
         desk, rec = self.desk(), self._procs[wid]
         w = desk.win_of(wid)
         if self.proc_lift(wid):
@@ -419,6 +430,42 @@ class ProcessMixin:
             desk.command("x", wid)
             rec["born_max"] = False
             self.after_desk()
+
+    def open_details(self, wid: str) -> None:
+        """A line of process window `wid` opened (Enter, a double-click or Process > Zoom on it, or on the docked
+        details): its details come out of the window as a window of their own, with the keys, and follow the listing's
+        cursor there; out already, they come forward; closed while out, they open where they were. With the listing out
+        the details are alone in the process window already: that one comes forward. One undo step (W z docks them back)."""
+        rec, det = self._procs[wid], f"{wid}/detail"
+        n = self.proc_node(wid)
+        if n is None or not self.list_cursor(n, rec["z"]):
+            return                               # no line to open
+        out, g = self.proc_out(wid), rec["grid"]
+        if out == det or det in (self.__dict__.get("_part_shut") or {}):
+            self.show_pane(det)
+            return
+        if out is not None:
+            self.desk().activate(wid)
+            self.focus_pane(det)
+            return
+        before = self.pane_undo(owner=wid)
+        g.open(det)                              # (closed in its window: open, to be pulled out)
+        self.tear_off(det, ("float",), self.details_rect(wid), before)
+
+    def details_rect(self, wid: str) -> list:
+        """Where details brought out by a line float: at the right of their process window, three fifths of its width,
+        in the half of it the line opened is not in (the listing fills the window once they are out)."""
+        g, z = self.grid_of(wid), self._procs[wid]["z"]
+        x, y, w, h = g.area
+        rows = z.get("idx")
+        listed, at = (z.get("total", 0), z["cursor"]) if rows is None else (len(rows), rows.index(z["cursor"]))
+        lead = z.get("lead", 0)
+        room = max(1, h - 2 - lead)
+        top = max(0, min(z["top"], listed - room))
+        ww = max(windows.MIN_W, w * 3 // 5, min(self.desk().W - 4, 44))   # (44: for their title)
+        hh = max(windows.MIN_H, h * 2 // 5)
+        low = 1 + lead + at - top < h // 2       # the line in the upper half: the details in the lower one
+        return self.desk().fit([x + w - ww - 2, y + h - hh - 1 if low else y + 1 + min(lead, h // 2 - hh), ww, hh])
 
     def procs_restored(self) -> None:
         """After a change of the windows (the Desk's on_change): a process window not maximized now was restored (its ❐,
@@ -436,32 +483,42 @@ class ProcessMixin:
 
     def proc_key(self, wid: str, k) -> bool | None:
         """A key for the process window with the keys: its listing's and its details' (as zoom's were), Esc back
-        (proc_back), z and Enter on the listing (proc_zoom), q closes it (plan-v2 §5.3: q quits only
-        from the session's window). None: a key it leaves to the main view (PROC_PASS: the dialogs, the settings, the
+        (proc_back), z (proc_zoom), Enter opens the line (open_details), q closes it (plan-v2 §5.3: q quits only
+        from the session's window). In its details' own window z, q and Esc are that window's: maximized or restored,
+        closed, the keys back to the listing. None: a key it leaves to the main view (PROC_PASS: the dialogs, the settings, the
         session's commands), which acts on its process (the selection follows it)."""
         rec = self._procs[wid]
         z = rec["z"]
-        torn = self.part_window(f"{wid}/list")   # its listing pulled out: which of the two has the keys
-        if torn is not None:
-            z["focus"] = "list" if self.proc_focus(wid) == torn else "detail"
+        out = self.proc_out(wid)                 # its listing or its details pulled out: which of the two has the keys
+        if out is not None:
+            z["focus"] = self.proc_part(self.proc_focus(wid))
+        det = out if out is not None and self.proc_part(out) == z["focus"] == "detail" else None   # the details' window
         if k in ("[", "]") and self.find_kept(z):
             return self.text_search_key(z, k) or True    # ] / [ step through the details' matches (else: sessions)
         if k in self.PROC_PASS:
             return None
         if k in ("q", "Q"):
-            self.close_proc(wid)
+            self.close_part(det) if det is not None else self.close_proc(wid)
             return True
         if self.text_search_key(z, k):                    # a kept search's Esc clears it; a kept find's Enter goes on
             return True
         sk = scroll_key(k)
-        detail = z["focus"] == "detail" and f"{wid}/detail" not in rec["grid"].closed
-        if k == "esc" and torn is not None:
-            self.give_back(torn if z["focus"] == "list" else wid)   # (two windows: each gives the keys back)
+        detail = det is not None or z["focus"] == "detail" and f"{wid}/detail" not in rec["grid"].closed
+        if k == "esc" and det is not None:
+            w = self.desk().win_of(wid)          # back to the listing (the process window minimized: to the window before)
+            self.give_back(det) if w is None or w.min else self.focus_pane(f"{wid}/list")
+        elif k == "esc" and out is not None and self.proc_part(out) == "list":
+            self.give_back(out if z["focus"] == "list" else wid)   # (two windows: each gives the keys back)
         elif k == "esc" and detail:
             z["focus"] = "list"   # Esc steps back one level: the details → the listing (as info's details)
         elif k == "esc":
             self.proc_back(wid)
-        elif k in ("enter", "z"):
+        elif k == "enter":
+            self.open_details(wid)
+        elif k == "z" and det is not None:
+            self.flash(self.desk().command("x", det) or "")
+            self.after_desk()
+        elif k == "z":
             self.proc_zoom(wid)
         elif k in ("next", "prev"):   # Tab's ring: listing → details → the next window (beside the tree: the tree
             self.focus_step(back=k == "prev")   # first, focus_ring)
@@ -480,20 +537,21 @@ class ProcessMixin:
         return True
 
     def front_proc(self) -> str | None:
-        """The process window with the keys (its listing pulled out into a window of its own having them too: its
-        keys are the process window's), None: none has them."""
+        """The process window with the keys (its listing or its details, pulled out into a window of its own, having them
+        too: their keys are the process window's), None: none has them."""
         fw = self.front_window()
         if fw and self.part_of(fw) is not None and (pw := self.proc_of(fw)) is not None:
             return pw
         return fw if fw and self.proc_of(fw) == fw else None
 
     def proc_focus(self, wid: str) -> str:
-        """The part of a process window that has its keys (its listing pulled out: the listing while its own window
-        has them, else the details)."""
+        """The part of a process window that has its keys (one pulled out: that one while its own window has them, else
+        the one at home)."""
         rec = self._procs[wid]
         det, lst = f"{wid}/detail", f"{wid}/list"
-        if self.part_window(lst) is not None:
-            return lst if self.front_window() == lst or det in rec["grid"].closed else det
+        if (out := self.proc_out(wid)) is not None:
+            home = det if out == lst else lst
+            return out if self.front_window() == out or home in rec["grid"].closed else home
         return det if rec["z"].get("focus") == "detail" and det not in rec["grid"].closed else lst
 
     def draw_proc(self, p: str, w: int, h: int):
@@ -504,6 +562,8 @@ class ProcessMixin:
         if n is None:
             return GaugePanel(Text(" no longer listed", style=self.th["dim"]), border_style=self.frame(self.th["dim"]),
                               box=getattr(box, self.th["box"]), style=self.base)
+        if self.proc_out(wid) is not None:       # two windows: the one with the keys is drawn so
+            rec["z"]["focus"] = self.proc_part(self.proc_focus(wid))
         if self.proc_part(p) == "list":
             return self.proc_list(n, w, h, rec["z"], wid)
         return self.proc_detail(n, w, h, rec["z"], wid)
@@ -537,15 +597,12 @@ class ProcessMixin:
         return title, forms, lit
 
     # ---------- its listing and details ----------
-    def proc_list(self, n: Node, width: int, list_h: int, z: dict, wid: str):
-        """A process window's listing (zoom's lines until redesign phase 2): the search line, the lines and the cursor
-        on one. `z`: the state they are drawn from (the window's); `wid`: the window, which their tags, scroll bar and
-        comet carry, so a click, the wheel and a bar find that window's state."""
+    def list_cursor(self, n: Node, z: dict) -> list:
+        """The lines a listing lists, by index (every one, or those its / search leaves), its cursor (`z`) put on one of
+        them: on the newest while it follows, else kept on its line as lines are trimmed off the front."""
         body = n.lines
         details = n.details if len(n.details) == len(body) else [l.plain for l in body]
-        total = len(body)
-        wtag = (wid,)
-        z["total"] = total
+        total = z["total"] = len(body)
         # Lines trimmed off the front shift every index: keep a parked cursor (and the view)
         # on the same line rather than letting new output slide the text under it.
         if z.get("node") == n.id and not z["follow"] and z["cursor"] is not None:
@@ -565,6 +622,15 @@ class ProcessMixin:
         z["cursor"] = max(0, min(z["cursor"], total - 1))
         if rows and z["cursor"] not in rows:   # the nearest listed line at or after it, else the last
             z["cursor"] = next((i for i in rows if i >= z["cursor"]), rows[-1])
+        z["cur_shown"] = z["cursor"] if rows and total else None   # nothing listed: no line in the details
+        return rows
+
+    def proc_list(self, n: Node, width: int, list_h: int, z: dict, wid: str):
+        """A process window's listing (zoom's lines until redesign phase 2): the search line, the lines and the cursor
+        on one. `z`: the state they are drawn from (the window's); `wid`: the window, which their tags, scroll bar and
+        comet carry, so a click, the wheel and a bar find that window's state."""
+        rows = self.list_cursor(n, z)
+        body, total, search, wtag = n.lines, len(n.lines), z.get("search"), (wid,)
         lead = 1 if search is not None and search.active else 0   # on top of the list: the search line
         head = self.listing_head(n, width - 4, list_h - 2 - lead)   # and over it, the header and its rule
         if head:
@@ -596,7 +662,6 @@ class ProcessMixin:
         shown[:0] = head
         txt = Text("\n").join(shown) if shown else Text(" ")
         txt.no_wrap, txt.overflow = True, "ellipsis"
-        z["cur_shown"] = cur if rows and total else None   # nothing listed: no line in the detail pane
         role = self.th[self.role(n)]
         focus_list = z["focus"] == "list"
         txt = self.with_bar(txt, ("zoom", *wtag), room, listed, z["top"], as_border(role), lead)   # none beside the search line
@@ -625,18 +690,27 @@ class ProcessMixin:
         return lst
 
     def proc_detail(self, n: Node, width: int, h: int, z: dict, wid: str):
-        """A process window's details: the cursor's line, in full (`z`, `wid`: as proc_list's)."""
+        """A process window's details: the cursor's line, in full (`z`, `wid`: as proc_list's). In a window of their own
+        their title names the process too, cut short so that the line's number shows."""
+        det, name = f"{wid}/detail", ""
+        if self.part_window(det) == det:
+            self.list_cursor(n, z)               # (drawn before their listing, or without it: on its line all the same)
+            rest = f" details ·  · line {(z['cursor'] or 0) + 1}{'' if self.opt('wrap_details') else ' · no wrap'} "
+            name = Text(one_line(n.title, 80))
+            name.truncate(max(0, width - 16 - len(rest)), overflow="ellipsis")   # (16: the corners and - □ ✕)
+            name = name.plain if len(name.plain) > 3 else ""   # (no room for a name: the line's number shows)
         cur = z["cursor"] or 0
         details = n.details if len(n.details) == len(n.lines) else [l.plain for l in n.lines]
         shown = z.get("cur_shown") is not None and cur < len(details)
         return self.detail_pane(z, n, details[cur] if shown else "", cur, h, width, z["focus"] != "list",
-                                f"{wid}/detail", "Tab lines", wtag=(wid,))
+                                det, "Tab lines", wtag=(wid,), name=name)
 
     def detail_pane(self, z: dict, n: Node, detail: str, cur: int, det_h: int, width: int, focused: bool, win: str,
-                    tab: str, wtag: tuple = ()):
+                    tab: str, wtag: tuple = (), name: str = ""):
         """A details pane: line `cur` of `n` in full (its figures are the listing's header), scrolled and searched by `z` (a process window's state);
         `win` names it for the comet, `tab` is its Tab hint; `wtag`: the window it is
-        in, carried by its tags and bars (none: the session's)."""
+        in, carried by its tags and bars (none: the session's); `name`: its process, named in the title of details in a
+        window of their own."""
         role, ud = self.th[self.role(n)], self.ic("updown")
         wrap_w, wrap = max(20, width - 6), self.opt("wrap_details")
         lines = self.detail_lines(detail, wrap_w, wrap)
@@ -676,7 +750,7 @@ class ProcessMixin:
         else:
             dsub = more
         body = self.with_bar(dbody, ("text", *wtag), droom, len(lines), z["dscroll"], as_border(role), dlead)
-        kw = dict(title=Text(f" details · line {cur + 1}{'' if wrap else ' · no wrap'} ", style=self.th["title"]), title_align="left",
+        kw = dict(title=Text(f" details · {name + ' · ' if name else ''}line {cur + 1}{'' if wrap else ' · no wrap'} ", style=self.th["title"]), title_align="left",
                   subtitle=Text(f" {dsub} ", style=self.th["dim"]) if dsub else None,
                   subtitle_align="right", border_style=dborder, box=getattr(box, self.th["box"]), style=self.base)
         det = GaugePanel(body, painters=self.frame_painters(dborder, win, n.id), cache=self.frame_cache("text"), **kw)

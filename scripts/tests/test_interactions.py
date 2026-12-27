@@ -1066,6 +1066,73 @@ def zoom_tab_and_click_focus_the_full_text(a):
     yes("find" in menu(a), "a click in the full text")
 
 
+DET = " details · "
+
+
+def details_line(a):
+    """(the process and the line in the title of the details out in a window of their own, their text), None: not out."""
+    f = a.frame(DET)
+    if f is None:
+        return None
+    m = re.search(r"details · (.+) · line (\d+)", a.line(f[1])[f[0]:f[0] + f[2]])
+    return m and (m[1], int(m[2]), "".join(a.cell(x, f[1] + 1) for x in range(f[0] + 1, f[0] + f[2] - 1)).strip())
+
+
+@check(keys=("enter",))
+def zoom_enter_opens_the_lines_details_which_follow(a):
+    yes(details_line(a) is None, "the details are docked at first, with no process in their title")
+    a.key("up", "enter")
+    got = details_line(a)
+    yes(got and got[0].rstrip("…") and MAIN.startswith(got[0].rstrip("…")), f"their title: {got}")
+    yes(f"step {got[1] - 2} " in got[2], f"not on their line: {got}")
+    a.key("u")
+    yes("no wrap" in a.text() or hbar(a, DET), "u does not unwrap them")
+    a.key("u", "/", *"step", "enter")
+    yes("match 1 of" in a.text() or "1 of 1" in a.text(), "/ does not find in them")
+    a.key("esc", "esc")
+    yes("search" in menu(a), "Esc does not go back to the listing")
+    a.key("up", "up")
+    now = details_line(a)
+    yes(now and now[1] == got[1] - 2 and now[2] != got[2], f"they do not follow the listing: {got} -> {now}")
+    a.key("W", "z", "esc")
+    yes(details_line(a) is None and a.frame("details"), "W z does not dock them back")
+
+
+@check(keys=("enter",))
+def zoom_double_click_opens_the_line_and_a_restart_keeps_it(a):
+    x, y, _w, _h = a.frame(MAIN)
+    a.click(x + 5, y + 3)
+    yes(details_line(a) is None, "one click opened them")
+    time.sleep(.5)
+    a.double(x + 5, y + 3)
+    yes(details_line(a), "a double-click does not open the line")
+    a.key("W", "left", "down", "esc")
+    was = a.frame(DET)
+    a.click(*listed(a, A1))                            # (the keys to the session's window: q quits there)
+    b = again(a)
+    try:
+        b.click(*listed(b, MAIN))
+        yes(details_line(b) and b.frame(DET) == was, f"not where they were after a restart: {was} -> {b.frame(DET)}")
+    finally:
+        b.close()
+
+
+@check(keys=("enter",))
+def the_line_between_a_top_and_a_bottom_window_resizes_both(a):
+    a.key("W", "o", "esc", "esc")                      # rows: the session's window and the process's
+    f = a.frame("listing", 3)
+    yes(f and f[1] > a.top + 2 and f[2] == a.w, f"the process window is not the lower row: {f}")
+    a.click(*listed(a, A1))                            # (the upper one in front: the line is still the lower one's title)
+    yes(re.search(BUTTONS, a.line(f[1])) and "main" in a.line(f[1]), f"the lower one's title is hidden: {a.line(f[1])}")
+    for x, by in ((a.w // 2, -3), (a.w // 2 - 4, 2)):
+        a.drag((x, f[1]), (x, f[1] + (1 if by > 0 else -1)), (x, f[1] + by))
+        g = a.frame("listing", 3)
+        same(g and g[:3], (f[0], f[1] + by, f[2]), "the line dragged")
+        yes(re.search(BUTTONS, a.line(g[1])), "its buttons are gone")
+        f = g
+    a.key("W", "z", "z", "esc")
+
+
 @check(keys=("enter",))
 def zoom_title_click_keeps_it(a):
     # zoom's name on the title line went back until the process window (redesign phase 2): the title line is the
@@ -1101,7 +1168,7 @@ def zoom_border_between_panes(a):
 @check(keys=("enter",))
 def zoom_details_dock_and_close(a):
     f = a.frame("details")
-    a.drag((f[0] + 5, f[1]), (f[0] + 2, f[1] - 2), (0, a.h // 2))
+    a.drag((f[0] + 5, f[1]), (f[0] + 2, f[1] - 2), (3, f[1] - 5))   # (the listing's edge band)
     g = a.frame("details")
     yes(g and g[0] == 0 and g[2] < a.w and a.frame("main"), f"not docked: {g}")
     a.click(*a.button("main", "close"))    # its parts close with their window (redesign phase 2): its ✕ (its name

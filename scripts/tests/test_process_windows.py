@@ -455,8 +455,8 @@ class DockedZoom(unittest.TestCase):
         self.assertTrue(w.max and w.panes == [wid])
         self.assertEqual((dash.front_window(), dash._rects[wid]), (wid, (0, 0, 160, 40)))
 
-    def test_z_and_enter_in_it_maximize_it_alone_and_esc_and_z_dock_it_back_the_same(self):
-        for way_in, way_back in (("z", "esc"), ("enter", "z"), ("z", "enter")):
+    def test_z_in_it_maximizes_it_alone_and_esc_and_z_dock_it_back_the_same(self):
+        for way_in, way_back in (("z", "esc"), ("z", "z")):
             with self.subTest(way_in=way_in, way_back=way_back):
                 dash = proc_dash()
                 wid, rects = docked_a1(dash)
@@ -587,13 +587,14 @@ class EntryPoints(unittest.TestCase):
         self.assertEqual((dash.sidebar, dash.front_proc(), dash.desk().win_of(wid).max), (True, wid, False))
         self.assertEqual(dash.desk().stand_in_for(dash.DOC), wid)
 
-    def test_process_zoom_in_the_menu_acts_as_z_in_the_window(self):
+    def test_process_zoom_in_the_menu_acts_as_enter_in_the_window(self):
         dash = proc_dash()
         dash.open_proc("b2"); draw(dash)
         zoom = next(i for menu in dash.menus() for i in d.menus.value(menu.items)
                     if not i.sep and i.submenu is None and i.key == "Enter" and "Zoom" in i.label)
         dash.menu_do(zoom.action)
-        self.assertEqual(dash.proc_windows(), [])                 # z there: back (it closes, zoom opened it)
+        wid = dash.proc_wid("b2")                                 # Enter there: the line's details come out
+        self.assertEqual((dash.proc_windows(), dash.part_window(f"{wid}/detail")), ([wid], f"{wid}/detail"))
 
     def test_the_keys_row_and_help_name_q_close_in_a_process_window(self):
         row = d.screen_keys("process", "symbols")

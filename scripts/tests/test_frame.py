@@ -412,7 +412,8 @@ class Panes(unittest.TestCase):
     def test_every_view_docks_beside_another_pane(self):
         dash = zoom_dash()
         draw(dash)
-        drag(dash, at(dash, zpart(dash, "detail"), 6), (159, dash._ws[0] + 5))
+        drag(dash, at(dash, zpart(dash, "detail"), 6), (157, dash._ws[0] + 10))   # (the listing's right edge band; the
+        #                                                                          frame's own edge undocks it there)
         self.assertEqual(dash._rects[zpart(dash, "detail")][1], 0)                      # beside the listing
         self.filled(dash)
 

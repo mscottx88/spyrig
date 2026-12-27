@@ -36,9 +36,10 @@ SCENES = [
     ("intro", "", 5.0, []),
     ("grid", "Every process in the session, live", 6.0, []),
     ("select", "Pick a box with Tab, the arrows or a click", 4.0, [(1.0, "next"), (1.8, "next"), (3.2, ("click", "e2e")), (4.4, ("click", "redis"))]),
-    ("zoom", "Zoom into one process", 10.0, [(0.8, "enter"), (3.0, "up"), (3.4, "up"), (3.8, "up"), (4.2, "up"),
+    ("zoom", "Zoom into one process", 13.5, [(0.8, "enter"), (3.0, "up"), (3.4, "up"), (3.8, "up"), (4.2, "up"),
                                              (4.8, ("world", "wide")), (5.0, "end"), (5.4, "next"), (6.0, "u"),
-                                             (6.8, "right"), (7.4, "right"), (8.6, "u"), (9.2, "prev")]),
+                                             (6.8, "right"), (7.4, "right"), (8.6, "u"), (9.2, "prev"),
+                                             (10.0, "enter"), (11.6, "esc"), (12.0, "up"), (12.6, "up")]),
     ("tree", "The process tree", 6.0, [(0.3, "esc"), (1.2, "v"), (3.0, "down"), (3.8, "down"), (4.8, "down")]),
     # a drill-in shows the process beside the tree, in the boxes' place; Esc brings the boxes back
     ("tree-drill", "A process beside the tree", 9.0, [(2.4, "enter"), (4.4, "up"), (4.8, "up"), (7.4, "esc")]),

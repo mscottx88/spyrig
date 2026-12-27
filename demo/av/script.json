@@ -6,7 +6,7 @@
     "intro": "This is spyrig: a live view of everything your Claude Code session is doing.",
     "grid": "Every agent, every command, every workflow run, and every monitor gets its own box. You see its latest steps, its model, its cost, and how full its context is.",
     "select": "Move between boxes with the arrow keys, the Tab key, or the mouse.",
-    "zoom": "Press Enter to zoom in on one process: it opens in a window of its own, filling the screen. | Its figures sit on top, every line it wrote is under them, and the one you select shows in full below. | Long lines wrap, or press U, and scroll them sideways.",
+    "zoom": "Press Enter to zoom in on one process: it opens in a window of its own, filling the screen. | Its figures sit on top, every line it wrote is under them, and the one you select shows in full below. | Long lines wrap, or press U, and scroll them sideways. | Press Enter on a line, and its details become a window of their own, | which follows the line you pick.",
     "tree": "Press V, and the whole session shows as a tree, docked beside the boxes. | Each agent sits under the session, with its own commands beneath it, | and each workflow run with its agents and their commands. | Tab goes round the tree and the boxes, in the order you see them.",
     "tree-drill": "Press Enter on a process in the tree, | and it opens right beside it, in place of the boxes. | Press Escape, | and the boxes come back.",
     "tree-window": "The tree is a window too. | Pull it out on its own, | minimize it, | bring it back, | and dock it beside the boxes again. | Or cascade every window at once, | and step back.",

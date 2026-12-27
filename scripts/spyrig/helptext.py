@@ -34,9 +34,13 @@ HELP = [
                     "(details focused: the output shown), Y the output path"),
               ("↑ ↓ / PgUp PgDn", "in a process window: move the line cursor a line or a page; the line's full text shows in "
                                   "the details"),
+              ("Enter", "in a process window (or a double-click on a line, or Process > Zoom): open the line, its details "
+                        "out in a window of their own that names the process and the line and follows the line cursor; z "
+                        "maximizes it, Esc goes back to the listing, q or ✕ closes it alone (Enter opens it there again), "
+                        "W z or W r docks it back"),
               ("Tab", "in a process window: the listing, then the details (↑↓ PgUp PgDn scroll them, Esc back), then the next "
-                     "window; the listing pulls out by its name into a window of its own while the details show, and "
-                     "closing it closes the process window (docked, the name there is the process's: it pulls the whole "
+                     "window; the listing or the details pull out by their name into a window of their own while the other shows; "
+                     "closing the listing closes the process window (docked, the name there is the process's: it pulls the whole "
                      "window out)"),
               ("Home / End", "in a process window: the oldest line / the newest (following new lines again); in the details "
                              "their top / bottom"),
@@ -100,9 +104,9 @@ HELP.insert(len(HELP) - 1, ("Panes", [
           + " (c cascades the windows, docked ones as one; C takes them apart first, so each cascades on its own; r goes "
             "back to the default layout, z to the one before)"
           + ", each on the window with the keys (the session's alone too), or on the part a click chose (a box, "
-            "the listing, info's details: x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a "
+            "the listing or details, info's details: x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a "
             "press on the window's title line); x on a window docked into a group maximizes or restores it there; d docks the window with the keys into the "
-            "previous one, u undocks the pane or window with the keys (a box, the listing, info's details too); Tab the next pane or window; the arrows move it "
+            "previous one, u undocks the pane or window with the keys (a box, the listing or details, info's details too); Tab the next pane or window; the arrows move it "
             "2 columns or a row a press (docked or maximized, it comes off first; a box: the session's window), each "
             "press its own undo (a floating dialog's too), "
             "Ctrl+arrows dock it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m "
@@ -124,7 +128,7 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
     ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its box comes forward; one shown beside the tree follows), a session, a box's name, a settings row, "
               "a waiting item, an info task, a history event; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
-    ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), switch, jump to it, change the setting; a pane's name maximizes or restores it "
+    ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), open a process window's line (its details), switch, jump to it, change the setting; a pane's name maximizes or restores it "
                      "(a box's too; alone in its window, the window); a window's title maximizes or restores it"),
     ("-  □  ✕", "on every window's title line: minimize, maximize, close; □ is ❐ while the window is maximized and "
                 "restores it (ASCII + and =; the session's has no ✕ of its own (while its one box is on its title line, the "
@@ -137,7 +141,7 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (a crossing both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
-             "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; a scroll bar's "
+             "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
     ("wheel", "moves a selection one row (settings, info's tasks, the lists, history, the process tree's rows); scrolls text (a box's lines, "
@@ -383,7 +387,7 @@ KEY_SCREENS = {
              ("", "Esc", "boxes"), ("", "f", "active"), *_TAIL],
     # a process window (redesign phase 2: zoom opens one, maximized): its listing; q closes it
     "process": [("", "?", "help"), ("", "Esc", "back"), ("", "@updown", "move"), ("key_cycle", "Tab", "details"),
-                ("", "/", "search"), ("key_zoom", "z", "zoom"), ("", "Home/End", "oldest/newest"), ("", "PgUp/PgDn", "page"),
+                ("", "/", "search"), ("", "@enter", "open"), ("key_zoom", "z", "zoom"), ("", "Home/End", "oldest/newest"), ("", "PgUp/PgDn", "page"),
                 ("key_settings", "o", "settings"), ("", "space", "pause"), ("key_theme", "t", "theme"), ("", "q", "close")],
     # its details focused (Tab): they scroll, / finds in them, Esc goes back to the lines, Tab on to the next window
     "process:detail": [("", "?", "help"), ("", "@updown", "scroll"), ("", "/", "find"), ("", "PgUp/PgDn", "page"),

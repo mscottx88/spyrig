@@ -94,8 +94,12 @@ class MenusMixin:
             return True
         if k == "z" and ov is not None:   # Process > Zoom on a dialog's row: what its Enter does (it opens the row)
             return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.screen_key(ov, "enter")
-        if k not in ("q", "Q") and (pw := self.front_proc()) is not None and (got := self.proc_key(pw, k)) is not None:
-            return got   # a process window has the keys: as its key does there (Process > Zoom: back; File > Quit quits)
+        if k not in ("q", "Q") and (pw := self.front_proc()) is not None:
+            if k == "z":   # Process > Zoom: the line opened (as Enter does; a kept find has Enter for its next match)
+                self.open_details(pw)
+                return True
+            if (got := self.proc_key(pw, k)) is not None:
+                return got   # a process window has the keys: as its key does there (File > Quit quits)
         return self.main_key(k)
 
     def menus(self) -> list:

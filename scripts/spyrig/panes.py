@@ -14,7 +14,7 @@ out exactly as in plain mode (the same weights, minimums and give-way order); `a
 stay in cells. joints() and glyph() say where the drawn lines meet and which glyph goes there.
 
 - A pane has a minimum size. When they do not all fit, panes give way: going from the last of the `panes` given (the
-  most important) to the first, each is kept if it and those kept so far fit; the rest are in Layout.hidden until
+  most important, but `keep` before it) to the first, each is kept if it and those kept so far fit; the rest are in Layout.hidden until
   there is room again (nothing stored changes). The most important one is always shown, however small the rect.
 - collapse: down to its title, 1 row in a column or a strip RAIL cells wide in a row. maximize: the only one drawn.
   close: not drawn until open(), which puts it back where it was. The last open pane is never closed, the last
@@ -156,6 +156,7 @@ class Grid:
             self.start_closed = set()
         self.order = list(reversed(self.panes))      # the tiles' order
         self.hints: dict[str, tuple] = {}            # an added pane -> (beside which, side)
+        self.keep: str | None = None                 # a pane that never gives way to the others (the one with the keys)
         self.area = (0, 0, 80, 24)
         self.reset(all=True)
 
@@ -279,7 +280,7 @@ class Grid:
         if not every or self._fits(root, every):
             return every
         kept: set = set()
-        for n in reversed([n for n in self.open_panes() if n in there]):
+        for n in sorted(reversed([n for n in self.open_panes() if n in there]), key=lambda n: n != self.keep):
             if not kept or self._fits(root, kept | {n}):
                 kept.add(n)
         return kept

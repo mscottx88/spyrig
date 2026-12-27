@@ -75,7 +75,8 @@ class DragMixin:
         desk, hit = self.desk(), ev.hit or {}
         owner = self.owner_of(qid)
         g = self.grid_of(owner) if owner is not None else None
-        if g is not None and qid in g.panes:                  # a part of a window with parts (the session's)
+        if g is not None and qid in g.panes and self.part_window(qid) != qid:   # a part at home in its window (one out of it
+            #                                              and docked somewhere is a member there: below)
             self.choose_part(owner)                           # (the window commands act on it: chosen_part)
             if back:
                 self._click = None
@@ -133,7 +134,7 @@ class DragMixin:
             self.flash(desk.command("x", w.on) or "")
             self.after_desk()
             return True
-        desk.press(*at)
+        desk.press(*at, name="name" in (ev.hit or {}))
         return True
 
     def doc_pull(self, x: int, y: int) -> bool:
@@ -203,11 +204,11 @@ class DragMixin:
         """Where a drop of the label held at (x, y) would put its part (plan 4.8), in this order: a frame edge (a part
         window docked there); its own window (re-docked: the pointer on a part's edge band, or the outer two columns or
         row; past the grid's edge within the window counts as on it); another window's edge band (docked into it);
-        else floating as a window of its own at the pointer. A process window's details only re-dock; its listing goes
-        anywhere a box goes while its details are beside it. Returns (hover, the rect to show)."""
+        else floating as a window of its own at the pointer. A process window's listing and its details go
+        anywhere a box goes while the other is beside them; alone there, a part only re-docks. Returns (hover, the rect to show)."""
         desk, p, owner = self.desk(), d["pane"], d["owner"]
         g_ = self.grid_of(owner)
-        zoom = owner != self.DOC and (self.proc_part(p) != "list" or g_ is None or len(g_.open_panes()) < 2)
+        zoom = owner != self.DOC and (g_ is None or len(g_.open_panes()) < 2)
         wid = f"{self.DOC}/{p}" if owner == self.DOC else p
         if not zoom and (z := desk.zone(x, y)) is not None:
             return ("edge", z), [0, 0, desk.W, desk.H] if z == "max" else desk.place(desk.edge(z, windows.Win([wid]))[0])
@@ -323,13 +324,13 @@ class DragMixin:
         """A part out of its window, as a window of its own (`<home>/<part>`): it leaves its grid (closed there, a box
         no longer tiled), then floats at `rect`, docks into the window the hover names, or snaps to a frame edge. A box
         of the session's window, the last one too (the session's window then says it has none: NO_BOX); a process
-        window's listing while its details are beside it (alone, it is the window: its title line moves it). One undo
+        window's listing or details while the other is beside it (alone, it is the window: its title line moves it). One undo
         step takes it all back (W z)."""
         desk = self.desk()
         home = self.owner_of(p)
         if home is None and self.proc_of(p) is None and p in self.order:
             home = self.DOC                       # (a box on another page of the session's window)
-        if home is None or (home != self.DOC and self.proc_part(p) != "list"):
+        if home is None:
             return False
         wid = f"{self.DOC}/{p}" if home == self.DOC else p
         parts = self.__dict__.setdefault("_parts", {})
@@ -343,8 +344,8 @@ class DragMixin:
             parts[wid] = "grid" if home == self.DOC else home   # (the layout it was torn off: the boxes', or its window's)
             self.__dict__.setdefault("_part_rects", {})[wid] = tuple(rect)
             if home != self.DOC:
-                g.close(p)                        # (its window keeps its details)
-                self._procs[home]["z"]["focus"] = "list"
+                g.close(p)                        # (its window keeps the other part)
+                self._procs[home]["z"]["focus"] = self.proc_part(p)
             w = desk.add(wid, rect)
             if hover[0] == "dock":
                 desk.dock(wid, *hover[1:])
@@ -376,16 +377,22 @@ class DragMixin:
     def close_part(self, wid: str, home: bool = False) -> None:
         """A part window closed: a box's keeps its place (`_part_shut` {box: where its window floats by default}; the
         Desk keeps the rest, as for any window not there now), and the window list or View opens it there again
-        (part_back); Reset brings it home. `home`: W r's reset, which lays every part out at home again (the Desk's
+        (part_back); Reset brings it home. A process window's details closed do the same, and a line opened brings them
+        back there; its listing closed closes the process window. `home`: W r's reset, which lays every part out at home again (the Desk's
         windows are reset with it, and an undo of it brings this window back)."""
         p, parts = self.part_of(wid), self.__dict__.get("_parts") or {}
         torn = parts.pop(wid, None) is not None
         rect = self.__dict__.get("_part_rects", {}).pop(wid, None)
         (self.__dict__.get("_parked") or set()).discard(wid)
-        if (pw := self.proc_of(wid)) is not None and pw != wid:   # a process window's listing
+        if (pw := self.proc_of(wid)) is not None and pw != wid:   # a process window's listing or details
             if home:
                 if (g := self.grid_of(pw)) is not None and wid in g.closed:
-                    g.open(wid)                   # (W r: back in its window, over its details)
+                    g.open(wid)                   # (W r: back in its window)
+                return
+            if self.proc_part(wid) == "detail":   # only them: the process window stays, its listing alone
+                self.__dict__.setdefault("_part_shut", {})[wid] = tuple(rect or self.proc_rect())
+                self._procs[pw]["z"]["focus"] = "list"
+                self.panes_changed(owner=pw)
                 return
             self.close_proc(pw)                   # closing the listing closes its process window
             return
@@ -402,21 +409,22 @@ class DragMixin:
         return tuple(dict(self.__dict__.get(k) or {}) for k in ("_parts", "_part_rects", "_part_shut"))
 
     def part_back(self, p: str) -> str | None:
-        """A box closed while in a window of its own, open again in that window, where it was. Its window's id, None: it
-        was closed at home."""
-        rect = (self.__dict__.get("_part_shut") or {}).pop(p, None)
-        if rect is None or p not in self.shut():
+        """A box (or a process window's details) closed while in a window of its own, open again in that window, where it
+        was. Its window's id, None: it was closed at home."""
+        rect, pw = (self.__dict__.get("_part_shut") or {}).pop(p, None), self.proc_of(p)
+        if rect is None or (pw is None and p not in self.shut()):
             return None
-        wid = f"{self.DOC}/{p}"
-        del self.shut()[p]
-        self.__dict__.setdefault("_parts", {})[wid] = "grid"
+        wid = f"{self.DOC}/{p}" if pw is None else p
+        if pw is None:
+            del self.shut()[p]
+        self.__dict__.setdefault("_parts", {})[wid] = pw or "grid"
         self.__dict__.setdefault("_part_rects", {})[wid] = rect
         return wid
 
     def part_place_gone(self, p: str) -> None:
         """A box closed or torn off at home: the place its window had before is forgotten."""
         if (self.__dict__.get("_part_shut") or {}).pop(p, None) is not None:
-            self.desk().forget(f"{self.DOC}/{p}")
+            self.desk().forget(f"{self.DOC}/{p}" if self.proc_of(p) is None else p)
 
     def doc_cancel(self) -> bool:
         """Esc: a line or a label being dragged goes back where it was (nothing moved for a label until its drop)."""

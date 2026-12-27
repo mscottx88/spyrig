@@ -56,10 +56,12 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     them. `hosts`: panes that host any group they are in (the session's window). `groups` {host: panes.Grid of its
     members, the host's included} and, after arrange(), `member_rects` {member: rect} (the hosts' too)."""
 
-    def __init__(self, fixed=(), transient=(), dialogs=(), on_change=None, keep=(), hosts=(), closes=None, home=None):
+    def __init__(self, fixed=(), transient=(), dialogs=(), on_change=None, keep=(), hosts=(), closes=None, home=None,
+                 over=None):
         self.dialogs = frozenset(dialogs)
         self.closes = closes   # (pane) -> whether a `keep` window has an X all the same (its caller says what it closes)
         self.home = home       # (pane) -> the dialog a member is a part of (it opens docked into it), else None
+        self.over = over       # (pane) -> the pane whose window it stays over (raised, that one takes it along), else None
         self.fixed = FIXED | frozenset(fixed)
         self.transient = transient if callable(transient) else frozenset(transient)
         self._transient, self._kept, self._hosts = _test(transient), _test(keep), _test(hosts)
@@ -381,9 +383,38 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
             return "tab" if len(w.tabs) > 1 and self.tab_at(w, x) is not None else "move"
         return ("B" if y == t + hh - 1 else "") + side or "in"
 
+    def drawn(self) -> list[Win]:
+        """The windows in the order they are drawn, back to front: `view`'s, but a placed window over the one placed above
+        it, whichever is in front, so the line they share shows the lower one's title and buttons. It is moved past the
+        windows between them that it does not touch (else the upper one is); neither can be: as in `view`."""
+        lined = [w for w in self.view if not w.max and (w.dock or w.flows)]
+        if len(lined) < 2:
+            return self.view
+        out, mine = list(self.view), {id(w) for w in lined}
+        under = [(a, b) for a in lined for b in lined if a.base[1] + a.base[3] == b.base[1] and a.rect[3] > a.base[3]
+                 and a.base[0] < b.base[0] + b.base[2] and b.base[0] < a.base[0] + a.base[2]]
+
+        def clear(w, between):
+            x, y, ww, hh = w.rect
+            return not any(id(v) not in mine and v.rect[0] < x + ww and x < v.rect[0] + v.rect[2]
+                           and v.rect[1] < y + hh and y < v.rect[1] + v.rect[3] for v in between)
+        for _ in lined:                      # (a column of them: each pass settles one more)
+            was = list(out)
+            for a, b in under:
+                i, j = out.index(b), out.index(a)
+                if i > j:
+                    continue
+                if clear(b, out[i + 1:j]):
+                    out.insert(j, out.pop(i))
+                elif clear(a, out[i + 1:j]):
+                    out.insert(i, out.pop(j))
+            if out == was:
+                break
+        return out
+
     def hit(self, x: int, y: int) -> tuple[Win, str] | None:
         """The window drawn at a cell and its grip there."""
-        for w in reversed(self.view):
+        for w in reversed(self.drawn()):
             if g := self.grip(w, x, y):
                 return w, g
         return None
@@ -467,13 +498,15 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
     def raise_(self, what) -> None:
         """Bring a window (a Win or a pane id) to the front and make it the active one (a docked member: that member);
         an auto one stays behind the others, which its place keeps clear of. A floating dialog goes behind it too: the
-        window raised covers it, as any window covers another (window contract D2)."""
+        window raised covers it, as any window covers another (window contract D2); but the windows that stay over it
+        (`over`) come along, unless maximized: they would hide it."""
         w = what if isinstance(what, Win) else self.win_of(what)
         if w is None:
             return
         if w in self.wins:
             was = self.wins
-            self.wins = [v for v in was if v is not w] + [w]
+            on = [v for v in was if v is not w and not v.max and self.over(v.on) in (*w.panes, *w.docked)] if self.over else []
+            self.wins = [v for v in was if v is not w and v not in on] + [w, *on]
             self.dirty = self.dirty or (self.wins != was and not self.floating_dialog(w))
         self.active = what if isinstance(what, str) and what in w.docked else w.on
         self._touch()

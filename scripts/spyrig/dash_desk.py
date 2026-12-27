@@ -192,13 +192,19 @@ class DeskMixin:
         if desk is None:
             desk = self._desk = windows.Desk(dialogs=self.OVERLAYS, keep=(self.DOC,), hosts=(self.DOC,),
                                              transient=self.desk_transient, on_change=self.desk_changed,
-                                             closes=self.lone_box_x, home=self.part_home)
+                                             closes=self.lone_box_x, home=self.part_home,
+                                             over=self.stays_over)
             desk.slim = {self.DOC: self.BOX_MIN[0]}   # (in one column of boxes)
         return desk
 
     def part_home(self, wid) -> str | None:
         """The dialog a dialog is a part of (info's details: info), None: none."""
         return "info" if wid == self.DETAILS else None
+
+    def stays_over(self, wid) -> str | None:
+        """The window a window stays over: a process's details out of their process window, over that one, which would
+        hide them maximized while its cursor picks the line they show. None: none."""
+        return self.proc_of(wid) if self.proc_part(wid) == "detail" else None
 
     def lone_box(self, wid=None) -> str | None:
         """The session window's one box on its title line (its X closes that box: the session's never closes), None:
@@ -223,7 +229,9 @@ class DeskMixin:
     # ("undock by dragging the label away"): its part is closed in its grid meanwhile (`_parts` {window: the layout it
     # was torn off, "grid": the boxes', else the process window it is a part of}); closing the window sends a box home,
     # closed. A box of the session's window is `session/<box>`; a process window's listing is `<window>/list`, its own
-    # name (the part and the window it is pulled out into are one id), and closing it closes its process window.
+    # name (the part and the window it is pulled out into are one id), and closing it closes its process window; its
+    # details are `<window>/detail`, and closing them closes only them (`_part_shut`: opened again, they are where they
+    # were). One of the two at a time is out: the other stays in the process window.
     def part_of(self, wid) -> str | None:
         """The part a part window holds (None: not a part window)."""
         if isinstance(wid, str) and wid.startswith(self.DOC + "/"):
@@ -232,7 +240,8 @@ class DeskMixin:
         return wid if parts and wid in parts and self.proc_of(wid) not in (None, wid) else None
 
     def part_window(self, p: str) -> str | None:
-        """The part window a part is torn off into (a box of the session's window, a process window's listing), None:
+        """The part window a part is torn off into (a box of the session's window, a process window's listing or
+        details), None:
         it is home."""
         parts = self.__dict__.get("_parts") or {}
         if isinstance(p, str) and p.startswith(self.PROC):
@@ -243,7 +252,8 @@ class DeskMixin:
     def part_windows(self) -> list[str]:
         """The part windows drawn: a box's while its process is listed (not another session's), the deploys box's while
         there are deploys (torn off, it vanished until W r), not one in `_parked` (which nothing fills
-        since the tree's details went, redesign phase 3); a listing's while its process window is this session's."""
+        since the tree's details went, redesign phase 3); a listing's or details' while their process window is this
+        session's."""
         shown = set(getattr(self, "order", None) or ()) | ({"deploys"} if getattr(self, "deploys", None) else set())
         parked = self.__dict__.get("_parked") or ()
         mine = set(self.proc_windows()) if self.__dict__.get("_procs") else set()
@@ -272,6 +282,9 @@ class DeskMixin:
             if "info" in (w["on"], *w["members"], *w.get("panes", ())) and (self.__dict__.get("info") or {}).get("shut"):
                 # info's details closed: listed after info's window (info its own, docked into it or a tab of it), ✕
                 out.append({"panes": [self.DETAILS], "on": self.DETAILS, "state": "closed", "member": "info"})
+            for p in self.__dict__.get("_part_shut") or ():   # a process window's details closed in a window of their
+                if (pw := self.proc_of(p)) is not None and pw in (w["on"], *w["members"], *w.get("panes", ())):   # own: ✕
+                    out.append({"panes": [p], "on": p, "state": "closed", "member": pw})
         return out
 
     def window_list(self, width: int, desk: "windows.Desk") -> Text:
@@ -527,7 +540,7 @@ class DeskMixin:
 
     def undock_pane(self) -> str:
         """W u (plan 4.9): the pane with the keys, when it has a label (it is not on its window's title line), out as a
-        window of its own where it is (not a process window's: its parts stay); else the window with the keys, when it is
+        window of its own where it is (a process window's: the part chosen there); else the window with the keys, when it is
         docked into another, out at its place there; else nothing."""
         return self.undock(self.undock_target())
 
@@ -537,8 +550,9 @@ class DeskMixin:
         desk, rect, home = self.desk(), (self.__dict__.get("_rects") or {}).get(p), self.__dict__.get("_doc_home")
         if p in self.doc_panes() and not self.labelless(p) and rect is not None and home is not None:
             return "part"   # (a box alone on its page too: its label is on the session's title line)
-        if self.proc_part(p) == "list" and self.part_window(p) is None and not self.labelless(p) and rect is not None:
-            return "part"   # a process window's listing with its details beside it
+        if self.proc_part(p) is not None and self.part_window(p) is None and not self.labelless(p) and rect is not None \
+                and not self.proc_alone(self.proc_of(p)):
+            return "part"   # a process window's listing or details with the other beside it
         host = desk.host_of(p)
         if host is not None and not (p == host and desk.is_host(p)) and desk.member_rects.get(p) is not None:
             return "member"

@@ -29,7 +29,8 @@ agents fold into one box; every row is full: later rows take the extra boxes, so
 columns are 2 then 3; ↑↓ go to the most overlapping box; pages when it overflows), and the process tree, a window docked as a sidebar at the left of the session's window by default (v; every process, parent → child; --view tree starts with it on;
 it minimizes, closes, comes out into a window of its own by its label or W u, and docks back onto a window's side).
 Zoom (Enter or z) opens a process in a window of its own, maximized: one per process, several at once; Esc or z goes
-back, its ❐ makes it a normal window you move, dock and tile like any other, q closes it. With the process tree on
+back, its ❐ makes it a normal window you move, dock and tile like any other, q closes it. In it, Enter (or a double-click)
+on a line brings the line's details out as a window of their own, which follows the listing's cursor. With the process tree on
 screen it shows beside the tree instead, in the boxes' place (a click on another tree row, or ↑↓ there, shows that
 process; Esc brings the boxes back, z maximizes it and Esc puts it back beside the tree; the ✕ on the session window's
 title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
@@ -47,7 +48,7 @@ Gauges (main session and agent boxes): ctx = the last reply's context as a share
 auto-compacts, as its "N% until auto-compact" reads (warn ≥ 70 %, fail > 90 %); window from the status line or
 Claude Code's model table, auto-compact window from its settings (autoCompactWindow); out/in = tokens written/read
 over the whole transcript, cache = cache-hit rate.
-Keys: F10 menus · arrows/hjkl select · Enter zoom · Esc back · v process tree · Tab / Shift+Tab the next window or pane, round every window in view: the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details), then each other window (a process window's listing and details, info's tasks and details, each a stop; the lists go row to row first) · n/p page · f active only ·
+Keys: F10 menus · arrows/hjkl select · Enter zoom (in a process window: open the line) · Esc back · v process tree · Tab / Shift+Tab the next window or pane, round every window in view: the tree and the boxes as drawn (a process beside the tree: the tree, its listing, its details), then each other window (a process window's listing and details, info's tasks and details, each a stop; the lists go row to row first) · n/p page · f active only ·
 u wrap / unwrap the details (a process window's; saved as Wrap details) and the e viewer: unwrapped, ← → scroll them
 sideways and a bar along the bottom shows where ·
 t theme · o (or ,) settings · i info · Z screensaver · A about · R record · ? help · q quit (in a process window: close it). Groups fold (help's key groups, the
@@ -113,8 +114,8 @@ Drag the line between two to resize both (where lines cross, both ways); a doubl
 equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
 right that closes it (W w too; the last box as well: the session's window then says so), as has a window docked below
 a group's title line (info's details). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
-dock it there, or anywhere else to undock it as a window of its own (a process window's listing too, while its details show: closing
-it closes the process window; a frosted preview shows where; Esc takes it back); a double-click on it maximizes or
+dock it there, or anywhere else to undock it as a window of its own (a process window's listing or details too, while the other shows: closing
+the listing closes the process window, closing the details only them; a frosted preview shows where; Esc takes it back); a double-click on it maximizes or
 restores the pane (a box's too; alone in its window, the window). Ctrl+↓ collapses a
 pane to its name line or a strip, View > Panes closes it: a process's box is only hidden (its process goes
 on; the window list, View > Panes, W then r, or a question or permission prompt on it bring it back; one
@@ -140,26 +141,26 @@ a narrow window: at that edge of the frame, in a window of its own), ↑ maximiz
 that edge, or at that side of the window it is docked into. W window mode: its commands in the keys row (layouts,
 tile, columns, rows, cascade, cascade all, stack, unstack, minimize, maximize or restore, close, minimize all, undo,
 reset; c cascades docked windows as one, C takes them apart first; r goes back to the default layout), acting on
-the window with the keys, the session's alone too, or on the part a click chose (a box, the listing, info's details:
+the window with the keys, the session's alone too, or on the part a click chose (a box, the listing or details, info's details:
 x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a press on the window's title line), W x on a
 window docked into a group maximizing or restoring it there, windows docked together being one (one - □ ✕ in the group's corner:
 minimizing one minimizes them all; its ✕ and W w close the member with the keys, never the session's window, which
 has no ✕ of its own but while its one box is on its title line, the box's) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane),
-d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys (a process window's listing too, while its details show), Tab the
+d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys (a process window's listing or details too, while the other shows), Tab the
 next pane or window, the arrows move the window with the keys 2 columns or a row a press (docked or maximized, it comes
 off first; a box: the session's window), each press its own undo (a floating dialog's too); Ctrl+arrows dock it and
-Shift+arrows resize it; Esc, W or q leave. One undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,
+Shift+arrows resize it; Esc, W or q leave. The line two docked windows share resizes both; the lower one's name on it moves that one. One undo (W z) takes back the last change of the windows or the panes. The layout is saved (the boxes, the process tree's width and where it is,
 the split a process window opens with, wide and narrow apart), one for every session (never with --fresh or --once);
 the window layouts saved before the panes are not used. A dialog
 docked into the session's window or at an edge is saved too and opens there again at the next start (the viewer on its
-file, while it is there; not with --once); a floating one never is. A box pulled out and a process window are saved
+file, while it is there; not with --once); a floating one never is. A box pulled out, a process window and its details pulled out are saved
 where they are and open there again while their process is listed. A docked dialog closed opens again where it was;
 a floating one opens centered. W r maximizes each process window.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its box comes forward;
 while a process is shown beside the tree, a click shows that process), a session or a settings row, and a double-click does what Enter does
-(on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen), a key hint acts as its
+(on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen; on a line in a process window: its details, out), a key hint acts as its
 key, a window's - □ ✕ minimize, maximize (❐ restore while maximized) and close it (a process window's ❐ makes it a normal window); a button
 and a key hint act when let go, and dragged off or with Esc they do nothing. The
 wheel scrolls (a sideways wheel, or Shift+wheel, scrolls an unwrapped pane sideways). A scroll bar's thumb drags,

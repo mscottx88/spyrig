@@ -634,20 +634,23 @@ class TearOff(unittest.TestCase):
         draw(dash)
         self.assertIn("session/b2", dash._rects)
 
-    def test_zoom_parts_do_not_tear_off(self):
-        """[C21]: a process window's parts only re-dock inside it, even at the frame's edge (redesign phase 2: zoom is that
-        window now)."""
+    def test_a_process_windows_details_tear_off_as_a_box_does(self):
+        """Onto the listing's edge band they re-dock beside it; at the frame's edge they are a window there; in the middle
+        they float; and the part left alone in the window does not come out."""
         dash = zoom_dash()
         lines = draw(dash)
-        own = {dash.DOC: "auto", zoomed(dash): "max"}
-        lab = label_cell(dash, lines, zpart(dash, "detail"))
-        drag(dash, lab, (lab[0] + 10, lab[1]), (159, dash._ws[0] + 5))
-        self.assertEqual((dash.__dict__.get("_parts") or {}, windows_of(dash)), ({}, own))
-        self.assertEqual(dash._rects[zpart(dash, "detail")][1], 0)                       # beside the listing, docked inside
-        lines = draw(dash)
-        lab = label_cell(dash, lines, zpart(dash, "detail"))
-        drag(dash, lab, (lab[0] + 10, lab[1] + 3), (40, dash._ws[0] + 20))       # the middle: nothing
-        self.assertEqual((dash.__dict__.get("_parts") or {}, windows_of(dash)), ({}, own))
+        det, lst = zpart(dash, "detail"), zpart(dash, "list")
+        lab = label_cell(dash, lines, det)
+        drag(dash, lab, (lab[0] + 10, lab[1]), (157, dash._ws[0] + 10))
+        self.assertEqual(dash.__dict__.get("_parts") or {}, {})
+        self.assertEqual(dash._rects[det][1], 0)                                 # beside the listing, docked inside
+        for to, state in (((80, dash._ws[0] + 9), "float"), ((159, dash._ws[0] + 20), "dock")):
+            with self.subTest(to=to):
+                dash = zoom_dash()
+                lab = label_cell(dash, draw(dash), det)
+                drag(dash, lab, (lab[0] + 10, lab[1] + 3), to)
+                self.assertEqual((dash.part_window(det), dash.desk().win_of(det).state), (det, state))
+                self.assertFalse(dash.tear_off(lst, ("float",), [2, 2, 40, 10], dash.pane_undo(owner=zoomed(dash))))
 
     def test_a_refresh_or_a_resize_mid_tear_off_takes_it_back(self):
         dash = dash_in()
