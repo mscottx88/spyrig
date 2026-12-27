@@ -459,7 +459,7 @@ class MouseMixin:
     # what scroll_to changes
     BAR_STATE = {"tree": ("_tree_top", "sel"), "help": ("help_top", "help_at", "help_cur", "_help_free"),
                  "settings": ("top", "i", "head"), "info": ("top", "i", "head", "dback"), "waits": ("top", "i"),
-                 "picker": ("top", "i"), "overview": ("top", "i"), "timeline": ("top", "i", "held"), "viewer": ("top", "follow"),
+                 "picker": ("top", "i"), "overview": ("top", "i"), "layouts": ("top", "i"), "timeline": ("top", "i", "held"), "viewer": ("top", "follow"),
                  "zoom": ("top", "cursor", "follow", "dscroll"), "text": ("dscroll",), "htext": ("dx",), "hviewer": ("dx",)}
 
     def bar_state(self, pane: tuple) -> list[tuple]:
@@ -599,6 +599,11 @@ class MouseMixin:
             self.overview["i"] = arg
             if double:
                 return self.overview_key("enter")
+        elif ov == "layouts" and kind == "layout":   # a click selects a layout, a double-click uses it
+            self.layouts["i"] = arg
+            self.layouts.pop("sure", None)
+            if double:
+                return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.layouts_key("enter")
         elif ov == "timeline" and kind == "hist":   # a click selects an event, a double-click opens its process
             self.timeline_hold(arg)
             if double:                              # (docked, it stays open behind it: docked_key)

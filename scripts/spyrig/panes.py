@@ -347,14 +347,13 @@ class Grid:
         pane = self._at(lay.panes, x, y)
         if pane is None:
             return None
-        on = {s.axis: s for s in lay.splitters if inside(s.rect, x, y)}
-        if self.shared and len(on) == 1:     # an inner line ending on this one: a crossing drags both, as in plain mode
-            ends = [s for s in lay.splitters if s.axis not in on and _end(s, x, y) == (x, y)]
-            # at a cross of two lines, one from each side can end here (a 2 by 2 tile has a line above and one below):
-            # the one coming from above (or the left), as plain mode's crossing took it
-            for s in sorted(ends, key=lambda s: s.rect[1] + s.rect[3] != y if s.axis == "row" else s.rect[0] + s.rect[2] != x):
-                on.setdefault(s.axis, s)
-        return Hit(pane, tuple(on[a] for a in ("row", "col") if a in on), y == lay.panes[pane][1])
+        on = [s for s in lay.splitters if inside(s.rect, x, y)]
+        if self.shared and len(on) == 1:     # the inner lines ending on this one: a crossing drags them all, as in plain mode
+            # (at a cross one ends here from each side, a 2 by 2 has a line above and one below: both, so all four panes
+            # follow; the one from above, or the left, first)
+            ends = [s for s in lay.splitters if s.axis != on[0].axis and _end(s, x, y) == (x, y)]
+            on += sorted(ends, key=lambda s: s.rect[1] + s.rect[3] != y if s.axis == "row" else s.rect[0] + s.rect[2] != x)
+        return Hit(pane, tuple(sorted(on, key=lambda s: s.axis != "row")), y == lay.panes[pane][1])
 
     def _at(self, panes: dict, x: int, y: int) -> str | None:
         """The pane a cell belongs to."""
@@ -408,8 +407,11 @@ class Grid:
             if any((s.axis, s.path, s.i, s.j, s.before, s.after) not in there for s in splitters):
                 return False         # (other panes there by now)
             self._back(snap)
+            by = {"row": x - x0, "col": y - y0}
+            for s in splitters:              # (the two lines of a cross go as far as both can: it stays one)
+                by[s.axis] = self._room(s.path, s.i, s.j, by[s.axis])
             for s in splitters:
-                self._shift(s.path, s.i, s.j, x - x0 if s.axis == "row" else y - y0)
+                self._shift(s.path, s.i, s.j, by[s.axis])
             return self._layout().panes != lay.panes
         finally:
             self.area = now
@@ -455,13 +457,18 @@ class Grid:
             w, h = (cells[k], h) if node.axis == "row" else (w, cells[k])
             node = node.kids[k]
 
-    def _shift(self, path: tuple, i: int, j: int, by: int) -> bool:
-        """Child i of the split grows by `by` cells, child j gives them (or the other way round); True if any moved."""
+    def _room(self, path: tuple, i: int, j: int, by: int) -> int:
+        """How many of `by` cells child j of the split can give child i (or the other way round), neither under its minimum."""
         node, want = self._node(path), self._cells(path)
         vis = self._visible(self.tree())
         d = 0 if node.axis == "row" else 1
         low = {k: self._need(node.kids[k], vis)[d] for k in (i, j)}
-        by = max(low[i] - want[i], min(by, want[j] - low[j]))
+        return max(low[i] - want[i], min(by, want[j] - low[j]))
+
+    def _shift(self, path: tuple, i: int, j: int, by: int) -> bool:
+        """Child i of the split grows by `by` cells, child j gives them (or the other way round); True if any moved."""
+        want, vis = self._cells(path), self._visible(self.tree())
+        by = self._room(path, i, j, by)
         if not by:
             return False
         self.own()
@@ -894,6 +901,22 @@ class Grid:
             self.collapsed.discard(self.open_panes()[-1])
 
     # ---------- saving ----------
+    def put(self, panes: dict, data, rect: tuple) -> bool:
+        """These panes, {name: minimum}, laid out as `data` (to_json's) has them, in `rect`: whether none gives way."""
+        self.area = tuple(rect)
+        self.roots, self.gone, self.hints = {}, {}, {}
+        self._show({n: least(m) for n, m in panes.items()})
+        self.from_json(data)
+        return not self.layout(rect).hidden
+
+    def own_share(self, name: str) -> float:
+        """A pane's share of the split it is in (0.05 to 0.95; a half when it is alone or not there)."""
+        for n in walk(self.tree()):
+            mine = next((k for k in n.kids if k.name == name), None)
+            if mine is not None and (all_ := sum(k.w for k in n.kids)) > 0:
+                return max(0.05, min(0.95, mine.w / all_))
+        return 0.5
+
     def to_json(self) -> dict:
         def out(n: Node) -> dict:
             return {"pane": n.name, "w": weight(n.w)} if n.name is not None else {n.axis: [out(k) for k in n.kids], "w": weight(n.w)}

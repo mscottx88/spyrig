@@ -136,6 +136,12 @@ SCENES = [
     # (Messages: rise, the default)
     ("message", ["W", "w", "z", "esc"], "W w z",
      "What a key did rises from above the window list and fades: here W w closed the box with the keys and z took it back", 2.4),
+    # The window docked at the left (Esc: no offer to fill beside it), saved under a name, W r, then chosen again in the list (Default is its first row); undone for the next scenes
+    ("layout-save", ["W", "ctrl_left", "esc", "esc", "L", "s", *"review", "enter"], "L s",
+     "L: saved layouts. s keeps every window where it is, under a name you give it…", 3.0),
+    ("layout-reset", ["esc", "W", "r", "esc"], "W r", "…so move anything: W r goes back to the default layout…", 2.2),
+    ("layout-use", ["L", "down", "enter"], "L ↓ ⏎", "…and L, or Window > Saved layouts, puts yours back, in any session", 2.8),
+    ("layout-back", ["W", "z", "z", "z", "esc"], "W z", "W z undoes a switch, as it does any arrangement", 2.0),
     # A dialog is a window too: with help floating, W d
     # docks it into the session's window, one border and one title line; Esc leaves window mode, help keeping the keys.
     ("dock-help-open", ["?", "W"], "? W", "A dialog is a window too, with the same commands: cascade, stack, dock…", 2.8),

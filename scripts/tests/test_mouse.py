@@ -697,6 +697,9 @@ def opened(name, icons="emoji"):
         dash.wait_items = lambda now=None: [dict(tasks=dash.tasks, node=n, kind="question", mark="?", what=f"wait {n}",
                                                  where="here", since=time.time(), dim=False) for n in ("a1", "a2", "b2")]
         dash.key("w")
+    elif name == "layouts":
+        dash.layouts_saved = lambda: {f"layout {i}": {} for i in range(3)}
+        dash.key("L")
     elif name == "help":
         dash.key("?")
     elif name == "overview":
@@ -711,9 +714,10 @@ def opened(name, icons="emoji"):
     return dash
 
 
-OVERLAYS = ("settings", "info", "timeline", "waits", "help", "overview", "picker")
+OVERLAYS = ("settings", "info", "timeline", "waits", "help", "overview", "picker", "layouts")
 TITLES = {"settings": " settings ", "info": " info ", "timeline": " history ", "waits": " waiting on you",
-          "help": " help ", "overview": " live sessions", "picker": " sessions "}
+          "help": " help ", "overview": " live sessions", "picker": " sessions ",
+          "layouts": " saved layouts "}
 
 
 class Overlays(unittest.TestCase):
@@ -735,7 +739,7 @@ class Overlays(unittest.TestCase):
     def test_a_click_outside_keeps_it_open_and_only_focuses_the_window_clicked(self):
         """Window contract D2: a floating dialog is an ordinary window; a click on the window behind it gives that
         window the keys (a first click: nothing selected) and the dialog stays open."""
-        for name in ("settings", "info", "timeline", "waits", "picker"):
+        for name in ("settings", "info", "timeline", "waits", "picker", "layouts"):
             with self.subTest(overlay=name):
                 dash = opened(name)
                 lines = draw(dash, 160, 45)
@@ -751,7 +755,7 @@ class Overlays(unittest.TestCase):
         self.assertEqual(dash.overlay_name(), "help")
 
     def test_a_click_inside_does_not_close_it(self):
-        for name in ("settings", "info", "timeline", "waits", "overview", "picker"):
+        for name in ("settings", "info", "timeline", "waits", "overview", "picker", "layouts"):
             with self.subTest(overlay=name):
                 dash = opened(name)
                 lines = draw(dash, 160, 45)
@@ -1124,7 +1128,7 @@ class Docs(unittest.TestCase):
         for icons in d.ICON_SETS:
             dash = grid_dash(icons)
             from test_icons import _render
-            text = _render(dash.help_panel(), 160, 160)
+            text = _render(dash.help_panel(), 160, 240)   # (tall: all of it)
             self.assertIn("Shift+drag", text)
             if icons == "ascii":
                 self.assertNotIn("✕", text)

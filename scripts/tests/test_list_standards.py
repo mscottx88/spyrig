@@ -106,7 +106,7 @@ class NarrowColumns(Base):
 
 class PlainLists(Base):
     LISTS = (("picker", " sessions ", "session"), ("overview", " live sessions", "session"),
-             ("waits", " waiting on you", "item"))
+             ("waits", " waiting on you", "item"), ("layouts", " saved layouts ", "layout"))
 
     def test_q_and_Q_close_every_plain_list(self):
         """The session list closed on q but not on Q (the overview and the waiting list closed on both)."""
@@ -136,7 +136,9 @@ class PlainLists(Base):
         """The session list and the waiting list showed neither a count nor a scroll bar when they overflowed; the
         overview had a count but no bar."""
         setups = {"picker": lambda dash: None, "waits": lambda dash: (many_waits(dash), dash.key("w")),
-                  "overview": lambda dash: dash.overview.update(rows=dash.overview["rows"] * 10)}
+                  "overview": lambda dash: dash.overview.update(rows=dash.overview["rows"] * 10),
+                  "layouts": lambda dash: (setattr(dash, "layouts_saved", lambda: {f"layout {i}": {} for i in range(40)}),
+                                           dash.layouts_again())}
         for screen, title, _ in self.LISTS:
             with self.subTest(screen=screen):
                 dash = rc.frame_dash()
@@ -292,6 +294,7 @@ class Footers(Base):
     showed "Esc close · h-" (the hooks note after Esc), the session list dropped "Esc cancel", zoom's lines "Esc back"."""
     CASES = (("waits", " waiting on you", "Esc close"), ("picker", " sessions ", "Esc back"),
              ("overview", " live sessions", "Esc close"), ("history", " history ", "Esc close"),
+             ("layouts", " saved layouts ", "Esc close"),
              ("zoom", " Implement web", "Esc back"))
 
     def test_the_esc_hint_is_last_and_nothing_is_cut(self):

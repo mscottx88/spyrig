@@ -27,6 +27,9 @@ def many(dash, name):
     elif name == "waits":
         one = dash.wait_items()[0]
         dash.wait_items = lambda now=None: [dict(one, node=f"n{i}", what=f"wait {i}") for i in range(40)]
+    elif name == "layouts":
+        dash.layouts_saved = lambda: {f"layout {i}": {} for i in range(40)}
+        dash.layouts_again()
     elif name == "picker":
         one = dash.picker["rows"][0]
         dash.picker["rows"] = [dict(one, tasks=Path(f"/tmp/s{i}/tasks"), id=f"s{i}") for i in range(40)]
@@ -70,7 +73,8 @@ PANES = {("box", "b2"): (box_dash, (160, 45), lambda x: x.box_scroll("b2")),
          ("timeline",): (screen_dash("timeline"), (120, 40), lambda x: x.timeline["top"]),
          ("waits",): (screen_dash("waits"), (120, 24), lambda x: (x.waits["top"], x.waits["i"])),
          ("picker",): (screen_dash("picker"), (120, 24), lambda x: (x.picker["top"], x.picker["i"])),
-         ("overview",): (screen_dash("overview"), (120, 24), lambda x: (x.overview["top"], x.overview["i"]))}
+         ("overview",): (screen_dash("overview"), (120, 24), lambda x: (x.overview["top"], x.overview["i"])),
+         ("layouts",): (screen_dash("layouts"), (120, 24), lambda x: (x.layouts["top"], x.layouts["i"]))}
 
 
 def bar_cells(lines, pane):
@@ -205,7 +209,7 @@ class ScrollBars(unittest.TestCase):
                 self.assertEqual(dash._bars[pane][2], 0)
 
     def test_a_list_keeps_its_selection_in_view(self):
-        for pane, dash, frame, _state in self.each(panes=[("tree",), ("waits",), ("picker",), ("overview",), ("settings",), ("help",)]):
+        for pane, dash, frame, _state in self.each(panes=[("tree",), ("waits",), ("picker",), ("overview",), ("layouts",), ("settings",), ("help",)]):
             lines = frame()
             cells = bar_cells(lines, pane)
             down(dash, lines, cells[0][0], thumb(lines, pane)[0])

@@ -93,7 +93,7 @@ class KeysRow(unittest.TestCase):
         self.assertTrue(row("grid").endswith("q quit"))
         self.assertIn("v tree", row("grid")); self.assertIn("v hide", row("tree"))
         self.assertTrue(row("process").startswith("? help · Esc back · ↑↓ move"))
-        for overlay in ("settings", "info", "sessions", "overview", "timeline", "waits", "viewer"):   # q closes these (it does not quit), so Esc is the way out
+        for overlay in ("settings", "info", "sessions", "overview", "timeline", "waits", "viewer", "layouts"):   # q closes these (it does not quit), so Esc is the way out
             self.assertTrue(row(overlay).endswith("Esc back" if overlay == "sessions" else "Esc close"), overlay)
             self.assertNotIn("quit", row(overlay))   # the session list: Esc goes back to the session it opened on
         self.assertEqual(row("help"), "↑↓ move · Tab group · ←→ fold · space fold · -/= all · / search · PgUp/PgDn page · Esc close")

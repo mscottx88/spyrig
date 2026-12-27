@@ -54,8 +54,11 @@ class SearchMixin:
         None. The open overlay's search counts; on no overlay, a process window's."""
         ov = self.overlay_name()
         handlers = {"viewer": self.viewer_key, "waits": self.waits_key, "picker": self.picker_key,
-                    "timeline": self.timeline_key, "overview": self.overview_key, "settings": self.settings_key}
+                    "timeline": self.timeline_key, "overview": self.overview_key, "settings": self.settings_key,
+                    "layouts": self.layouts_key}
         if ov in handlers:
+            if ov == "layouts" and (self.layouts or {}).get("ask") is not None:   # (a name being typed)
+                return self.layouts_key
             s = (self.__dict__.get(ov) or {}).get("search")
             return handlers[ov] if s is not None and s.typing else None
         if ov == "help":
@@ -72,8 +75,10 @@ class SearchMixin:
         return None
 
     def end_search_typing(self) -> None:
-        """A click ends a search being typed (it stays, kept): the clicks act on the screen again."""
-        for st in (*(self.__dict__.get(n) for n in ("viewer", "waits", "picker", "timeline", "overview", "info", "settings",
+        """A click ends a search being typed (it stays, kept), or a layout's name (nothing is done): the clicks
+        act on the screen again."""
+        self.layouts_ask_end()
+        for st in (*(self.__dict__.get(n) for n in ("viewer", "waits", "picker", "timeline", "overview", "layouts", "info", "settings",
                                                      "help_state")),
                *(r["z"] for r in (self.__dict__.get("_procs") or {}).values())):
             for key in ("search", "find", "dfind"):

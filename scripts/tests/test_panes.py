@@ -603,23 +603,34 @@ class Shared(Check):
         self.assertTrue(g.equal(cross[0] + 5, cross[1] + 6))  # a double-click evens it, on the one line
         self.assertEqual(lay.panes["b"][2] - 1 + lay.panes["c"][2] - 1, 40)
 
-    def test_at_a_cross_of_four_panes_the_line_from_above_is_the_one_taken(self):
+    def test_at_a_cross_of_four_panes_the_lines_from_both_sides_are_taken(self):
         """A 2 by 2 tile: the line between the top two and the one between the bottom two both end at the cross. A press
-        there drags the long line and the one from above, as plain mode's crossing did (found by the 1.9 pty check
-        grid_drag_a_crossing: the line from below was taken)."""
+        there drags the long line and both of them, so all four panes follow; where one side is at its minimum both stop
+        there, and the cross stays one."""
         for axis, other in (("col", "row"), ("row", "col")):
             with self.subTest(long=axis):
                 g = grid({n: (5, 3) for n in "abcd"}, {"d": (0, {axis: [{other: ["a", "b"]}, {other: ["c", "d"]}]})}, shared=True)
                 lay = g.layout((0, 0, 41, 21))
                 (long,) = [s for s in lay.splitters if s.axis == axis]
                 short = sorted((s for s in lay.splitters if s.axis == other), key=lambda s: s.rect[:2])
-                first = short[0]
+                first, second = short
                 # (a "row" splitter is a vertical line between panes side by side, a "col" one a horizontal line)
                 cross = (first.rect[0], first.rect[1] + first.rect[3]) if other == "row" else (first.rect[0] + first.rect[2], first.rect[1])
                 self.assertIn(cross, [(x, y) for x in range(long.rect[0], long.rect[0] + long.rect[2])
                                       for y in range(long.rect[1], long.rect[1] + long.rect[3])])
-                self.assertEqual(g.hit(*cross).splitters, tuple(s for s in (long, first) if s.axis == "row") +
-                                 tuple(s for s in (long, first) if s.axis == "col"))
+                self.assertEqual(g.hit(*cross).splitters, (long, first, second) if axis == "row" else (first, second, long))
+                g.press(*cross); g.drag(cross[0] + 3, cross[1] + 2)
+                now = g.layout((0, 0, 41, 21))
+                self.assertEqual(now.panes["d"][:2], (cross[0] + 3, cross[1] + 2))
+                self.assertEqual(sum(cross[k] + (3, 2)[k] == r[k] for r in now.panes.values() for k in (0, 1)), 4)
+                g.cancel()
+                self.assertEqual(g.layout((0, 0, 41, 21)).panes, lay.panes)
+                g.panes["c"] = (lay.panes["c"][2] - 1, lay.panes["c"][3] - 1)     # (c can give one cell each way)
+                g.press(*cross); g.drag(cross[0] - 9, cross[1] - 9)
+                now = g.layout((0, 0, 41, 21)).panes
+                i = 1 if axis == "row" else 0                                    # across the short lines
+                self.assertEqual(now["b"][i], now["d"][i])
+                self.assertEqual(now["d"][i], cross[i] - 1)
 
     def test_the_windows_own_right_and_bottom_border_hit_the_pane_they_bound(self):
         g = grid({n: (5, 3) for n in "abc"}, {"d": (0, {"col": ["a", {"row": ["b", "c"]}]})}, shared=True)

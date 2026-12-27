@@ -159,6 +159,7 @@ class MenusMixin:
                 I("Dock l&eft", "Ctrl+←", lambda: self.take_key("ctrl_left")), I("Dock r&ight", "Ctrl+→", lambda: self.take_key("ctrl_right")),
                 I("Dock the window le&ft", "W Ctrl+←", lambda: self.flash(self.dock_the_window("left")), enabled=self.many),
                 I("Dock the window rig&ht", "W Ctrl+→", lambda: self.flash(self.dock_the_window("right")), enabled=self.many), SEP,
+                I("Sa&ved layouts", submenu=self.layout_items), I("Save the la&yout as…", action=self.layout_save_as), SEP,
                 I("Arran&ge panes", submenu=self.arrange_items), I("Restore &all", action=self.restore_all),
                 win("&Next pane", "Tab", "next"), SEP, *self.pane_items()]),
             menus.Menu("&Help", [main("&Keys", "?"), SEP, main("&About spyrig…", "A")]),

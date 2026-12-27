@@ -771,9 +771,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin):
         dialog floating now stays where it is, unless the step had it placed; one the step had floating, or that is
         closed since, is not brought back from it (a dialog undocked by an undo floats at its default place), but for
         the ones a move by the keys or a cascade of all took the step for (the step's fourth item: move, command C;
-        C's fifth: which member stood in for which)."""
+        C's fifth: which member stood in for which; a sixth: place_layout's)."""
         wins, closed, groups = snap[:3]
-        moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)}   # (open)
+        moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)   # (open)
+                 or (len(snap) > 5 and p in self.all)}               # (a layout chosen may have docked or stacked it)
         back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]

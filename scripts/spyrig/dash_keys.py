@@ -17,7 +17,7 @@ class KeysMixin:
     def screen_name(self) -> str:
         """Which screen the keys row is for (a KEY_SCREENS name): windows:many (window mode, whatever is on
         screen: the windows' commands act on the session's alone too), help, viewer, sessions, settings, info (info:details),
-        waits, timeline, overview, process (process:detail: a process window, its details focused; process:tree and
+        waits, timeline, overview, layouts, process (process:detail: a process window, its details focused; process:tree and
         process:tree:detail: one shown beside the tree, standing in for the boxes), part (a part window of its own), tree
         (the sidebar has the keys; tree:process: a process shown beside it), grid:tree (the boxes have them, the sidebar
         beside them) or grid."""
@@ -231,7 +231,7 @@ class KeysMixin:
     # tree is another window than the process's), a docked dialog) or the tree out on its own has them: v (the tree), f (active only), / (the filter, and Esc clearing it), the
     # arrows, Home / End and PgUp / PgDn (n / p, G, <: the selection across the boxes, their pages). In a part window, a
     # process window or a dialog of its own they do nothing (a process window's and a dialog's own keys go first:
-    # proc_key, screen_key). The app's keys act from any window: ? s i o , m H w W R Z ! a [ ] ` { } space r t T g e y u
+    # proc_key, screen_key). The app's keys act from any window: ? s i o , m H w L W R Z ! a [ ] ` { } space r t T g e y u
     # Tab and q (as documented: it quits only from the session's window). The menus are the app's too: View > Process
     # tree acts from any window.
     SESSION_KEYS = frozenset(("v", "f", "/", "esc", "up", "down", "left", "right", "home", "end", "pgup", "pgdn"))
@@ -246,7 +246,7 @@ class KeysMixin:
 
     # the keys that open each dialog, which close it too (and q)
     OPENERS = {"help": ("?",), "viewer": ("e",), "settings": ("o", ","), "info": ("i",), "waits": ("w",), "picker": ("s",),
-               "timeline": ("H",), "overview": ("m",)}
+               "timeline": ("H",), "overview": ("m",), "layouts": ("L",)}
 
     def docked_key(self, ov: str, k) -> bool:
         """A key for a docked dialog (plan 4.6 and 7: docked into a window or at a frame edge, also tiled or stacked):
@@ -266,7 +266,7 @@ class KeysMixin:
     # the dialogs whose Tab is their own until it would go round their end: their groups (the grouped lists), their
     # rows (the plain lists: list_step); every other dialog's Tab is the ring's (focus_step)
     GROUPED_TABS = {"help": "help_wraps", "settings": "settings_wraps", "info": "info_wraps"}
-    PLAIN_TABS = ("picker", "overview", "waits", "timeline")
+    PLAIN_TABS = ("picker", "overview", "waits", "timeline", "layouts")
 
     def tab_passes(self, ov: str, k: str) -> bool:
         """Whether Tab or Shift+Tab in dialog `ov` goes on to the next window (tab_ring) rather than within it."""
@@ -289,7 +289,8 @@ class KeysMixin:
         """A key for an open screen."""
         return {"help": self.help_key,   # its groups fold; it scrolls when taller than the screen; Esc, q or ? close it
                 "viewer": self.viewer_key, "settings": self.settings_key, "info": self.info_key, "waits": self.waits_key,
-                "picker": self.picker_key, "timeline": self.timeline_key, "overview": self.overview_key}[ov](k)
+                "picker": self.picker_key, "timeline": self.timeline_key, "overview": self.overview_key,
+                "layouts": self.layouts_key}[ov](k)
 
     def open_help(self) -> bool:
         self.open_dialog("help")
@@ -320,6 +321,8 @@ class KeysMixin:
             self.overview = {"i": None, "rows": [], "at": 0.0}
         elif name == "timeline":
             self.timeline = {"top": 0, "i": 0}
+        elif name == "layouts":
+            self.open_layouts()
         else:
             return False
         return True
@@ -398,6 +401,10 @@ class KeysMixin:
         if k == "w":
             self.open_dialog("waits")
             self.front("waits")
+            return True
+        if k == "L":   # the saved layouts
+            self.open_dialog("layouts")
+            self.front("layouts")
             return True
         if k == "Z":   # the screensaver now (z is zoom)
             return self.start_saver()

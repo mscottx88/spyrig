@@ -485,12 +485,14 @@ def grid_drag_a_crossing(a):
     m = a.frame(MAIN)
     x, y = m[0] + m[2] - 1, m[1] + m[3] - 1        # the crossing: the one cell four boxes share
     was = {n: a.frame(n) for n in (A1, A2, A3)}
+    same((was[A3][0], was[A3][1]), (x, y), "the fourth box starts at the crossing")
     yes(was[A1][0] == x and was[A2][1] == y and a.arms(x, y) == "NESW", f"not 2 by 2: {m} {was}")
     a.drag((x, y), (x + 2, y + 1), (x + 4, y + 2))
     n = {k: a.frame(k) for k in was}
     same(a.frame(MAIN), (m[0], m[1], m[2] + 4, m[3] + 2), "the box left of and above it")
     same((n[A1][0], n[A1][3]), (was[A1][0] + 4, was[A1][3] + 2), "the one right of it")
-    same(n[A2][1], was[A2][1] + 2, "the one below it")
+    same((n[A2][1], n[A2][2]), (was[A2][1] + 2, was[A2][2] + 4), "the one below it")
+    same(n[A3], (x + 4, y + 2, was[A3][2] - 4, was[A3][3] - 2), "the one across from it")
 
 
 @check()
@@ -1267,7 +1269,8 @@ def q_closes_a_process_window_only(a):
 
 # ---------- the dialogs ----------
 DIALOGS = {"settings": ("o", " settings "), "info": ("i", " info "), "sessions": ("s", " sessions "), "waits": ("w", " waiting on you"),
-           "history": ("H", " history "), "overview": ("m", " live sessions"), "help": ("?", " help "), "viewer": ("e", f"{'0' * 8}-")}
+           "history": ("H", " history "), "overview": ("m", " live sessions"), "help": ("?", " help "), "viewer": ("e", f"{'0' * 8}-"),
+           "layouts": ("L", " saved layouts ")}
 
 
 def opens(a, name):

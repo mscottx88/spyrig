@@ -36,7 +36,7 @@ class ProcessMixin:
     PROC_PARTS = ("list", "detail")
     PROC_KEEP = 24   # windows of sessions switched away from kept, at most (the oldest forgotten first)
     # the keys a process window leaves to the main view's own (the dialogs, the settings, the session's commands)
-    PROC_PASS = frozenset(("m", "H", "o", ",", "i", "s", "w", "Z", "!", "a", "u", "`", "[", "]", "{", "}", " ", "r",
+    PROC_PASS = frozenset(("m", "H", "L", "o", ",", "i", "s", "w", "Z", "!", "a", "u", "`", "[", "]", "{", "}", " ", "r",
                            "e", "y", "t", "T", "v", "g", "f"))
 
     def proc_wid(self, nid: str) -> str:

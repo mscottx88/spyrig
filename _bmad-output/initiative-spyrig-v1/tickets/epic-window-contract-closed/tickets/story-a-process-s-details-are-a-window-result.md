@@ -1,7 +1,7 @@
 ---
 title: "A process's details are a window"
 ticket: 6
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "2180aa84e536166c7f0fb49d467098bd40f93260"

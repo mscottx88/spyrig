@@ -35,6 +35,12 @@ class Verdicts(unittest.TestCase):
     """What fails the suite, on made-up results."""
     LOOK = cp.LOOKS[0]
 
+    def setUp(self):
+        """A gap to judge by: EXPECTED holds none while every cell passes."""
+        gap = unittest.mock.patch.dict(cp.EXPECTED, {("help", "C15", "mouse"): ("C15", "no saved layouts in the Window menu")})
+        gap.start()
+        self.addCleanup(gap.stop)
+
     def failure(self, cell):
         """A failure text for an expected cell, as its check would raise it."""
         return f"AssertionError: {cp.EXPECTED[cell][1]}: (0, 1)\n--- before ---\n\n--- after ---\n"

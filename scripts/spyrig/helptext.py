@@ -112,6 +112,10 @@ HELP.insert(len(HELP) - 1, ("Panes", [
             "Ctrl+arrows dock it, Shift+arrows resize it; Esc, W or q leave; windows docked together are one: m "
             "minimizes them all, w closes the member with the keys (never the session's window; on it, the box with "
             "the keys, the last one too: the session's window then says so)"),
+    ("L", "saved layouts: every window's place, size and state under a name, one list for every session: ⏎ (1–9, a "
+          "double-click) uses one, s saves the windows as they are, c copies, r renames, d deletes (d again: sure), / "
+          "searches; Default is built in, the layout W r gives. A window that is not there is skipped, one the layout does "
+          "not name stays as it is; W z takes a switch back; also in Window > Saved layouts and Save the layout as"),
     ("window list", "at the bottom: every pane, then after │ every other window (- collapsed or minimized, + maximized, ✕ "
                     "closed); a click shows it, on the one with the keys collapses or minimizes it, a double-click "
                     "maximizes or restores it; +N at its end counts those with no room: a click opens the Window menu on all "
@@ -279,6 +283,7 @@ KEY_HINTS = [("", "?", "help", False), ("key_settings", "o", "settings", False),
 KEY_HINTS.append(("", "e/y", "show/copy", False))
 KEY_HINTS.append(("", "R", "record", False))
 KEY_HINTS.append(("", "W", "windows", False))
+KEY_HINTS.append(("", "L", "layouts", False))
 
 
 def keys_line(icons: str = "symbols") -> str:
@@ -409,6 +414,9 @@ KEY_SCREENS = {
     # history (H): newest first, so Home is the newest event and End the oldest (Home / End are the top and bottom)
     "timeline": [("", "?", "help"), ("", "@updown", "move"), ("", "@enter", "open"), ("", "PgUp/PgDn", "page"), ("", "Home/End", "newest/oldest"),
                  ("", "/", "search"), ("", "Esc", "close")],
+    # the saved layouts (L); while a name is typed, or a delete is asked, its footer says what the keys do
+    "layouts": [("", "?", "help"), ("", "@updown", "move"), ("", "@enter", "use"), ("", "s", "save as"), ("", "c", "copy"),
+                ("", "r", "rename"), ("", "d", "delete"), ("", "/", "search"), ("", "1–9", "use"), ("", "Esc", "close")],
     "help": [("", "@updown", "move"), ("key_cycle", "Tab", "group"), ("", "@leftright", "fold"), ("", "space", "fold"),
              ("", "-/=", "all"), ("", "/", "search"), ("", "PgUp/PgDn", "page"), ("", "Esc", "close")],
     # e's viewer: the file scrolls here; E opens it in VS Code

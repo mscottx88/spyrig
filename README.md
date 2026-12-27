@@ -17,7 +17,7 @@ refreshing every few seconds, everything the session has running:
 - **a windowed screen**: one frame (title bar, menu bar with every command, workspace, window list, keys, status bar); the
   session fills it as one window with its own title line, split into panes (the boxes, with the process tree, a window of its own, docked as a sidebar at their left when you ask for it;
   a process window has its own listing and details) that share their lines; you resize them by those lines, move, dock or undock them by their names, collapse,
-  maximize or close them, with the mouse or Ctrl+arrows and `W`; dialogs dock like any window; your layout is saved;
+  maximize or close them, with the mouse or Ctrl+arrows and `W`; dialogs dock like any window; your layout is saved, and you can keep others under names (`L`);
 - a header with session totals and machine indicators (CPU, load, memory, disk, and the Windows C: drive under WSL), as
   numbers, percents or small bars (settings: System style);
 - **motion** (the Motion setting: full / reduced / off): spinners on running boxes (the Spinner style setting: the
@@ -142,6 +142,7 @@ goes group to group and past the last on to the next window, ← → Space fold 
 | `o` or `,` | settings, in sections (theme, process tree, sort, icons, gauges, refresh, attention signals, bell, and more); `/` searches them; Tab goes section to section, Space folds a section, `-`/`=` all (help, info and the process tree fold the same way) |
 | Ctrl+arrows | the pane with the keys: ← → dock it at that side (no room beside the others, in a narrow window: at that edge of the frame, in a window of its own), ↑ maximize or expand, ↓ restore or collapse; in a window of one pane (a dialog, a pane undocked) the window: ← → dock it at that edge, or at that side of the window it is docked into |
 | `W` | window mode: its commands show in the keys row (`a` layouts, `t` tile, `v` columns, `o` rows, `c` cascade (docked windows as one), `C` cascade all (taken apart first, each on its own), `s` stack, `e` unstack, `m` minimize, `x` maximize or restore, `w` close, `M` minimize all, `z` undo, `r` reset), each acting on the window with the keys, the session's window alone too (Window > Arrange panes tiles the panes), `d` docks the window with the keys into the one that had them before, `u` undocks the pane or window with the keys; Tab goes to the next pane or window; the arrows move the window with the keys 2 columns or a row a press (docked or maximized, it comes off first; a box: the session's window), window mode staying on, each press its own undo (a floating dialog's too); Ctrl+arrows dock it and Shift+arrows resize it; `w` on windows docked together closes the member with the keys, never the session's window (on it, the box with the keys, the last one too); one `z` takes back the last change of the windows or the panes; Esc, `W` or `q` leave |
+| `L` | saved layouts: every window's place, size and state under a name, one list for every session. Enter (or 1–9, or a double-click) uses one, `s` saves the windows as they are, `c` copies, `r` renames, `d` deletes (`d` again: sure), `/` searches. `Default` is built in: the layout `W` `r` gives. A window that is not there any more is skipped, an open one the layout does not name stays as it is, and `W` `z` takes a switch back. Also in Window > Saved layouts and Window > Save the layout as |
 | `t` | next theme |
 | `g` | move the token gauge (top, bottom, off) |
 | `}` / `{` | refresh faster / slower |
@@ -153,7 +154,7 @@ goes group to group and past the last on to the next window, ← → Space fold 
 | Home or `<` / `G` or End | first / last process |
 | `e` | show the selected box's whole transcript or log here, in a viewer that follows new lines (`w` or `u` wraps, ← → then scroll sideways; `/` finds text: Enter or `]` next, `[` previous; `E` inside opens it in VS Code with `code -g`) |
 | `H` | history: this session's events, newest first; ↑↓ or a click selects one, Enter or a double-click opens its process's window (or says that the process is no longer listed), PgUp/PgDn a page, Home the newest, End the oldest, `/` searches them, Esc or `H` closes |
-| `/` on a screen | search it: the session list, the overview `m`, history `H`, the waiting list `w`, settings, help, info and a process window's lines keep the rows with every word and mark the matched letters; `e`'s viewer, a process window's details and info's details find and light the text (a line holding every word; `match 3 of 17`). Enter keeps it, Esc clears, Esc again closes |
+| `/` on a screen | search it: the session list, the overview `m`, history `H`, the waiting list `w`, the saved layouts `L`, settings, help, info and a process window's lines keep the rows with every word and mark the matched letters; `e`'s viewer, a process window's details and info's details find and light the text (a line holding every word; `match 3 of 17`). Enter keeps it, Esc clears, Esc again closes |
 | `y` | copy the main session's resume command (`claude --resume <id>`), or the selected box's transcript or log path (through the terminal, OSC 52; under WSL also `clip.exe`) |
 
 Mouse (on by default; the Mouse setting turns it off, `--no-mouse` for one run): a click on a window without the keys (its scroll bar too) brings it to the front, nothing else (its title line's buttons, a drag of its title or border still act); in the window with the keys,
@@ -173,7 +174,7 @@ moves a selection one row in lists and scrolls text panes (over a box: its lines
 search and is ignored anywhere else. Motion is reported only while a button is held (a still or hovering mouse costs nothing), and reporting is turned off
 on every exit, Ctrl+C, a crash and Ctrl+Z.
 
-Settings are saved to `~/.claude/agent-dashboard/prefs.json` (`SPYRIG_PREFS` overrides the path).
+Settings are saved to `~/.claude/agent-dashboard/prefs.json` (`SPYRIG_PREFS` overrides the path), named layouts beside them in `prefs.layouts.json`.
 
 Claude also gets a `dashboard` skill from the plugin (`/spyrig:dashboard`), so you can ask it to "show the
 dashboard" and it will tell you what to run, or paste a text snapshot into the chat.

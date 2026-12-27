@@ -107,7 +107,7 @@ terminal got them, with its time, and everything the terminal sent: keys, text, 
 Playing (spyrig/play.py): --play FILE plays one back (plain or gzipped) with a status row; --play alone lists the saved ones.
 Space pause, ←→ skip 5 s, + - speed, Esc back, q quit; pauses over 2 s are shortened, the keys pressed show as captions.
 Refreshes every 5 s (--interval); keys redraw at once. Reads local files only (plus `gh` when --gh is given);
-writes only its saved settings (~/.claude/agent-dashboard/prefs.json) and the ETA history beside them
+writes only its saved settings (~/.claude/agent-dashboard/prefs.json), and beside them the saved layouts and the ETA history
 (eta-history.json: each command's last run durations), never with --fresh or --once, and the recordings you ask for.
 Panes: they always fill the session's window, with no gaps and none behind another, two neighbors sharing one line.
 Drag the line between two to resize both (where lines meet, of panes or windows, both ways); a double-click on it makes
@@ -156,6 +156,11 @@ docked into the session's window or at an edge is saved too and opens there agai
 file, while it is there; not with --once); a floating one never is. A box pulled out, a process window and its details pulled out are saved
 where they are and open there again while their process is listed. A docked dialog closed opens again where it was;
 a floating one opens centered. W r maximizes each process window.
+Saved layouts (L, or Window > Saved layouts): every window's place, size and state under a name, one list for every
+session, kept beside the settings (prefs.layouts.json; with --fresh this run's only). ⏎, 1-9 or a double-click uses one; s saves the
+windows as they are (Window > Save the layout as), c copies, r renames, d deletes (d again: sure), / searches. Default
+is built in: the layout W r gives. A window the layout has that is not there (its process ended) is skipped, one open
+that it does not name stays as it is; W z takes a switch back.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its box comes forward;
@@ -231,6 +236,7 @@ from spyrig.dash_tree import TreeMixin
 from spyrig.dash_sidebar import SidebarMixin
 from spyrig.dash_info import InfoMixin
 from spyrig.dash_process import ProcessMixin
+from spyrig.dash_layouts import LayoutsMixin
 from spyrig.dash_help import HelpMixin
 from spyrig.dash_settings import SettingsMixin
 from spyrig.dash_views import ViewsMixin
@@ -242,7 +248,7 @@ from spyrig.dash_keys import KeysMixin
 
 class Dashboard(SessionMixin, DataMixin, WorkflowsMixin, AttentionMixin, WaitsMixin, DeskMixin, PanesMixin, DragMixin,
                 ComposeMixin, MouseMixin, MotionMixin, FrameMixin, GaugesMixin, GridMixin, TreeMixin, SidebarMixin, InfoMixin,
-                ProcessMixin, HelpMixin, SettingsMixin, ViewsMixin, SearchMixin, ViewerMixin, MenusMixin, KeysMixin):
+                ProcessMixin, LayoutsMixin, HelpMixin, SettingsMixin, ViewsMixin, SearchMixin, ViewerMixin, MenusMixin, KeysMixin):
     """One session's dashboard: its methods and class attributes are the mixins' (spyrig/dash_*.py)."""
 
 

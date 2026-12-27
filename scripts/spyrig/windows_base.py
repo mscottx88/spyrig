@@ -30,7 +30,7 @@ COMMANDS = [("a", "layouts"), ("t", "tile"), ("v", "columns"), ("o", "rows"), ("
             ("s", "stack"), ("e", "unstack"), ("m", "minimize"), ("x", "maximize"), ("w", "close"), ("M", "minimize all"), ("z", "undo"),
             ("r", "reset")]
 FIXED = frozenset(("main", "tree", "deploys", "header",
-                   "help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview"))
+                   "help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview", "layouts"))
 
 
 def over(a, b) -> bool:

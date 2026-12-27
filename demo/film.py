@@ -67,6 +67,11 @@ SCENES = [
     ("windows", "Every box is a pane; the menus hold every command", 10.5,
      [(0.6, "W"), (1.6, "v"), (3.0, "z"), (3.6, "ctrl_left"), (4.6, "ctrl_up"), (5.4, "right"), (5.8, "right"), (6.2, "down"),
       (7.0, "z"), (7.2, "z"), (7.4, "z"), (7.6, "z"), (7.8, "z"), (8.1, "esc"), (8.6, "f10"), (9.4, "right"), (10.2, "esc")]),
+    # Docked at the left (Esc: no offer to fill beside it), saved as "review", W r, then chosen in the list; W z three times: as before the scene
+    ("layouts", "Your own layouts, under a name", 11.0,
+     [(0.4, "W"), (0.8, "ctrl_left"), (1.2, "esc"), (1.4, "esc"), (1.8, "L"), (2.4, "s"), (2.8, ("text", "review")), (4.2, "enter"), (4.8, "esc"),
+      (5.4, "W"), (5.8, "r"), (6.2, "esc"), (7.0, "L"), (7.6, "down"), (8.2, "enter"),
+      (9.8, "W"), (10.0, "z"), (10.2, "z"), (10.4, "z"), (10.7, "esc")]),
     # (Messages: rise, the default): W w closes the box with the keys, z takes it back
     ("messages", "What a key did rises and fades", 5.0, [(0.8, "W"), (1.6, "w"), (3.2, "z"), (4.0, "esc")]),
     ("help", "Help, on any screen", 4.5, [(0.6, "?"), (2.0, "next"), (3.0, "next")]),

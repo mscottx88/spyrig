@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pty_app import AGENTS, App, Disk, sid
+from pty_app import AGENTS, App, DOTS_H, Disk, sid
 from test_interactions import DIALOGS, frame_button, menu_title, same, yes
 
 A1, A2, A3 = AGENTS
@@ -29,7 +29,7 @@ CAPS = ("C1", "C1b", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11
 WAYS = {"C1": "mouse keys menu", "C1b": "mouse keys menu", "C2": "mouse keys", "C3": "mouse keys", "C4": "mouse keys menu",
         "C5": "mouse keys menu", "C6": "mouse keys menu", "C7": "mouse keys menu", "C8": "mouse keys menu",
         "C9": "mouse keys menu", "C10": "mouse keys menu", "C11": "mouse keys menu", "C12": "keys", "C13": "keys",
-        "C14": "keys menu", "C15": "mouse"}
+        "C14": "keys menu", "C15": "mouse keys menu"}
 SHIFT = {"left": "\x1b[1;2D", "right": "\x1b[1;2C", "up": "\x1b[1;2A", "down": "\x1b[1;2B"}
 OTHER = "waits"   # the second window a cell needs beside the session's window or a box: the waiting list (small, floating)
 
@@ -93,7 +93,7 @@ _DIALOG = {  # DIALOGS' name: (window state id, the contract's name, window list
     "help": ("help", "help", "help"), "settings": ("settings", "settings", "settings"), "info": ("info", "info", "info"),
     "waits": ("waits", "waiting list", "waiting"), "sessions": ("picker", "sessions", "sessions"),
     "overview": ("overview", "live sessions", "overview"), "history": ("timeline", "history", "history"),
-    "viewer": ("viewer", "transcript viewer", "file")}
+    "viewer": ("viewer", "transcript viewer", "file"), "layouts": ("layouts", "saved layouts", "layouts")}
 KINDS = [Kind("session window", "session", SESSION_TITLE, MAIN, "session"),
          Kind("box", A1, A1, A1, "pane", bring=select_a1, lines=True),
          Kind("box pulled out", f"session/{A1}", A1, A1, "window", bring=pull_out_a1, lines=True),
@@ -267,22 +267,38 @@ def drop(a, at):
     was = [[a.cell(x, y) for x in range(a.w)] for y in range(a.h)]
 
     def menu(x, y):   # (App.box ends a box at the first line going right on its left side: a menu's separator)
-        if not set("ES") <= set(a.arms(x, y)):
+        if not set("ES") <= set(a.arms(x, y)) or a.cell(x + 1, y) == DOTS_H:   # (dotted: the offer to fill, ASCII)
             return None
         x2 = next((k for k in range(x + 1, a.w) if a.cell(k, y) == " " or {"S", "W"} <= set(a.arms(k, y))), a.w)
         if x2 == a.w or a.cell(x2, y) == " ":
             return None
+        end = None   # (its last row with a line across: where a window's lines go on under both its corners, its end)
         for y2 in range(y + 1, a.h):   # to the row that ends on both sides, and goes on down on one at the most (a
             left, right = a.arms(x, y2), a.arms(x2, y2)   # menu under it, ASCII: its line meets the corner)
             if not left or not right:
-                return None
-            if "E" in left and "W" in right and not ("S" in left and "S" in right):
-                return x, y, x2 - x + 1, y2 - y + 1
-        return None
+                break
+            if "E" in left and "W" in right:
+                end = x, y, x2 - x + 1, y2 - y + 1
+                if not ("S" in left and "S" in right):
+                    break
+        return end
     a.click(*at)
-    new = lambda x, y: a.cell(x, y) != was[y][x]   # (its corner may be a + already there: a separator's end, ASCII)
-    got = [b for y in range(2, a.h - 1) for x in range(a.w - 1) if (new(x, y) or new(x + 1, y) or new(x, y + 1))
-           and (b := menu(x, y))]
+    # (its corner, and the first cells beside it, may look as before: a separator's end, or a list's - under its line, ASCII)
+    new = lambda x, y: a.cell(x, y) != was[y][x]
+    # (not a window beside the menu whose line ends at it: nothing in it changed; a menu's part between separators: smaller)
+    def changed(b):
+        return sum(new(x, y) for y in range(b[1], b[1] + b[3]) for x in range(b[0], b[0] + b[2])) / (b[2] * b[3])
+
+    def opened():
+        return [b for y in range(2, a.h - 1) for x in range(a.w - 1)
+                if (new(x, y + 1) or any(new(k, y) for k in range(x, min(a.w, x + 8)))) and (b := menu(x, y))
+                and changed(b) > .05]
+    got = opened()
+    for _ in range(5):   # (a frame already under way when the click came ends the wait for it early: the next one has it)
+        if got:
+            break
+        a.pump(.2)
+        got = opened()
     yes(got, "no menu opened")
     return max(got, key=lambda b: b[2] * b[3])
 
@@ -293,7 +309,8 @@ def menu_item(a, what, last=False, box=None):
     than the screen is scrolled to it by its ▼ border, as a user would."""
     bx, by, bw, bh = box or (0, 2, a.w, a.h - 2)
     more = r"(?:…|\.)"
-    label = "|".join([re.escape(what)] + [re.escape(what[:n].rstrip()) + " ?" + more for n in range(len(what) - 1, 5, -1)])
+    whole = re.escape(what).replace("…", r"(?:…|\.+)")   # (ASCII writes … as dots)
+    label = "|".join([whole] + [re.escape(what[:n].rstrip()) + " ?" + more for n in range(len(what) - 1, 5, -1)])
 
     def look():
         found = []
@@ -492,6 +509,7 @@ ROWS = {
     "info's details": ("build line", "info's details did not open the task's window"),
     "history": ("agent started", "history did not open the row's process"),
     "settings": ("Wrap details", "the setting did not change"),
+    "saved layouts": ("Default", "the saved layouts did not close on the choice"),
 }
 
 
@@ -513,7 +531,7 @@ def chosen(c, st, was, picked):
     if k.label == "sessions":
         n = re.search(r"\b(\d{8})\b", picked)
         return not c.shown(st) and bool(n) and bool(a.find(f"prompt of session {int(n.group(1))}", 0, 3))
-    if k.label == "live sessions":
+    if k.label in ("live sessions", "saved layouts"):
         return not c.shown(st) and st["front"] == ""
     if k.label == "waiting list":
         return not c.shown(st) and st["keys"] == "main"
@@ -1003,10 +1021,94 @@ def c14(c, way):
     same(((c.entry() or {}).get("state"), c.rect()), moved, "the reset was not undone")
 
 
-def c15(c, way):
+def placed(st) -> list:
+    """Every window and pane with its state, its place and the window it is docked into, but the list of saved layouts,
+    which no layout holds. (Sorted: which is in front is test_layouts' to judge.)"""
+    return sorted(str((e.get("pane") or e["on"], e["state"], e.get("rect"), e.get("member"), e.get("panes")))
+                  for e in st["windows"] + st["panes"] + st.get("parts", []) if "layouts" not in (e.get("pane"), e.get("on")))
+
+
+def from_menu(c, way, what):
+    """Window > Saved layouts > what: by the mouse, or by the menus' keys (V opens the submenu, C its last item)."""
+    if way == "keys":
+        c.a.key("alt_w", "v", "c")
+    else:
+        win_menu(c.a, "Saved layouts", what)
+
+
+def layouts_list(c, way) -> dict:
+    """The list window opened from the Window menu: {name: a cell on its row}."""
     a = c.a
-    a.click(*menu_title(a, "Window"))
-    yes(re.search(r"Save (the )?layout|Saved layouts", a.text()), "no saved layouts in the Window menu (C15, built in E03)")
+    from_menu(c, way, "Copy, rename or delete…")
+    st = c.st()
+    r = c.rect(st, "layouts")
+    yes(r, "the saved layouts did not open from the Window menu")
+    x, y, w, h = c.screen(r, st)
+    out = {}
+    for row in range(y + 1, y + h - 1):
+        m = re.match(r"[│|║┃]?\s*\d+\s+(?:[^\w\s]\s+)?(\w+)", a.line(row)[x:x + w])
+        if m:
+            out[m.group(1)] = (x + 1 + m.start(1), row)
+    return out
+
+
+def switch(c, way, name):
+    """A layout chosen: a double-click on its row, Enter on it, or its item in the Window menu."""
+    a = c.a
+    if way == "menu":
+        return win_menu(a, "Saved layouts", name)
+    rows = layouts_list(c, way)
+    yes(name in rows, f"{name} is not in the list of saved layouts: {list(rows)}")
+    if way == "mouse":
+        a.double(*rows[name])
+    else:
+        a.key("home", *["down"] * list(rows).index(name), "enter")
+    yes(c.rect(wid="layouts") is None, "the saved layouts did not close on the choice")
+
+
+def c15(c, way):
+    """The windows saved under a name, W r, then that layout chosen: every window and pane is where it was saved. Then
+    renamed, copied and deleted, Default listed beside it all along; and Default chosen gives what W r gives."""
+    a, k = c.a, c.k
+    if k.wid == "layouts":   # (no layout holds the list itself: judged on the session's window, moved behind it)
+        a.key("esc", "W", "ctrl_left", "esc")
+        if "a layouts" in a.line(a.h - 2):
+            a.key("esc")
+    else:
+        change(c)
+    want = placed(c.st())
+    if way == "keys":
+        a.key("alt_w", "y")
+    else:
+        win_menu(a, "Save the layout as…")
+    a.key(*"review", "enter", "esc")
+    same(placed(c.st()), want, "saving the layout moved a window")
+    c.mark()
+    a.key("W", "r", "esc")
+    default = placed(c.st())
+    yes(default != want, "W r left every window where it was")
+    switch(c, way, "review")
+    same(placed(c.st()), want, "the layout chosen did not put every window back")
+    switch(c, way, "Default")
+    same(placed(c.st()), default, "Default is not what W r gives")
+    same(list(layouts_list(c, way)), ["Default", "review"], "the layouts listed")
+    a.key("end", "r", *["\x7f"] * 6, *"mine", "enter")
+    a.key("esc")
+    same(list(layouts_list(c, way)), ["Default", "mine"], "after a rename")
+    a.key("end", "c", *["\x7f"] * 12, *"other", "enter")
+    a.key("esc")
+    same(sorted(layouts_list(c, way)), ["Default", "mine", "other"], "after a copy")
+    a.key("esc")
+    a.key("W", "r", "esc")
+    switch(c, way, "other")
+    same(placed(c.st()), want, "the copy lost the arrangement")
+    names = list(layouts_list(c, way))
+    a.key("end", "d", "d", "esc")
+    same(list(layouts_list(c, way)), names[:-1], "after a delete")
+    a.key("esc")
+    a.key("W", "r", "esc")
+    switch(c, way, names[1])
+    same(placed(c.st()), want, "the other layout lost its arrangement with the delete")
 
 
 CHECKS = {"C1": c1, "C1b": c1b, "C2": c2, "C3": c3, "C4": c4, "C5": c5, "C6": c6, "C7": c7, "C8": c8, "C9": c9,
@@ -1015,7 +1117,7 @@ CHECKS = {"C1": c1, "C1b": c1b, "C2": c2, "C3": c3, "C4": c4, "C5": c5, "C6": c6
 def table(text) -> dict:
     """{cell: (gap, reason)} from lines of "kind/capability/way", the gap's id and the reason, two spaces apart."""
     out = {}
-    for line in text.strip().splitlines():
+    for line in text.strip().splitlines():   # (none in an empty table)
         cell, gap, why = re.split(r"\s{2,}", line.strip(), 2)
         out[tuple(cell.split("/"))] = (gap, why)
     return out
@@ -1028,37 +1130,17 @@ def reason(text) -> str:
     return re.sub(r"\d+", "#", first.split(": ", 1)[0]).strip()
 
 
-# The cells that fail at this build, each with the gap that keeps it red (contract section 5, a departure of section 4,
-# or the capability) and the reason it fails: the suite stays green while they fail for that reason, and fails when
-# one fails another way, skips, or passes (take it out then), as when any other cell fails. At 160x45, the look the
-# suite runs (mono and terminal judge alike there).
-EXPECTED = table("""
-    session window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    box/C15/mouse                   C15   no saved layouts in the Window menu (C#, built in E#)
-    box pulled out/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    process tree/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    process window/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-    settings/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    info/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    sessions/C15/mouse              C15   no saved layouts in the Window menu (C#, built in E#)
-    waiting list/C15/mouse          C15   no saved layouts in the Window menu (C#, built in E#)
-    history/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
-    live sessions/C15/mouse         C15   no saved layouts in the Window menu (C#, built in E#)
-    help/C15/mouse                  C15   no saved layouts in the Window menu (C#, built in E#)
-    transcript viewer/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
-    listing/C15/mouse               C15   no saved layouts in the Window menu (C#, built in E#)
-    box alone on its page/C15/mouse  C15   no saved layouts in the Window menu (C#, built in E#)
-    process's details/C15/mouse     C15   no saved layouts in the Window menu (C#, built in E#)
-    info's task list/C15/mouse      C15   no saved layouts in the Window menu (C#, built in E#)
-    info's details/C15/mouse        C15   no saved layouts in the Window menu (C#, built in E#)
-""")
+# The cells that fail at this build: none. A gap left open is a line here, "kind/capability/way  gap  reason", with the gap
+# that keeps it red (contract section 5, a departure of section 4, or the capability) and the reason it fails: the suite
+# stays green while it fails for that reason, and fails when one fails another way, skips, or passes (take it out then),
+# as when any other cell fails. At 160x45, the look the suite runs (mono and terminal judge alike there).
+EXPECTED = table("")
 
 # At 78x24 and 46 columns (SPYRIG_CONTRACT=all), the cells that fail there and not at 160x45, or fail another way: none.
 # A cell with no physical room at a size is the owner's to decide, not one to list here. OFF_SMALL: EXPECTED's cells
-# that do not fail there (they skip: the tree is hidden under 47 columns).
+# that do not fail there (the process tree's skip: it is hidden under 47 columns).
 SMALL = {78: {}, 46: {}}
-OFF_SMALL = {78: set(),
-             46: {("process tree", "C15", "mouse")}}
+OFF_SMALL = {78: set(), 46: set()}
 
 
 def expected(look) -> dict:

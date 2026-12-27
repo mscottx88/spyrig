@@ -59,7 +59,7 @@ class PanesMixin:
     # not. The lead writes it, as every setting (never with --fresh or --once); at the next start
     # the saved windows open where they were, after the first frame's layout, and the session's window keeps the
     # keys. --once loads the settings but opens none of them.
-    REOPEN = ("help", "settings", "info", "waits", "timeline", "overview", "picker")   # dialogs that open with no context
+    REOPEN = ("help", "settings", "info", "waits", "timeline", "overview", "picker", "layouts")   # dialogs that open with no context
 
     def group_record(self) -> dict | None:
         """What a.windows["group"] holds now (None: no dialog docked, the session's window as it opens): the docked
@@ -350,22 +350,37 @@ class PanesMixin:
         key = (tuple(ids), W, H, self.__dict__.get("_grid_rev", 0))   # the size: paging does not move with the window
         if key != self.__dict__.get("_pages_key"):
             self.per_page, at = [], 0
+            put = self.__dict__.pop("_layout_pages", None)   # a layout chosen: each page as it has it
             while at < len(ids):
                 k, rest = len(self.per_page), {i: self.BOX_MIN for i in ids[at:]}
                 if k == len(grids):
                     grids.append(panes.Grid({ids[at]: self.BOX_MIN}, {"all": (0, panes.TILE)}, columns=cols, shared=True))
-                    if k == 0 and (saved := self.saved_panes("grid").get("panes")):
+                    if k == 0 and put is None and (saved := self.saved_panes("grid").get("panes")):
                         grids[0].tile(rest, rect)
                         grids[0].from_json(saved)
                 grids[k].columns = cols
-                n = max(1, grids[k].tile(rest, rect))
+                n = self.page_put(grids[k], put[k] if k < len(put) else None, rest, rect) if put is not None else 0
+                n = n or max(1, grids[k].tile(rest, rect))
                 self.per_page.append(ids[at:at + n])
                 at += n
             self._pages_key = key
+            if put is not None:
+                self.save_panes()
         at = "deploys" if self.__dict__.get("_deploys_on") else self.sel
         self.page = next((k for k, pg in enumerate(self.per_page) if at in pg), min(getattr(self, "page", 0), len(self.per_page) - 1))
         self.cols = cols
         return grids[self.page]
+
+    def page_put(self, g: "panes.Grid", js: dict | None, rest: dict, rect: tuple) -> int:
+        """A page of boxes as a layout has it (None: tiled, as nobody moved it), of the boxes `rest` still to place: how
+        many it takes. 0: other boxes than it had, or no room for them here, so the page takes what fits."""
+        had = {n for n in js["panes"] if isinstance(n, str) and n in rest} if js and isinstance(js.get("panes"), list) else set()
+        first = dict(list(rest.items())[:len(had)])
+        if had and set(first) == had and g.put(first, js, rect):
+            return len(had)
+        g.tile(rest, rect)
+        g.from_json(js)
+        return 0
 
     def pane_state(self, p: str) -> str:
         """Of a pane of the view: closed, min (collapsed), max or auto."""
@@ -443,6 +458,9 @@ class PanesMixin:
         desk, did = self.desk(), False
         while kinds and not did:   # (a step its list no longer has, past either list's length, is skipped)
             kind = kinds.pop()
+            if kind == "both" and self.__dict__.get("_pane_undos") and len(step := self._pane_undos[-1]) > 4:
+                back = [*step[4][0], *([self.TREE] if len(step) > 6 and step[6]["tree"] else [])]
+                desk.all = [*desk.all, *(w for w in back if w not in desk.all)]   # (there again, before their places are)
             if kind in ("desk", "both") and desk.undo:
                 desk.command("z")
                 did = True
@@ -472,6 +490,8 @@ class PanesMixin:
         g = pages[page] if page < len(pages) else None
         if g is not None:
             g.from_json(data)
+        if len(both) > 2:                     # a layout chosen: what it opened, the tree, every page
+            self.layout_back(both[2])
         self.panes_changed()
 
     def panes_changed(self, before: tuple | None = None, owner: str | None = None) -> None:

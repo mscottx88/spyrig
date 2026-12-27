@@ -120,7 +120,7 @@ class SessionMixin:
     # press, the recorder (one screen, one recording). The animator's focus, idle clock, screensaver and frame-time
     # safety net are too (motion_fx.Shared). Only the Dashboard that takes the keys changes these: key() copies them.
     APP_STATE = ("help", "help_state", "help_top", "help_cur", "help_at", "_help_fold", "settings", "_set_fold", "picker",
-                 "_help_free", "overview", "recorder", "rec_mark", "paused", "held", "winmode")
+                 "_help_free", "overview", "layouts", "recorder", "rec_mark", "paused", "held", "winmode")
 
     def share_app(self) -> None:
         for m in self.together():

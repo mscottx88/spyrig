@@ -150,6 +150,11 @@ def _saver(dash):
         an.saver.step(160, 45, Clock.now - 2 + i / 15)
 
 
+def _layouts(dash, names=("review", "two columns", "logs on the right")):
+    dash.layouts_saved = lambda: {n: {} for n in names}
+    dash.key("L")
+
+
 def _settings(i):
     def go(dash):
         dash.key("o")
@@ -172,6 +177,7 @@ SCREENS = {
     "picker": (lambda dash, i, t: _picker(dash, i, t), " sessions ", "pick"),
     "overview": (lambda dash, i, t: _overview(dash), " live sessions", "ov"),
     "history": (lambda dash, i, t: _timeline(dash), " history ", None),
+    "layouts": (lambda dash, i, t: _layouts(dash), " saved layouts ", "layout"),
     "filter": (lambda dash, i, t: _filter(dash), None, None),
     "toast": (lambda dash, i, t: dash.__dict__.update(toasts=[(Clock.now - 1, f"{dash.ic('done')} test:all done", False),
                                                              (Clock.now, f"{dash.ic('failed')} build failed", True)]), None, None),

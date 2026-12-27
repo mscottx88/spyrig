@@ -369,6 +369,70 @@ class EveryLayout(unittest.TestCase):
         self.assertLess(order.index(ids[0]), order.index(ids[1]))             # the line: the lower one's
         self.assertLess(order.index(ids[1]), order.index(ids[2]))             # and the floating one still over it
 
+    def four(self, columns, keys, inner=False):
+        """Four windows two by two in one frame, or (`inner`) four boxes of the session's window; the window with the keys."""
+        dash = proc_dash()
+        dash.sidebar = not inner
+        draw(dash, self.W, self.H)
+        desk, pane = dash.desk(), lambda n: {"pane": n, "w": 1.0}
+        long, short = ("row", "col") if columns else ("col", "row")   # (side by side, each one over the other; or across)
+
+        def split(g, name, *pairs):
+            tree = {long: [{short: [pane(n) for n in two], "w": 1.0} for two in pairs], "w": 1.0}
+            g.from_json({**g.to_json(), "trees": {name: tree}})
+        if inner:
+            for nid in list(dash.order)[4:]:
+                dash.close_pane(nid)
+            dash.focus_pane(dash.order[keys])
+            split(dash.doc_grid(), "all", dash.order[:2], dash.order[2:4])
+            draw(dash, self.W, self.H)
+            return dash, lambda: {n: tuple(dash._rects[n]) for n in dash.order[:4]}
+        for nid in [n for n in dash.order if n not in ("main", "b2")]:
+            dash.close_pane(nid)
+        dash.focus_pane("main"); draw(dash, self.W, self.H)
+        for k in ("W", "u", "esc"):
+            dash.key(k)
+        draw(dash, self.W, self.H)
+        box = dash.part_window("main")
+        dash.focus_pane("tree"); dash.key("o"); draw(dash, self.W, self.H)
+        s = "session"
+        for n in ("settings", box):
+            self.assertTrue(desk.dock(n, s, s, "right"), n)
+        split(desk.groups[s], "g", *([("tree", "settings"), (s, box)] if columns else [("tree", s), ("settings", box)]))
+        dash.after_desk()
+        dash.focus_pane({"box": box}.get(keys, keys))
+        draw(dash, self.W, self.H)
+        return dash, lambda: {n: tuple(desk.member_rects[n]) for n in ("tree", "settings", s, box)}
+
+    def test_a_cross_inside_one_frame_moves_all_four_both_ways(self):
+        """Four windows docked together two by two, and four boxes of one window: the lines from both sides of the long
+        one follow the pointer with it, whichever window has the keys; Esc and one undo put all of it back."""
+        cases = [(c, k, False) for c in (True, False) for k in ("tree", "settings", "session", "box")]
+        for columns, keys, inner in [*cases, *((False, k, True) for k in range(4))]:   # (boxes both ways: test_panes)
+            for by, end in (((6, 3), "undo"), ((-6, -3), "esc"), ((4, -2), "undo")):
+                with self.subTest(columns=columns, keys=keys, boxes=inner, by=by, end=end):
+                    dash, rects = self.four(columns, keys, inner)
+                    was, top = rects(), dash._ws[0]
+                    x, y = max(r[0] for r in was.values()), max(r[1] for r in was.values())
+                    self.assertEqual(sorted((r[0] == x, r[1] == y) for r in was.values()),
+                                     [(False, False), (False, True), (True, False), (True, True)], was)
+                    down(dash, draw(dash, self.W, self.H), x, y + top)
+                    for part in (1, 2):
+                        release(dash, x + by[0] * part // 2, y + top + by[1] * part // 2, kind="drag")
+                    draw(dash, self.W, self.H)
+                    want = {n: (l + by[0] * (l == x), t + by[1] * (t == y), w + by[0] * (1 if l != x else -1),
+                                h + by[1] * (1 if t != y else -1)) for n, (l, t, w, h) in was.items()}
+                    self.assertEqual(rects(), want)
+                    if end == "esc":
+                        dash.key("esc")
+                    else:
+                        release(dash, x + by[0], y + top + by[1])
+                        draw(dash, self.W, self.H)
+                        self.assertEqual(rects(), want)
+                        dash.key("W"); dash.key("z"); dash.key("esc")
+                    draw(dash, self.W, self.H)
+                    self.assertEqual(rects(), was)
+
     def test_let_go_it_stays_and_one_undo_takes_it_back(self):
         dash = proc_dash()
         ids = kinds(dash)[:2]
@@ -414,6 +478,9 @@ class Narrow(EveryLayout):
 
     def test_all_along_the_line_between_two_halves(self):
         self.skipTest("at one size")
+
+    def test_a_cross_inside_one_frame_moves_all_four_both_ways(self):
+        self.skipTest("a window is at its least height here: the lines from the two sides do not meet")
 
     test_let_go_it_stays_and_one_undo_takes_it_back = test_all_along_the_line_between_two_halves
     test_the_name_still_moves_the_window_and_a_double_click_maximizes_it = test_all_along_the_line_between_two_halves

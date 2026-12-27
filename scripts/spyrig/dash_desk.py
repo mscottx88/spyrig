@@ -26,9 +26,9 @@ class DeskMixin:
     # info["shut"]), docked at info's bottom when they open (details_place): a part of info, as a process window's
     # details are of it. Their keys and mouse are info's (overlay_name: info, its "focus" on its details).
     DETAILS = "info:details"
-    OVERLAYS = ("help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview", DETAILS)
+    OVERLAYS = ("help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview", "layouts", DETAILS)
     PANE_NAMES = {"help": "help", "viewer": "file", "settings": "settings", "info": "info", "waits": "waiting", "picker": "sessions",
-                  "timeline": "history", "overview": "overview", "tree": "Process tree", "deploys": "deploys",
+                  "timeline": "history", "overview": "overview", "layouts": "layouts", "tree": "Process tree", "deploys": "deploys",
                   "grid:none": "no box", DETAILS: "details"}
     NO_BOX = "grid:none"   # the grid's page when every box it would show is in a window of its own (a filter on)
     LABEL_CELLS = 22   # a tab's or the window list's longest name
@@ -455,10 +455,9 @@ class DeskMixin:
             self.flash(desk.command("M"))
             self.after_desk()
         elif k in ("r", "z"):
-            with self.one_undo():             # (r: the windows and the panes, one step)
-                if k == "r":
-                    desk.command("r")
-                    self.procs_home()
+            if k == "r":                      # (the windows and the panes, one step; the Default layout)
+                self.reset_layout()
+            else:
                 self.flash(self.arrange_panes(k))
         elif k == "w":                        # the window with the keys closes; the session's never does: its box with
             me = self.front_child()           # the keys closes (the window list marks it closed; it brings it back)

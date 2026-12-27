@@ -151,6 +151,8 @@ class ComposeMixin:
             w, h = max(20, W - 4), max(6, H - 2)
         elif name == "settings":
             w, h = self.settings_size(H, W - 4)
+        elif name == "layouts":
+            w, h = self.layouts_size(H, W)
         else:
             w, h = min(W - 4, 124), max(6, H - 2)
             if name == "waits":
@@ -169,6 +171,8 @@ class ComposeMixin:
             return self.picker_panel(h, w)
         if name == "overview":
             return self.overview_panel(h, fresh, w)
+        if name == "layouts":
+            return self.layouts_panel(w, h, fresh)
         return {"help": self.help_panel, "info": self.info_panel, "timeline": self.timeline_panel, "waits": self.waits_panel,
                 self.DETAILS: self.details_panel}[name](w, h)
 
@@ -216,8 +220,9 @@ class ComposeMixin:
         """The session's window (its boxes, and the process tree docked into it when it is open) and the dialogs over it,
         in a workspace of W x H cells."""
         saved = self.open_saved_group(ns) if "_group_loaded" not in self.__dict__ else None   # (the first frame)
-        desk, open_ = self.desk(), self.open_overlays()
         self.reopen_waiting(ns)
+        lay = self.layout_open(ns) if "_layout_next" in self.__dict__ else None   # (a layout chosen: its windows opened)
+        desk, open_ = self.desk(), self.open_overlays()
         floats = {n: self.overlay_place(n, W, H) for n in open_}
         if self.__dict__.get("_parts"):
             self.grid_boxes(ns)   # this frame's boxes first: a box torn off from a session switched away from is not drawn
@@ -233,6 +238,10 @@ class ComposeMixin:
         desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if saved is not None and self.dock_saved_group(saved):   # the dialogs saved docked, where they were
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
+        if lay is not None:   # the layout chosen: every window where it has it
+            for put in (self.layout_place, self.layout_keys):
+                put(lay)
+                desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if tree and self.tree_place():   # then the tree, placed by nobody: docked at the left of it all
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if tree and self.tree_joined():   # docked back at the session's left since the last frame: the sidebar's shape
