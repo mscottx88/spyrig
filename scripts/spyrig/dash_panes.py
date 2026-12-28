@@ -45,6 +45,8 @@ class PanesMixin:
         data = {**({"panes": js} if g.moved() else {}), **({"closed": shut} if shut else {})}
         saved = getattr(a, "windows", None)
         saved = a.windows = saved if isinstance(saved, dict) else {}
+        if wid is not None and self.__dict__.get("_desk") is not None:
+            self.desk().dirty = True             # (its own split is saved too: save_group, at the next frame)
         if saved.get(key) != data and (data or key in saved):
             a.windows = {**saved, key: data}
             self.together()[0].write_prefs()
@@ -68,8 +70,8 @@ class PanesMixin:
         windows, each where it is."""
         desk, out = self.desk(), {}
         w = desk.win_of(self.DOC)
-        beside = desk.stands.get(self.DOC, ())   # (the tree docked in it, processes beside the tree: as alone)
-        alone = w is not None and not [m for m in w.members if m != self.TREE and m not in beside and m in desk.panes]
+        # (the tree docked in it, process windows and their parts: as alone)
+        alone = w is not None and not [m for m in w.members if m != self.TREE and self.proc_of(m) is None and m in desk.panes]
         if w is not None and w.panes == [self.DOC] and alone and (st := self.place_record(self.DOC)):
             out["session"] = st
         open_ = self.open_overlays()
@@ -93,6 +95,9 @@ class PanesMixin:
             out["parts"] = parts
         procs = {wid: st for wid in self.proc_windows() if (st := self.place_record(wid, True))} \
             if self.__dict__.get("_procs") else {}
+        for wid, st in procs.items():             # (maximized by zoom from beside the tree: Esc puts it back there)
+            if self.proc_zoomed(wid):
+                st["beside"] = True
         if procs:
             out["procs"] = procs
         return out or None
@@ -130,11 +135,13 @@ class PanesMixin:
         side = saved.get("sidebar") if side is None else side
         where = self.tree_where() if self.__dict__.get("sidebar") else saved.get("treewin")   # (closed: as it was)
         where = saved.get("treewin") if self.same_place(where, saved.get("treewin")) else where
-        if saved.get("group") == rec and saved.get("sidebar", {}) == (side or {}) and saved.get("treewin") == where:
+        beside = self.beside_saved(saved.get("beside"))
+        if saved.get("group") == rec and saved.get("sidebar", {}) == (side or {}) and saved.get("treewin") == where \
+                and saved.get("beside", {}) == beside:
             return
-        a.windows = {**{k: v for k, v in saved.items() if k not in ("group", "sidebar", "treewin")},
+        a.windows = {**{k: v for k, v in saved.items() if k not in ("group", "sidebar", "treewin", "beside")},
                      **({"group": rec} if rec else {}), **({"sidebar": side} if side or "sidebar" in saved else {}),
-                     **({"treewin": where} if where else {})}
+                     **({"treewin": where} if where else {}), **({"beside": beside} if beside else {})}
         self.write_prefs()
 
     def tree_record(self) -> dict | None:
@@ -230,11 +237,13 @@ class PanesMixin:
             if isinstance(st, dict) and nid in ns and self.proc_wid(nid) == wid and self.proc_of(wid) is None:
                 if self.open_proc(nid, place="max" if st.get("max") else None) == wid:
                     out[wid] = st
+                    if st.get("beside") is True and st.get("max"):
+                        self.proc_from_beside(wid)
         if procs:
             self.sel = sel   # (opening one selects its process: the selection stays as it was)
         for p, st in (parts.items() if isinstance(parts, dict) else ()):   # a listing or details pulled out
             pw = self.proc_of(p) if isinstance(p, str) and p.startswith(self.PROC) else None
-            g = self.grid_of(pw) if pw is not None and pw in out and p != pw else None
+            g = self.grid_of(pw) if pw is not None and p != pw else None
             if isinstance(st, dict) and g is not None and self.proc_out(pw) is None:
                 g.open(p)                                     # (closed in the split saved from another process window)
                 if not g.close(p):

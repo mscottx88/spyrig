@@ -256,6 +256,7 @@ class ComposeMixin:
     def workspace(self, ns: dict[str, Node], W: int, H: int, fresh: bool = False) -> "Workspace":
         """The session's window (its boxes, and the process tree docked into it when it is open) and the dialogs over it,
         in a workspace of W x H cells."""
+        beside = self.beside_open(ns)   # (a session's first frame: its process windows beside the tree)
         saved = self.open_saved_group(ns) if "_group_loaded" not in self.__dict__ else None   # (the first frame)
         self.reopen_waiting(ns)
         lay = self.layout_open(ns) if "_layout_next" in self.__dict__ else None   # (a layout chosen: its windows opened)
@@ -275,6 +276,10 @@ class ComposeMixin:
         desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if saved is not None and self.dock_saved_group(saved):   # the dialogs saved docked, where they were
             desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
+        if beside is not None and lay is None and tree and self.tree_place():   # (the tree first: they are beside it)
+            desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
+        if beside is not None and self.beside_place(beside):
+            desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
         if lay is not None:   # the layout chosen: every window where it has it
             for put in (self.layout_place, self.layout_keys):
                 put(lay)
@@ -290,8 +295,8 @@ class ComposeMixin:
         # (the session's window alone stays where it was put, as any window does dropped the rule
         # that sent it back to filling the workspace, plan 4.10; W r and reset bring it back)
         # the docked dialogs saved when they changed: a change the Desk remembered (dirty), or a dialog, a box's window
-        # or a process window opened or closed; never in the middle of a drag (its drop is the change)
-        now = (open_, parts, procs)
+        # or a process window opened or closed, or those beside the tree (Desk.stands_now); never in the middle of a drag (its drop is the change)
+        now = (open_, parts, procs, desk.stands_now(self.DOC) if procs else None)
         if (desk.dirty or now != self.__dict__.get("_group_open")) and desk.drag is None and desk._gdrag is None \
                 and not self.__dict__.get("doc_drag"):
             desk.dirty, self._group_open = False, now

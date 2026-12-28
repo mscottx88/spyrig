@@ -82,7 +82,7 @@ SCENES = [
     ("tree-drill", ["prev", "enter"], "⏎",
      "⏎ in the tree (or a click on a row, or a double-click on a line in a box) opens that process beside the tree, in the boxes' place", 3.0),
     ("tree-drill-tab", ["next"], "Tab", "Tab goes round the tree, the listing and the details", 2.2),
-    ("tree-drill-more", ["next", "down", "enter"], "Tab ↓ ⏎", "Back in the tree, another one opens next to it: as many as you like, side by side (then as tabs)", 2.8),
+    ("tree-drill-more", ["next", "down", "enter"], "Tab ↓ ⏎", "Back in the tree, another one opens next to it, side by side (then as tabs); a restart brings them back", 2.8),
     ("tree-drill-esc", ["esc"], "Esc", "Esc gives the keys to the tree and closes nothing; ↑↓ there bring an open one forward", 2.6),
     ("tree-drill-back", ["esc", "q", "esc", "q"], "Esc q Esc q", "q closes the one with the keys; the last one closed, the boxes are back, the tree as wide as it was", 2.6),
     # docked, it shares its group's - □ ✕ and minimizes with it

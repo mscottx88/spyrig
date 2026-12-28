@@ -183,8 +183,9 @@ class Extras(Base):
     def test_a_file_written_now_has_the_keys_the_version_before_reads(self):
         """Downgrade: the same four keys as 9248fe6 wrote and reads, so going back loses nothing. (Now a
         fifth, "treewin", where the tree window is when not docked at the left: an older build drops it and docks the
-        tree at the left, as design tree-drill 2.4 accepts; docked there, it is not written.)"""
-        self.assertEqual(set(d.SAVED_WINDOWS), {"grid", "zoom", "group", "sidebar", "treewin"})
+        tree at the left, as design tree-drill 2.4 accepts; docked there, it is not written; and a sixth, "beside", the process
+        windows beside the tree: an older build drops it and opens none.)"""
+        self.assertEqual(set(d.SAVED_WINDOWS), {"grid", "zoom", "group", "sidebar", "treewin", "beside"})
         dash = self.start(SHAPES["S6"])
         dash.remember()
         self.assertEqual(self.raw()["windows"], NOW)       # read and written back as it was
@@ -198,7 +199,7 @@ class Extras(Base):
         dash.panes_changed(owner=wid)
         draw(dash)
         windows = self.raw()["windows"]
-        self.assertEqual(set(windows), set(d.SAVED_WINDOWS) - {"treewin"})
+        self.assertEqual(set(windows), set(d.SAVED_WINDOWS) - {"treewin", "beside"})
         for key in ("grid", "sidebar", "zoom"):
             self.assertNotEqual(windows[key], NOW[key])
         group = {k: v for k, v in windows["group"].items() if k != "procs"}   # (the process window open: saved in the

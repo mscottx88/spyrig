@@ -917,8 +917,9 @@ from test_saved_layouts import Base as SavedBase, SHAPES, NOW   # noqa: E402
 
 
 class SavedBeside(SavedBase):
-    """T2.1: a process shown beside the tree is never saved: what is written while it stands in for the boxes is what
-    is written without it (the docked dialogs' group, the tree's width, the session window's own place)."""
+    """The processes beside the tree are saved apart ("beside", test_beside_back): the rest of what is written while one
+    stands in for the boxes is what is written without it (the docked dialogs' group, the tree's width, the session
+    window's own place)."""
 
     def test_the_layout_written_while_it_stands_in_is_the_one_without_it(self):
         dash = self.start(SHAPES["S6"])
@@ -926,7 +927,9 @@ class SavedBeside(SavedBase):
         dash.key("enter"); draw(dash)
         self.assertIsNotNone(standing(dash))
         dash.remember(); draw(dash)
-        self.assertEqual(self.raw()["windows"], NOW)
+        got = self.raw()["windows"]
+        self.assertEqual([r["stands"] for r in got.pop("beside").values()], [[dash.proc_wid("b2")]])
+        self.assertEqual(got, NOW)
 
     def test_the_session_windows_own_place_is_kept_while_it_stands_in(self):
         dash = self.start({"tree_sidebar": True})

@@ -26,7 +26,8 @@ HELP = [
                                "next to the ones open there, none of which closes: side by side, and as tabs when there is "
                                "no room; a click on a tree row opens its process too, the keys staying in the tree; Esc "
                                "gives the keys to the tree; closing the last one brings the boxes back; z "
-                               "maximizes it, Esc puts it back beside the tree), else maximized (one docked into another "
+                               "maximizes it, Esc puts it back beside the tree; they come back with their session, at the "
+                               "next start too), else maximized (one docked into another "
                                "window alone, Esc or z docks it back); Esc or z goes back, its ❐ makes it a normal window"),
               ("i", "info: background tasks, workflow runs, monitors, stories and the test-lock queue; ↑↓ select a task, its details "
                     "and output below; ⏎ zooms it, in its process window (no box: focuses the details: ↑↓ scroll, End newest, Esc "

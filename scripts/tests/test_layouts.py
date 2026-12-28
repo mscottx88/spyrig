@@ -269,7 +269,7 @@ class Switch(LayoutBase):
     def test_several_beside_the_tree_tiled_by_hand_or_as_tabs_come_back_as_they_were(self):
         for how in ("tiled", "by hand", "tabs"):
             with self.subTest(how=how), unittest.mock.patch.object(d.Dashboard, "BOX_MIN", (70, 16) if how == "tabs" else (24, 4)):
-                dash = self.start(True)
+                dash = self.start(True, windows_={})
                 for nid in ("b2", "a1", "b1"):
                     dash.drill(nid); draw(dash)
                 desk = dash.desk()

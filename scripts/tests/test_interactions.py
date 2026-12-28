@@ -910,6 +910,71 @@ def tree_drill_no_room_makes_tabs(a):
     same(listings(a), 3, "with room again, all three are side by side")
 
 
+def three_beside(a, resized=True):
+    """Three clicked rows side by side, the line between the first two dragged: the columns where their lines are."""
+    a.resize(160, 45)
+    for n in (A1, A2, A3):
+        a.click(*row_of(a, n))
+        time.sleep(.5)
+    same(listings(a), 3, "process windows beside the tree")
+    if resized:
+        x, y = beside_lines(a)[1], ws_top(a) + 6
+        a.drag((x, y), (x + 5, y), (x + 9, y))
+        yes(beside_lines(a)[1] == x + 9, f"the line did not follow the drag: {x} -> {beside_lines(a)}")
+    return beside_lines(a)
+
+
+def beside_lines(a):
+    """The columns of the lines between the tree and the process windows and between these: the junctions on the title
+    line that a line goes down from (a listing's scroll bar meets none)."""
+    y = ws_top(a)
+    return [x for x in range(1, a.w - 1) if "S" in a.arms(x, y)]
+
+
+@check("tree")
+def tree_drill_three_beside_come_back_after_a_restart(a):
+    was = three_beside(a)
+    yes(side_has_the_keys(a), "the keys left the tree")
+    b = again(a)
+    try:
+        b.resize(160, 45)
+        same(listings(b), 3, "process windows after a restart")
+        same(beside_lines(b), was, "their lines after a restart")
+        yes(side_has_the_keys(b), "the tree has the keys after a restart")
+        one_line(b, "after a restart")
+    finally:
+        b.close()
+
+
+@check("tree")
+def tree_drill_three_beside_come_back_after_another_session(a):
+    was = three_beside(a)
+    a.key("]")
+    same(listings(a), 0, "in another session")
+    a.key("enter")
+    same(listings(a), 1, "its own process beside the tree")
+    a.key("esc", "`")
+    same(listings(a), 3, "back in the first session")
+    same(beside_lines(a), was, "their lines, back in the first session")
+    a.key("`")
+    same(listings(a), 1, "and back in the other")
+
+
+@check("tree")
+def tree_drill_a_saved_layout_opens_the_three_again(a):
+    was = three_beside(a)
+    a.key("alt_w", "y")
+    a.key(*"three", "enter", "esc")
+    if not side_has_the_keys(a):
+        a.key("esc")
+    for k in (2, 1, 0):
+        a.key("esc", "q")
+        same(listings(a), k, "left after q")
+    a.key("L", "end", "enter")
+    same(listings(a), 3, "the layout chosen")
+    same(beside_lines(a), was, "their lines in the layout")
+
+
 @check("tree")
 def tree_drill_z_fills_the_frame_and_esc_puts_it_back(a):
     w0 = tree_width(a)

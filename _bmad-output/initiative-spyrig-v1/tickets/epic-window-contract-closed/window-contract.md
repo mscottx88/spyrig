@@ -48,7 +48,7 @@ The yardstick (owner): "an intuitive windows-like experience." Each capability n
 | C10 | **Stack as tabs and unstack** | Drop onto a title line | `W s`, `W e` | Window menu |
 | C11 | **Arrange** | The layouts bar | `W a`, `t`, `v`, `o`, `c`, `C` (cascade all: every group and stack apart first, each window on its own); `z` undoes, `W r` goes back to the defaults | Window menu |
 | C12 | **Keys follow the front window** | — | A key never acts on another window; app-wide keys (`?`, `s`, `i`, `o`, `m`, `H`, `w`, `W`, `R`, the menus, `q`) stay app-wide; Esc gives the keys back to the window behind (from a process window beside the tree: to the tree, and nothing closes); `v` in a maximized process window puts that window beside the tree, which gets the keys | — |
-| C13 | **Remembered** | — | Every window comes back after a restart where it was: placement, size, docked, minimized | — |
+| C13 | **Remembered** | — | Every window comes back after a restart where it was: placement, size, docked, minimized; the process windows beside the tree with their session (E01 story 1.2) | — |
 | C14 | **Reset** | — | `W r` restores section 2's defaults in one step, and it can be undone | Window > Reset |
 | C15 | **Saved layouts** (save under a name, switch, copy, rename, delete; one built-in preset, Default; reset always available) | A double-click on a layout in the list | `L` opens the list: Enter or 1–9 uses one, `s` saves, `c` copies, `r` renames, `d` `d` deletes; `W r` resets, `W z` takes a switch back | Window > Saved layouts, Save the layout as…, Reset |
 | C16 | **Everywhere** | Every capability by mouse, keys and menu, alone or with others, at 160x45, 78x24 and 46 columns, in every theme (truecolor, mono, terminal) | | |

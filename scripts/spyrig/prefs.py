@@ -65,11 +65,12 @@ RUN_ONLY_FLAGS += ("motion",)
 #   "sidebar": {"panes": the sidebar beside the boxes: its width}
 #   "zoom":    {"panes": the split a new process window opens with (its listing over its details), wide and narrow apart}
 #   "group":   the dialogs docked and the session window's place (Dashboard.group_record)
+#   "beside":  {session: its process windows beside the tree, how they are laid out and split (Dashboard.beside_record)}
 # Each key is optional: a missing or unreadable one is the default (saved_panes gives {}, Grid.from_json never raises).
 # Written by save_panes and save_group, through the lead's write_prefs (never with --fresh or --once). No longer written,
 # dropped on load: "tree" (the tree view's panes, phase 3 step 3.5); the top-level "view" became tree_sidebar (step 3.1).
 PREF_DEFAULTS["windows"] = {}
-SAVED_WINDOWS = ("grid", "zoom", "group", "sidebar", "treewin")   # its keys (the names are kept: a file stays readable going back)
+SAVED_WINDOWS = ("grid", "zoom", "group", "sidebar", "treewin", "beside")   # its keys (the names are kept: a file stays readable going back)
 PREF_DEFAULTS["mouse"] = True   # clicks, double-clicks and the wheel (xterm SGR reporting); --no-mouse: off for one run
 # "Mouse needs focus":
 # the click that focuses the terminal only focuses it. The wheel always scrolls

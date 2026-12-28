@@ -34,7 +34,8 @@ on a line brings the line's details out as a window of their own, which follows 
 screen it shows beside the tree instead, in the boxes' place next to the ones open there, none of which closes (side
 by side, and as tabs when there is no room; a click on a tree row opens its process too, the keys staying in the tree,
 and ↑↓ there bring an open one forward; Esc gives the keys to the tree, closing the last one brings the boxes back, z
-maximizes it and Esc puts it back beside the tree; the ✕ on the session window's title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
+maximizes it and Esc puts it back beside the tree; they come back as they were with their session, at the next start too;
+the ✕ on the session window's title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
 title, - + ✕), the menu bar (File, View, Process, Tools, Window, Help: every command; F10, Alt+letter or a click), the
 workspace, the window list (every pane with its state mark, then every other window; a click shows it, on the one
 with the keys collapses or minimizes it, a double-click maximizes it), the keys row (the active pane's keys; a

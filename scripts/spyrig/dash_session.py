@@ -206,7 +206,9 @@ class SessionMixin:
         prefs.update({k: self.opt(k) for k in (*ANIM_PREFS, "mouse_focus", "wrap_details")})
         for k in RUN_ONLY_FLAGS:   # a run-only flag's value is not saved: the saved one is kept
             prefs[k] = getattr(a, "run_only", {}).get(k, getattr(a, k, PREF_DEFAULTS[k]))
-        prefs["windows"] = getattr(a, "windows", None) or {}
+        prefs["windows"] = dict(getattr(a, "windows", None) or {})
+        if beside := self.beside_merged(prefs["windows"].pop("beside", None)):
+            prefs["windows"]["beside"] = beside
         if prefs.get("stale") == math.inf:
             prefs["stale"] = "never"   # JSON has no infinity
         save_prefs(prefs)

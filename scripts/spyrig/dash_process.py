@@ -14,6 +14,7 @@ from rich import box
 from spyrig import panes
 from spyrig import windows
 from spyrig.common import one_line
+from spyrig.prefs import load_prefs
 from spyrig.theme import as_border, MD, WRAP_CONSOLE, md_block, state_icon
 from spyrig.render import FRAME_CACHE_ON, GaugePanel
 from spyrig.keyboard import TEXT_ENTRY
@@ -359,10 +360,141 @@ class ProcessMixin:
         """A session switched to (load): the other sessions' process windows wait, parked, as they are (the Desk keeps
         their windows while they are not named), for that session to be shown again; past PROC_KEEP of them, the
         oldest are forgotten."""
-        tasks = self.__dict__.get("tasks")
+        tasks, was = self.__dict__.get("tasks"), self.__dict__.get("_beside_at")
+        if was not in (None, tasks):             # (how those beside the tree were, before any is forgotten)
+            self.__dict__.setdefault("_beside", {})[was.parent.name] = self.beside_record(was)
         parked = [w for w, r in (self.__dict__.get("_procs") or {}).items() if r["tasks"] != tasks]
         for wid in parked[:max(0, len(parked) - self.PROC_KEEP)]:
             self.close_proc(wid)
+
+    # The process windows beside the tree come back as they were, each session's own: after a restart from the settings
+    # (a.windows["beside"], beside_saved), after another session was shown from what was kept when it was left (`_beside`
+    # {session: beside_record}): the sessions share the one group they stand in, and those of the session shown are laid
+    # out in it. A process no longer listed is skipped, the others having its room.
+    def beside_record(self, tasks) -> dict | None:
+        """The process windows of session `tasks` beside the tree, as they are: how they are laid out (Desk.stands_left),
+        "zoomed": those maximized by zoom from there, and {"procs": {window: its split and the part that had its keys},
+        "out": their parts in windows apart}. None: none is there."""
+        mine = [w for w, r in (self.__dict__.get("_procs") or {}).items() if r["tasks"] == tasks]
+        out = [*mine, *(p for p in self.__dict__.get("_parts") or () if self.proc_of(p) in mine)]   # (docked there too)
+        rec = self.desk().stands_left(self.DOC, mine, out) if mine else None
+        big = [w for w in mine if self.proc_zoomed(w)]
+        if rec is None and not big:
+            return None
+        rec = {**(rec or {"stands": []}), **({"zoomed": big} if big else {})}
+        away = [p for p in out if p not in mine and p not in rec.get("parts", ())]   # (out in a window apart)
+        split = lambda w: {**self._procs[w]["grid"].to_json(), "focus": self._procs[w]["z"].get("focus")}
+        return {**rec, **({"out": away} if away else {}),
+                "procs": {w: split(w) for w in [*rec["stands"], *rec.get("parts", ()), *big] if w in self._procs}}
+
+    def proc_zoomed(self, wid) -> bool:
+        """Whether a process window is maximized by zoom from beside the tree: Esc puts it back there."""
+        return (self._procs[wid].get("docked") or {}).get("stands") == self.DOC and self.proc_maxed(wid)
+
+    def beside_saved(self, saved) -> dict:
+        """What a.windows["beside"] holds now: `saved`, with this session's process windows beside the tree as they
+        are."""
+        tasks = self.__dict__.get("tasks")
+        out = dict(saved) if isinstance(saved, dict) else {}
+        if tasks is None:
+            return out
+        self.__dict__.setdefault("_beside_mine", set()).add(tasks.parent.name)
+        out.pop(tasks.parent.name, None)
+        if (rec := self.beside_record(tasks)) is not None:
+            out[tasks.parent.name] = rec
+        return out
+
+    def beside_merged(self, saved) -> dict:
+        """`saved` (a.windows["beside"]) as written to the settings file: the sessions this run showed from it, every
+        other as the file has it now (another spyrig may have written it since this one started); the last PROC_KEEP."""
+        mine, now = self.__dict__.get("_beside_mine") or (), self.beside_file()
+        out = {**{k: v for k, v in now.items() if k not in mine},
+               **{k: v for k, v in (saved if isinstance(saved, dict) else {}).items() if k in mine}}
+        return dict(list(out.items())[-self.PROC_KEEP:])
+
+    def beside_file(self) -> dict:
+        got = (load_prefs().get("windows") or {}).get("beside")
+        return got if isinstance(got, dict) else {}
+
+    def beside_open(self, ns: dict) -> dict | None:
+        """At a session's first frame (at the start, or switched to): how the session left was is kept, and the process
+        windows this one had beside the tree are open, those whose process is listed. What beside_place lays them out
+        by once the frame has them; None: nothing to do."""
+        tasks = self.__dict__.get("tasks")
+        was, kept = self.__dict__.get("_beside_at"), self.__dict__.setdefault("_beside", {})
+        if tasks is None or was == tasks and tasks.parent.name not in kept:
+            return None
+        self._beside_at, name = tasks, tasks.parent.name
+        if was is not None and was != tasks and was.parent.name not in kept:   # (else kept by park_procs)
+            kept[was.parent.name] = self.beside_record(was)
+        a = getattr(self, "a", None)
+        if name in kept:
+            rec = kept.pop(name)                 # (one closed since, past PROC_KEEP parked: opened again below)
+        elif getattr(a, "once", False) or self.together()[0] is not self:
+            return None
+        else:
+            rec = (self.beside_file() if was is not None and getattr(a, "remember", False) else self.saved_panes("beside")).get(name)
+        if not isinstance(rec, dict) or not isinstance(rec.get("stands"), list):
+            return None
+        table = lambda k: rec[k] if isinstance(rec.get(k), list) else []
+        procs, parts = rec["procs"] if isinstance(rec.get("procs"), dict) else {}, table("parts")
+        first = self.saved_panes("group").get("procs") if "_group_loaded" not in self.__dict__ else None
+        zoomed = [w for w in table("zoomed") if not (isinstance(first, dict) and w in list(first))]   # (else open_saved_windows opens it)
+        opened, sel, lead = [], getattr(self, "sel", None), self.proc_wid("")
+        ns = self.__dict__.get("_ns_all") or ns  # (one the / filter hides is listed)
+        for wid in [*rec["stands"], *parts, *zoomed]:
+            nid = wid[len(lead):] if isinstance(wid, str) and wid.startswith(lead) else None
+            if nid not in ns or self.proc_of(wid) is not None \
+                    or self.open_proc(nid, place="max" if wid in zoomed else None) != wid:
+                continue
+            opened.append(wid)
+            if wid in zoomed:
+                self.proc_from_beside(wid)
+            js, g = procs.get(wid), self._procs[wid]["grid"]
+            if isinstance(js, dict):
+                g.from_json(js)
+                if js.get("focus") in self.PROC_PARTS:
+                    self._procs[wid]["z"]["focus"] = js["focus"]
+            home = [f"{wid}/{k}" for k in self.PROC_PARTS]
+            out = next((p for p in home if p in parts), None)
+            g.open(home[0])                      # (the listing is closed only while it is out)
+            for p in table("out"):
+                if p in home:                    # (out in a window apart: open_saved_windows pulls it out again, to
+                    g.open(p)                    # its place; a session shown later has it at home)
+            if out is not None and (g.open(out), g.close(out))[1]:
+                self.__dict__.setdefault("_parts", {})[out] = wid
+                self.__dict__.setdefault("_part_rects", {})[out] = tuple(self.proc_rect())
+                opened.append(out)
+        self._beside_new = opened
+        if opened:
+            self.sel = sel                       # (opening one selects its process)
+            recent = [n for n in self.__dict__.get("_recent") or [] if n not in opened]
+            led = [w for w in opened if w == rec.get("led")]
+            self._recent = [*(w for w in opened if w not in led), *led, *([] if "" in recent else [""]), *recent]
+            self._show = [n for n in self.__dict__.get("_show") or [] if n not in opened]
+            self._was_open = [*self.__dict__.get("_was_open", []), *opened]   # (not brought to the front as just opened)
+        return rec
+
+    def proc_from_beside(self, wid) -> None:
+        """A process window opened maximized is as if zoomed from beside the tree: Esc puts it there."""
+        self._procs[wid].update(born_max=False, docked={
+            "host": self.DOC, "grid": self.desk()._alone(self.DOC), "stands": self.DOC})
+
+    def beside_place(self, rec: dict) -> bool:
+        """The process windows beside_open has open, beside the tree as `rec` has them. Whether there are any."""
+        desk = self.desk()
+        for wid in self.__dict__.pop("_beside_new", ()):   # (opened before the first layout: for the Desk's default size)
+            r = tuple(self.proc_rect())
+            if wid in self._procs:
+                self._procs[wid]["rect"] = r
+            elif wid in (self.__dict__.get("_part_rects") or {}):
+                self._part_rects[wid] = r
+            if (w := desk._win(wid)) is not None and w.free:
+                w.free = list(r)
+        for wid in rec["stands"]:
+            if isinstance(wid, str) and wid in desk.all:
+                desk.mins[wid] = self.BOX_MIN
+        return desk.stands_back(self.DOC, rec)
 
     def proc_floating(self, w) -> bool:
         """A process window alone in its window, floating (no edge, no group, no stack)."""

@@ -157,10 +157,11 @@ class DeskStandsMixin:
 
     # ---------- laying them out ----------
     @staticmethod
-    def _stand_node(g, host) -> tuple:
-        """(the largest part of grid `g`'s tree with `host` and stand-ins of it only, its parent or None, the parts of
-        the parent it is: neighbors in one split, after what was between them and it left, count as one part)."""
-        crew, node, up, own = {host, *g.stands.get(host, ())}, g.own(), None, lambda k: set(k.names()) <= crew
+    def _stand_node(g, host, more=()) -> tuple:
+        """(the largest part of grid `g`'s tree with `host` and stand-ins of it only (and the panes `more`), its parent or
+        None, the parts of the parent it is: neighbors in one split, after what was between them and it left, count as
+        one part)."""
+        crew, node, up, own = {host, *more, *g.stands.get(host, ())}, g.own(), None, lambda k: set(k.names()) <= crew
         while node.name is None and not own(node):
             up, node = node, next(k for k in node.kids if host in k.names())
         if up is None:
@@ -174,9 +175,9 @@ class DeskStandsMixin:
         return (node if a == b else panes.Node(axis=up.axis, kids=run, w=sum(k.w for k in run))), up, run
 
     @staticmethod
-    def _stand_put(g, host, new) -> panes.Node:
-        """The tree with `new` where `host` and its stand-ins are, with their room."""
-        node, up, run = DeskStandsMixin._stand_node(g, host)
+    def _stand_put(g, host, new, more=()) -> panes.Node:
+        """The tree with `new` where `host` and its stand-ins (and `more`) are, with their room."""
+        node, up, run = DeskStandsMixin._stand_node(g, host, more)
         new.w = node.w
         if up is None:
             return new
@@ -255,20 +256,31 @@ class DeskStandsMixin:
                 panes.Node(axis="col", kids=[panes.Node(m) for m in stack]) if stack and s == tiles[-1] else panes.Node(s)
                 for s in tiles[at:at + n]]))
             at += n
-        # beside `host` and those not there now, hidden, across the split they are in: together they take its room
-        away = [panes.Node(s) for s in (host, *(s for s in g.stands[host] if s not in crew))]
-        node, up, _run = self._stand_node(g, host)
-        axis = "row" if up is not None and up.axis == "col" else "col"
-        new = panes.Node(axis=axis, kids=[panes.Node(axis="col", kids=rows), *away])
-        others = {*g.stands[host]} - set(node.names())               # (some put elsewhere in the group: back here)
-        root = self._stand_put(g, host, new)
-        if others:
-            root = _without(root, new, others)
-        g.root = panes.Grid._tidy(root)
+        self._stand_set(g, host, panes.Node(axis="col", kids=rows), crew)
         g.closed = {m for m in g.panes if m not in here} | self._stood(g, here)
         g.laid = _sign(self._stand_node(g, host)[0])
         g.asked = self._stand_key(g, host, rect, crew)
         return ok
+
+    def _stand_set(self, g, host, body, crew, more=()) -> None:
+        """`body`, the stand-ins `crew` as they are laid out (with the panes `more` among them), in the room of grid `g`
+        `host` has: `host` and those not there now, hidden, are beside the stand-ins, across the split these are in, so
+        that together they take its room."""
+        away = [panes.Node(s) for s in (host, *(s for s in g.stands[host] if s not in crew))]
+        node, up, _run = self._stand_node(g, host, more)
+        across = lambda up: "row" if up is not None and up.axis == "col" else "col"
+        if more:
+            sub = panes.Grid({n: g.panes[n] for n in body.names()}, {"g": (0, panes.TILE)}, shared=True)
+            sub.root, sub.stands = body, {crew[0]: list(crew[1:])}
+            part, over, _run = self._stand_node(sub, crew[0])
+            new = self._stand_put(sub, crew[0], panes.Node(axis=across(over), kids=[part, *away]))
+        else:
+            new = panes.Node(axis=across(up), kids=[body, *away])
+        others = {*g.stands[host], *more} - set(node.names())        # (some put elsewhere in the group: back here)
+        root = self._stand_put(g, host, new, more)
+        if others:
+            root = _without(root, new, others)
+        g.root = panes.Grid._tidy(root)
 
     def _stand_key(self, g, host, rect, crew) -> tuple:
         """What the tiles depend on: the window's size, the stand-ins there and their least size, the others' splits."""
@@ -289,6 +301,93 @@ class DeskStandsMixin:
             crew = [s for s in g.stands[host] if s in here]
             if g.max is None and crew and not self._by_hand(g, host) and self._stand_key(g, host, rect, crew) != g.asked:
                 self.stands_tile(g, host, rect, here)
+
+    # ---------- left and back ----------
+    # The stand-ins of one owner (`crew`: a session's process windows) as they are laid out, kept while another owner's
+    # are there or the app is not running (stands_left), and laid out so again (stands_back).
+    def stands_left(self, host, crew, parts=()) -> dict | None:
+        """How `host`'s stand-ins among `crew` are laid out, as JSON; None: none is there. {"stands": in the order they
+        came, "parts": the panes of `parts` docked in the group too, "tree": their splits and shares, "tabs", "tiled": laid out
+        by stands_tile, not by hand, "led", "collapsed", "max"}. With parts, or one of them all put elsewhere in the
+        group ("apart"): "whole" too, the splits of every pane there."""
+        g = self.groups.get(self.host_of(host)) if self.groups else None
+        mine = [s for s in g.stands.get(host, ()) if s in crew and s in g.panes] if g is not None else []
+        if not mine:
+            return None
+        more = [n for n in parts if n in g.panes and n not in mine]
+        there, (node, _up, run) = {*mine, *more}, self._stand_node(g, host, more)
+        out = {"stands": mine, "tree": _tree_json(panes.Grid._tidy(panes.Grid._only(g.own(), there))),
+               "tabs": {h: s for h, s in g.tabs.items() if h in there and s in there}, "tiled": not self._by_hand(g, host),
+               "collapsed": sorted(g.collapsed & there), "max": g.max if g.max in there else None,
+               "led": g.led if g.led in there else None}
+        if more:
+            out["parts"] = more
+        out["apart"] = len(run) > 1 or not there <= set(node.names())   # (parts of the split the tree is in: it shares)
+        if more or out["apart"]:
+            stay = set(g.panes) - {s for s in g.stands[host] if s not in mine}
+            out["whole"] = _tree_json(panes.Grid._tidy(panes.Grid._only(g.own(), stay)))
+        return out
+
+    def stands_now(self, host) -> tuple:
+        """What tells that `host`'s stand-ins changed though nothing was remembered (one maximized by zoom, a tab shown,
+        a strip opened): those there, as drawn, the group's strips and the one maximized."""
+        g = self.groups.get(self.host_of(host)) if self.groups else None
+        return (self.standing(host), sorted(g.collapsed), g.max) if g is not None else ([], [], None)
+
+    def stands_back(self, host, js: dict) -> bool:
+        """`host`'s stand-ins laid out as stands_left had them; read leniently. One not there now is skipped, the others
+        with its room; one that came since stays among them. The other panes of the group keep the sizes they have, unless
+        the stand-ins are new there (a start) or are spread among them. Not remembered. False: none of them is there."""
+        new = not {s for ss in self.stands.values() for s in ss} & set(self.all)
+        names = lambda k: [n for n in dict.fromkeys(js[k]) if n in self.all] if isinstance(js.get(k), list) \
+            and all(isinstance(n, str) for n in js[k]) else []
+        crew = [s for s in names("stands") if self.stand_in(s, host, squeeze=True)]
+        if not crew:
+            return False
+        base = self.host_of(host)
+        g, hw = self.groups[base], self.win_of(base)
+        more = [p for p in names("parts") if p in g.panes or self._stand_part(g, hw, p)]
+        late = [s for s in g.stands[host] if s in self.panes and s not in crew]
+        if late:                                       # (opened there meanwhile: laid out with them, as any that comes)
+            crew += late
+        sub = panes.Grid({n: self._min(n) for n in (*crew, *more)}, {"g": (0, panes.TILE)}, shared=True)
+        sub.from_json({"max": js.get("max"), "trees": {"g": js.get("tree")}})
+        g.stands[host] = [*crew, *(s for s in g.stands[host] if s not in crew)]
+        there, tabs = set(crew), js.get("tabs") if isinstance(js.get("tabs"), dict) else {}
+        for was in {s for h, s in tabs.items() if h in there and isinstance(s, str) and s not in there}:
+            behind = [h for h, s in tabs.items() if s == was and h in there]     # (the tab shown is gone: the last one)
+            tabs = {h: behind[-1] if s == was else s for h, s in tabs.items() if h != behind[-1]}
+        g.tabs = {h: s for h, s in tabs.items() if h in there and isinstance(s, str) and s in there - {h} and s not in tabs}
+        g.led = js["led"] if isinstance(js.get("led"), str) and js["led"] in there else g.led
+        now = lambda names: _sign(panes.Grid._tidy(panes.Grid._only(g.own(), set(names))))
+        if isinstance(js.get("whole"), dict) and not late and (new or js.get("apart") is True):
+            full = panes.Grid({n: m for n, m in g.panes.items() if n in self.panes}, {"g": (0, panes.TILE)}, shared=True)
+            full.from_json({"trees": {"g": js["whole"]}})
+            if now(full.panes) != _sign(full.own()):
+                gone = [panes.Node(s, w=1e-6) for s in g.panes if s not in full.panes]
+                g.root = panes.Grid._tidy(panes.Node(axis="col", kids=[full.own(), *gone])) if gone else full.own()
+        elif now(sub.panes) != _sign(sub.own()):
+            self._stand_set(g, host, sub.own(), crew, more)
+        g.collapsed = (g.collapsed - {*crew, *more}) | ({*names("collapsed")} & {*crew, *more})   # (the last one open too)
+        g.max = sub.max or (g.max if g.max in self.panes else None)
+        g.closed = {m for m in g.panes if m not in self.panes} | self._stood(g, set(self.panes))
+        tiled = js.get("tiled") is True
+        g.laid, g.asked = _sign(self._stand_node(g, host)[0]) if tiled else None, None
+        self._touch()
+        return True
+
+    def _stand_part(self, g, hw, p) -> bool:
+        """A window alone, docked into the group of window `hw` (grid `g`) for stands_back to place. False: it is not
+        alone."""
+        w = self.win_of(p)
+        if w is None or w is hw or w.panes != [p] or w.members:
+            return False
+        self.wins = [v for v in self.wins if v is not w]
+        self._lone.pop(p, None)
+        hw.members.append(p)
+        g.panes = {p: self._min(p), **g.panes}
+        g.order.insert(0, p)
+        return True
 
     # ---------- saving ----------
     @staticmethod
@@ -355,6 +454,13 @@ def _sign(node: panes.Node):
         return node.name
     s = sum(k.w for k in node.kids) or 1.0
     return node.axis, tuple((_sign(k), round(k.w / s, 4)) for k in node.kids)
+
+
+def _tree_json(node: panes.Node) -> dict:
+    """A part of a tree as panes.Grid.to_json has one: Grid.from_json reads it."""
+    if node.name is not None:
+        return {"pane": node.name, "w": panes.weight(node.w)}
+    return {node.axis: [_tree_json(k) for k in node.kids], "w": panes.weight(node.w)}
 
 
 def _most(area: tuple, least: tuple) -> tuple:
