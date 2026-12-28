@@ -223,6 +223,37 @@ class DeskDragMixin:
                     got.append((j % 2, v.dock[j], cell))
         return got
 
+    def hold(self, w: Win, x: int, y: int, rect, before: tuple, edge: bool = False, band: bool = False) -> None:
+        """A window put under the pointer by its caller (a part torn off, a process pulled out of the tree) and dragged
+        from there, floating at `rect`, as if its title were held at (x, y). `before`: what a drop's undo step goes back
+        to; `edge`, `band`: the top rows wait (TOP_ROWS)."""
+        w.free, w.dock, w.max, w.min = list(rect), None, False, False
+        self._keep(w)
+        self.raise_(w)
+        self.drag = {"win": w, "grip": "move", "x": x, "y": y, "rect": list(rect), "tab": None, "moved": True, "name": True,
+                     "before": before, "win0": None, "home": None, "edge": edge, "band": band}
+        self.pull(x, y)
+
+    def take_out(self, pane) -> Win:
+        """The window of `pane` alone, for a drag of it that starts elsewhere: a docked member out of its group, a tab out
+        of its stack; a group's host with its whole window. Not remembered (the drag's drop is)."""
+        if self.host_of(pane) not in (None, pane):
+            self._quiet(lambda: self.undock(pane, self.own_rect(pane) or self.fit([0, 0, *self._least_out(pane)])))
+        w = self.win_of(pane)
+        if len(w.panes) > 1:
+            size = w.free or self._loose(w)
+            w.panes.remove(pane)
+            w.tabs = [p for p in w.tabs if p != pane]
+            if w.on == pane:
+                w.on = next(iter(w.tabs or w.panes))
+            w = Win([pane], free=list(size))
+            self._settle()
+        return w
+
+    def _least_out(self, pane) -> tuple:
+        """The size a window with no rect of its own floats at (a member hidden in its group)."""
+        return self.floats.get(pane, (0, 0, MIN_W, MIN_H))[2:]
+
     def _start(self, d: dict) -> None:
         """The drag's first motion: what was grabbed leaves its stack, its dock or the view's layout; a line between
         placed windows moves, off a window's name, and they stay where they are."""

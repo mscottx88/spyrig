@@ -1,9 +1,11 @@
 """Dragging windows, labels and members: press, pull, drop, tear off."""
 from __future__ import annotations
 
+import copy
+
 from spyrig import panes
 from spyrig import windows
-from spyrig.windows_drag import BAR_ROWS
+from spyrig.windows_drag import BAR_ROWS, TOP_ROWS
 
 
 class DragMixin:
@@ -151,6 +153,8 @@ class DragMixin:
         """The line held follows the pointer; a label held shows where a drop would put its part (or member): a frost
         of the place, or the dashed outline of the window it would float as. True: redraw."""
         d = self.doc_drag
+        if d["level"] == "row":
+            return self.row_pull(d, x, y)
         if d["level"] == "member":
             return self.member_pull(d, x, y)
         g = self.grid_of(d["owner"])
@@ -194,11 +198,117 @@ class DragMixin:
         self.doc_drag = None
         if w is None:
             return True
-        w.free = desk.fit([max(0, x - min(4, w.free[2] // 2)), 0, w.free[2], w.free[3]]) if w.free else w.free
-        desk.drag = {"win": w, "grip": "move", "x": x, "y": y, "rect": list(w.free or rect), "tab": None,
-                     "moved": True, "before": desk._snapshot(), "edge": False, "band": False}
+        rect = w.free or rect
+        desk.hold(w, x, y, desk.fit([max(0, x - min(4, rect[2] // 2)), 0, *rect[2:]]), desk._snapshot())
+        return True
+
+    # A row of the process tree held and pulled off the tree is its process's window dragged: the Desk's drag, so it
+    # shows, snaps and docks as any window dragged by its title. The press acted already, as a click does; the drag
+    # first takes that back, and over the tree (or after Esc) every window is as it was before the press. `doc_drag`
+    # has level "row", "was" (row_state), "out" (off the tree now, its window dragged) and "edge", "band" (the press was
+    # in the top rows, which the pointer has not left).
+    def row_state(self) -> dict:
+        """The windows, the undo steps and the keys as they are, for a row's drag to put back."""
+        desk, procs, g = self.desk(), self.__dict__.get("_procs") or {}, self.doc_grid()
+        return {"boxes": tuple(g.area) if g is not None and g.area else None, "tasks": self.__dict__.get("tasks"), "snap": desk._snapshot(), "undo": list(desk.undo), "active": desk.active,
+                "mins": dict(desk.mins), "kinds": list(self.__dict__.get("_undo_kinds") or ()), "recent": list(self.__dict__.get("_recent") or ()),
+                "procs": {w: ({k: r.get(k) for k in ("born_max", "docked")}, r["z"].get("focus")) for w, r in procs.items()}}
+
+    def row_hold(self, ev: "Mouse", nid: str, was: dict) -> None:
+        """A press on the tree row of process `nid` has acted; held, it may be dragged. Not the finished agents' heading,
+        which has no window, nor in a terminal that loses releases, where every click would pick its row up."""
+        at = self.on_desk(ev)
+        if at is not None and nid != "finished" and not self.__dict__.get("whole_clicks"):
+            self.doc_drag = {"pane": self.proc_wid(nid), "nid": nid, "x": at[0], "y": at[1], "moved": False, "split": False,
+                             "level": "row", "was": was, "out": False, "edge": at[1] < BAR_ROWS, "band": at[1] < TOP_ROWS}
+
+    def row_back(self, d: dict) -> None:
+        """Every window as it was before the press on the row held."""
+        desk, was = self.desk(), d["was"]
+        desk.drag = desk.hover = desk.fly = desk.assist = None
+        if d["pane"] in (self.__dict__.get("_procs") or {}) and d["pane"] not in was["procs"]:
+            self.close_proc(d["pane"])
+        for wid, (rec, focus) in was["procs"].items():
+            if wid in (self.__dict__.get("_procs") or {}):
+                self._procs[wid].update(rec)
+                self._procs[wid]["z"]["focus"] = focus
+        desk._restore(copy.deepcopy(was["snap"]))
+        desk.undo, desk.mins, desk.active, desk.dirty = list(was["undo"]), dict(was["mins"]), was["active"], True
+        self._undo_kinds, self._recent = list(was["kinds"]), list(was["recent"])
+        self._show = [n for n in self.__dict__.get("_show") or [] if n != d["pane"]]
+        if was["boxes"] and (g := self.doc_grid()) is not None:   # (the boxes ask for the room they had, not for what
+            g.layout(was["boxes"])                            # they were given meanwhile: doc_mins)
         desk._touch()
-        desk._aim(w, x, y)
+        d["out"] = False
+
+    def on_tree(self, x: int, y: int, but=None) -> bool:
+        """Whether the process tree is what shows at a workspace cell (`but`: a window not counted, the one dragged)."""
+        desk = self.desk()
+        for w in reversed(desk.view):
+            l, t, ww, hh = w.rect
+            if w is not but and l <= x < l + ww and t <= y < t + hh:
+                return (desk.member_at(x, y) if w.docked else w.on) == self.TREE
+        return False
+
+    def row_pull(self, d: dict, x: int, y: int) -> bool:
+        """The row held follows the pointer: off the tree its process's window does; on it nothing is out."""
+        desk = self.desk()
+        if d["was"]["tasks"] != self.__dict__.get("tasks"):   # another session is shown meanwhile
+            self.doc_cancel()
+            return True
+        if not d["moved"]:
+            if abs(x - d["x"]) < windows.SLIP and y == d["y"]:
+                return False
+            d["moved"], self._click = True, None
+            self.row_back(d)
+        d["edge"], d["band"] = d["edge"] and y < BAR_ROWS, d["band"] and y < TOP_ROWS
+        bar = desk.bar() if desk.fly else None                # (the layouts bar lies over the tree)
+        on_bar = bar is not None and bar[0] <= x < bar[0] + bar[2] and y <= bar[1] + bar[3]
+        if not on_bar and self.on_tree(x, y, desk.drag["win"] if desk.drag else None):
+            if d["out"]:
+                self.row_back(d)
+            return True
+        if not d["out"]:
+            d["out"] = self.row_out(d, x, y)
+        else:
+            desk.pull(x, y)
+        if d["out"] and desk.drag is not None:
+            self.focus_pane(d["pane"])
+        return True
+
+    def row_out(self, d: dict, x: int, y: int) -> bool:
+        """The window of the row's process under the pointer, dragged: a new one, or the one open out of where it is.
+        False: the process is no longer listed."""
+        desk, wid = self.desk(), d["pane"]
+        new = wid not in (self.__dict__.get("_procs") or {})
+        if new and self.open_proc(d["nid"], place=None) is None:
+            return False
+        desk.mins.pop(wid, None)
+        self._procs[wid].update(born_max=False, docked=None)
+        w = desk.win_of(wid)
+        loose = not new and w.free and not (w.dock or w.max) and desk.host_of(wid) in (None, wid)
+        w = desk.take_out(wid)
+        ww, hh = (w.free or desk._loose(w))[2:]
+        if not loose:                                         # (it filled a tile or the frame: as a part torn off)
+            ww, hh = min(ww, desk.W * 3 // 5), min(hh, desk.H * 3 // 5)
+        ww, hh = min(desk.W, max(desk.least_w(w), ww)), min(desk.H, max(windows.MIN_H, hh))
+        rect = [max(0, min(desk.W - ww, x - min(4, ww // 2))), y, ww, hh]
+        d["new"] = new
+        desk.hold(w, x, y, rect, copy.deepcopy(d["was"]["snap"]), d["edge"], d["band"])
+        if new:                                               # (opening is no undo step: one of a dock goes back to it
+            desk.drag["before"] = desk._snapshot()            # floating here)
+        return True
+
+    def row_drop(self, d: dict) -> bool:
+        """The row let go: off the tree its window lands there; on it, or never moved, nothing more happens."""
+        desk = self.desk()
+        if d["out"] and desk.drag is not None:
+            floats = d["new"] and desk.hover is None
+            undo, kinds = list(desk.undo), list(self.__dict__.get("_undo_kinds") or ())
+            desk.drop()
+            if floats:
+                desk.undo, self._undo_kinds = undo, kinds
+            self.after_desk()
         return True
 
     # Three kinds of line meet on the screen: between placed windows (the Desk's), between the members of a group (its
@@ -362,6 +472,8 @@ class DragMixin:
     def doc_drop(self) -> bool:
         """The button went up."""
         d, self.doc_drag = self.doc_drag, None
+        if d["level"] == "row":
+            return self.row_drop(d)
         if d["level"] == "member":
             return self.member_drop(d)
         g, held = self.grid_of(d["owner"]), self.__dict__.get("held")
@@ -516,6 +628,10 @@ class DragMixin:
         d, self.doc_drag = self.__dict__.get("doc_drag"), None
         if d is None:
             return False
+        if d["level"] == "row":
+            if d["out"]:
+                self.row_back(d)
+            return d["moved"]                     # (only pressed: a click, done already)
         if d["level"] == "member":
             self.desk().group_cancel()
             return True

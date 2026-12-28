@@ -168,7 +168,8 @@ that it does not name stays as it is; W z takes a switch back.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its process opens beside
-the tree, the keys staying there; an open one comes forward with the keys), a session or a settings row, and a double-click does what Enter does
+the tree, the keys staying there; an open one comes forward with the keys; dragged off the tree, its process's
+window, a new one or the one open, goes where it is let go, as a window dragged by its title; on the tree again, nothing), a session or a settings row, and a double-click does what Enter does
 (on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen; on a line in a process window: its details, out), a key hint acts as its
 key, a window's - □ ✕ minimize, maximize (❐ restore while maximized) and close it (a process window's ❐ makes it a normal window); a button
 and a key hint act when let go, and dragged off or with Esc they do nothing. The
@@ -289,7 +290,7 @@ def main() -> None:
                          "the text marks only) (default: last saved, else full; this run only)")
     ap.add_argument("--no-mouse", dest="mouse", action="store_false", default=None,
                     help="no mouse: clicks select and zoom, the wheel scrolls, - □ and the close mark act on their window, "
-                         "a dragged line resizes panes, a pane's name moves or undocks it, a window's title moves or docks it, "
+                         "a dragged line resizes panes, a pane's name, a window's title or a tree row moves, docks or undocks it, "
                          "a dragged scroll bar scrolls (default: last saved, else on; this run only). While it is on, Shift+drag selects text")
     ap.add_argument("--uncapped", dest="limits", action="store_const", const="uncapped", default=None,
                     help="Resource limits uncapped: no frame-time safety net, frame rates to 120 fps, refresh down to "

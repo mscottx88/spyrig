@@ -150,7 +150,7 @@ HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)",
                 "window (Esc, z or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (where lines meet, of panes or windows, both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
-             "title moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past the bar's ends it maximizes; a title on the top rows drags sideways there, the top edge counting once the pointer has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
+             "title (or a tree row) moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past its ends: maximized; a title on the top rows drags sideways there, the top edge counting once it has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
     ("wheel", "moves a selection one row (settings, info's tasks, the lists, history, the process tree's rows); scrolls text (a box's lines, "
@@ -247,7 +247,7 @@ SETTINGS += [
 ]
 SETTING_FLAG["motion"] = "--motion"
 SETTINGS.append(("gradient", "Gradient borders", "", "borders shade toward a theme accent (truecolor); rotating turns them while something else moves"))
-SETTINGS.append(("mouse", "Mouse", "", "click selects, double-click zooms, the wheel scrolls; a dragged line resizes panes, a pane's name moves or undocks it, a window's title moves or docks it; Shift+drag selects text"))
+SETTINGS.append(("mouse", "Mouse", "", "click selects, double-click zooms, the wheel scrolls; a dragged line resizes panes, a pane's name, a window's title or a tree row moves, docks or undocks it; Shift+drag selects text"))
 SETTINGS.append(("mouse_focus", "Mouse needs focus", "", "on: the click that focuses the terminal only focuses it; the wheel "
                                                          "always scrolls, and a click just after it acts"))
 SETTINGS.append(("limits", "Resource limits", "", "uncapped: no frame-time safety net, 0.25 s refresh, every line kept (boxes, viewer, "

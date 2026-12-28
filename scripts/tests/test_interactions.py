@@ -975,6 +975,68 @@ def tree_drill_a_saved_layout_opens_the_three_again(a):
     same(beside_lines(a), was, "their lines in the layout")
 
 
+def pulled(a, name, *pts, drop=True):
+    """The row `name` of the tree dragged through these cells."""
+    x, y = row_of(a, name)
+    a.drag((x, y), (x + 3, y + 1), *pts, drop=drop)
+
+
+@check("tree")
+def tree_row_dropped_on_open_workspace_floats_its_process_there(a):
+    at = (a.w - 25, 8)
+    pulled(a, A1, (a.w // 2, 12), at)
+    same(listings(a), 1, "process windows")
+    f = a.frame("listing")
+    yes(f and f[1] == at[1] and f[0] <= at[0] < f[0] + f[2], f"its title is not under the pointer at {at}: {f}")
+    yes(pane(a, "process tree"), "the tree is gone")
+    yes("Esc back" in menu(a), f"the window dropped has not the keys: {menu(a)!r}")
+    pulled(a, A1, (a.w // 2, 12), (a.w - 30, 6))                # the row of an open one: its window moves
+    same((listings(a), a.frame("listing")[1]), (1, 6), "one window, moved")
+
+
+@check("tree")
+def tree_row_dropped_on_a_windows_edge_docks_its_process_there(a):
+    at = (a.w - 20, a.h - 4)                                      # (the workspace's last row)
+    pulled(a, A1, (a.w - 20, 12), at, drop=False)
+    yes(frosted(a), "no frost while it is held")
+    a.release(*at)
+    same(listings(a), 1, "process windows")
+    f = a.frame("details")
+    yes(f and f[0] == 0 and f[1] > a.h // 2, f"not docked at the bottom, as wide as the window: {f}")
+    one_line(a, "docked by its row")
+
+
+@check("tree")
+def tree_row_held_at_the_top_edge_opens_the_layouts_bar_and_esc_changes_nothing(a):
+    a.click(*row_of(a, A2))                                      # (one open beside the tree: it stays as it is)
+    time.sleep(.5)
+    was, lines = listings(a), beside_lines(a)
+    for name in (A1, A2):
+        edge = (a.w - 1, a.h // 2)
+        pulled(a, name, (a.w // 2, 12), edge, drop=False)
+        yes(frosted(a), "no frost at the frame's edge")
+        a.move(a.w // 2, ws_top(a) + 6)
+        a.move(a.w // 2, ws_top(a))
+        yes("word" not in a.line(ws_top(a) + 3), "no layouts bar at the top edge")
+        a.key("esc")
+        a.release(a.w // 2, ws_top(a))
+        same((listings(a), beside_lines(a)), (was, lines), f"Esc while {name} is held")
+        yes(side_has_the_keys(a), "the tree has not the keys")
+
+
+@check("tree")
+def tree_row_dropped_back_on_the_tree_changes_nothing(a):
+    x, y, w, h = pane(a, "process tree")
+    pulled(a, A1, (a.w // 2, 12), (x + 4, y + h - 3))
+    yes(boxes_back(a), "a window opened, or the boxes went")
+    same(listings(a), 0, "process windows")
+    pulled(a, A1, (x + 4, y + h - 3))                            # (never off the tree)
+    same(listings(a), 0, "process windows after a drag inside the tree")
+    a.click(*row_of(a, A1))                                      # a click still opens it beside the tree
+    time.sleep(.5)
+    yes(by_the_tree(a, A1) and side_has_the_keys(a), "a click after a drag")
+
+
 @check("tree")
 def tree_drill_z_fills_the_frame_and_esc_puts_it_back(a):
     w0 = tree_width(a)
