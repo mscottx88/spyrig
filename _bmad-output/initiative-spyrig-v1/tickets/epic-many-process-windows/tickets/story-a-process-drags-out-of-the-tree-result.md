@@ -1,7 +1,7 @@
 ---
 title: "A process drags out of the tree"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "e57337fd07b822824af6a0d5682744a2e3e2db29"
