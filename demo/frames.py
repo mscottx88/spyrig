@@ -70,7 +70,7 @@ SCENES = [
     ("full-text-unwrap", ["u"], "u", "u unwraps long lines: whole lines, and a scroll bar along the bottom", 2.6),
     ("full-text-sideways", ["right", "right"], "→ →", "← → scroll them sideways (a sideways wheel too); u wraps them again", 2.4),
     ("full-text-wrap", ["u"], "u", "Wrapped again: Wrap details is a setting, kept for next time", 1.8),
-    ("tree", ["esc", "esc", "v"], "v", "v: the process tree, a window docked beside the boxes as a sidebar. Agents under the session, commands under their agent, a workflow run's agents (and their commands) under it", 3.0),
+    ("tree", ["esc", "esc", "v"], "v", "v: the process tree, a window docked beside the boxes as a sidebar. Agents under the session or the agent that started them, commands under their agent, a workflow run's agents (and their commands) under it", 3.0),
     ("tree-box", ["down"], "↓", "↑↓ pick a process in the tree: its box comes forward; ⏎ opens it beside the tree", 2.4),
     ("states", ["down"], "↓", "Each process has a state: running, quiet, waiting, done or failed", 3.0),
     ("tree-fold", ["-"], "-", "- folds every agent's commands into it, with a count of what it hides; ← → fold one", 2.6),
@@ -80,7 +80,7 @@ SCENES = [
     # a drill-in with the tree on screen opens the process beside it, in the boxes' place, next to the ones there; the
     # boxes are back when the last one closes
     ("tree-drill", ["prev", "enter"], "⏎",
-     "⏎ in the tree (or a click on a row, or a double-click on a line in a box) opens that process beside the tree, in the boxes' place", 3.0),
+     "⏎ in the tree (or a double-click on a row, or on a line in a box) opens that process beside the tree, in the boxes' place", 3.0),
     ("tree-drill-tab", ["next"], "Tab", "Tab goes round the tree, the listing and the details", 2.2),
     ("tree-drill-more", ["next", "down", "enter"], "Tab ↓ ⏎", "Back in the tree, another one opens next to it, side by side (then as tabs), or where you drop its row; a restart brings them back", 2.8),
     ("tree-drill-esc", ["esc"], "Esc", "Esc gives the keys to the tree and closes nothing; ↑↓ there bring an open one forward", 2.6),

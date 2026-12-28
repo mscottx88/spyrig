@@ -39,14 +39,15 @@ class OneDoor(unittest.TestCase):
                     self.assertEqual(calls, [("b2", None)])
 
     def test_a_double_click_on_a_tree_row(self):
-        """A click opens its process, the keys staying in the tree; a double-click is a drill-in (with the keys)."""
+        """A click selects it and opens nothing; a double-click is a drill-in (with the keys)."""
         dash = proc_dash()
         dash.sidebar, dash.a.mouse, dash.a.mouse_tty = True, True, True
         lines = draw(dash)
         x, y = row_at(dash, lines, "gate web")
         calls = recorded(dash)
         press(dash, lines, x + 4, y)
-        self.assertEqual(calls, [], "a click is no drill-in: the keys stay in the tree")
+        self.assertEqual(calls, [], "a click is no drill-in")
+        self.assertEqual((dash.sel, dash.proc_windows()), ("b1", []))
         dash._click = None; lines = draw(dash)
         press(dash, lines, x + 4, y)
         self.assertEqual(calls, [], "nor is a second one a while later")
@@ -166,7 +167,7 @@ class Beside(unittest.TestCase):
         dash = self.drilled(keys="boxes")
         self.assert_beside(dash, dash.proc_wid("b2"))
 
-    def test_a_click_on_a_tree_row_opens_it_beside_the_keys_in_the_tree_a_double_click_with_the_keys(self):
+    def test_a_click_on_a_tree_row_only_selects_it_a_double_click_opens_it_with_the_keys(self):
         for how in ("click", "double"):
             with self.subTest(how=how):
                 dash = beside()
@@ -178,7 +179,10 @@ class Beside(unittest.TestCase):
                     press(dash, lines, x + 4, y)
                 draw(dash)
                 wid = dash.proc_wid("b1")
-                self.assert_beside(dash, wid)
+                if how == "double":
+                    self.assert_beside(dash, wid)
+                else:
+                    self.assertEqual(dash.proc_windows(), [])
                 self.assertEqual((dash.sel, dash.front_window()), ("b1", "tree" if how == "click" else wid))
 
     def test_a_double_click_on_a_line_in_a_grid_box_shows_it_beside_the_tree_the_cursor_on_that_line(self):
@@ -415,7 +419,7 @@ class Beside(unittest.TestCase):
         self.assertEqual(dash.front_window(), wids[-1])
         self.assertEqual(dash.desk().member_rects["tree"], self.tw)
 
-    def test_a_click_opens_each_and_one_on_an_open_row_gives_it_the_keys(self):
+    def test_a_double_click_opens_each_and_a_click_on_an_open_row_gives_it_the_keys(self):
         for theme in ("phosphor", "mono", "terminal"):
             with self.subTest(theme=theme):
                 dash = beside(theme)
@@ -424,9 +428,9 @@ class Beside(unittest.TestCase):
                     lines = draw(dash)
                     x, y = row_at(dash, lines, name)
                     dash._click = None
-                    press(dash, lines, x + 4, y)
-                    lines = draw(dash)
-                    self.assertEqual(dash.front_window(), "tree")
+                    press(dash, lines, x + 4, y); lines = draw(dash)
+                    press(dash, lines, x + 4, y); lines = draw(dash)
+                    self.assertEqual(dash.front_window(), dash.proc_wid(dash.sel))
                 self.assertEqual(len(dash.proc_stands()), 2)
                 x, y = row_at(dash, lines, "gate web")
                 dash._click = None
@@ -523,7 +527,7 @@ class Beside(unittest.TestCase):
         for k in ("W", "x", "esc"):
             dash.key(k); draw(dash)
         self.assertNotIn(dash.proc_wid("b2"), dash.desk().member_rects, "the tree fills the window")
-        dash.proc_beside("b2"); draw(dash)               # (Enter, or a click on its row)
+        dash.proc_beside("b2"); draw(dash)               # (Enter, or a double-click on its row)
         self.assertEqual(dash.front_window(), dash.proc_wid("b2"))
         self.assertIn(dash.proc_wid("b2"), dash.desk().member_rects, "the window with the keys is on the screen")
         self.assertIn("tree", dash.desk().member_rects)
@@ -821,14 +825,39 @@ class Answers(unittest.TestCase):
         draw(dash)
         return dash
 
-    def test_a_click_on_another_row_opens_that_process_next_to_it_the_keys_staying_in_the_tree(self):
+    def test_a_click_on_another_row_opens_nothing_and_a_double_click_opens_that_process_next_to_it(self):
         dash = self.drilled()
         lines = draw(dash)
         x, y = row_at(dash, lines, "gate web")
         press(dash, lines, x + 4, y)
+        lines = draw(dash)
+        self.assertEqual((dash.sel, dash.front_window(), dash.proc_stands()), ("b1", "tree", [dash.proc_wid("b2")]))
+        press(dash, lines, x + 4, y)
         draw(dash)
         self.assertEqual(dash.proc_stands(), [dash.proc_wid("b2"), dash.proc_wid("b1")])
-        self.assertEqual(dash.front_window(), "tree")
+        self.assertEqual(dash.front_window(), dash.proc_wid("b1"))
+
+    def test_a_click_on_the_row_of_a_minimized_process_shows_it_with_the_keys(self):
+        dash = self.drilled()
+        wid = dash.proc_wid("b2")
+        dash.desk().undock(wid, [60, 5, 50, 12]); dash.desk().command("m", wid); dash.after_desk()
+        dash.focus_pane("tree"); lines = draw(dash)
+        self.assertTrue(dash.desk().win_of(wid).min)
+        x, y = row_at(dash, lines, "test:all")
+        press(dash, lines, x + 4, y); draw(dash)
+        self.assertEqual((dash.desk().win_of(wid).min, dash.front_window()), (False, wid))
+
+    def test_a_double_click_in_a_floating_tree_without_the_keys_opens_the_process(self):
+        dash = beside()
+        dash.a.mouse, dash.a.mouse_tty = True, True
+        dash.key("W"); dash.key("u"); dash.key("esc"); draw(dash)
+        dash.focus_pane(dash.DOC); dash.desk().raise_("tree"); lines = draw(dash)
+        self.assertNotEqual(dash.front_window(), "tree")
+        x, y = row_at(dash, lines, "gate web")
+        press(dash, lines, x + 4, y); lines = draw(dash)
+        self.assertEqual((dash.front_window(), dash.proc_windows()), ("tree", []), "one press: only the keys")
+        press(dash, lines, x + 4, y); draw(dash)
+        self.assertEqual(dash.front_window(), dash.proc_wid("b1"))
 
     def test_up_and_down_in_the_tree_open_nothing_and_esc_goes_to_the_open_one_selected(self):
         dash = self.drilled()
@@ -1007,7 +1036,7 @@ class KeysRow(unittest.TestCase):
 class Words(unittest.TestCase):
     """Every copy of the help (AGENTS.md: HELP, SETTINGS, the --help text, SKILL.md, README.md) says what T1-T2 built:
     the tree is a window (docked as a sidebar by default; it comes out and docks back; docked, it minimizes with its
-    group), a drill-in opens the process beside the tree next to the ones there, a click on a tree row does too, Esc gives
+    group), a drill-in opens the process beside the tree next to the ones there, a double-click on a tree row does too, Esc gives
     the keys to the tree, closing the last one brings the boxes back, the title line's ✕ closes the process."""
 
     def copies(self):
@@ -1027,7 +1056,7 @@ class Words(unittest.TestCase):
                 self.assertRegex(flat, r"(?i)closing the last one brings the boxes back")
                 self.assertRegex(flat, r"(?i)none of which closes")
                 self.assertRegex(flat, r"(?i)Esc (on the listing )?gives the keys to the tree")
-                self.assertRegex(flat, r"(?i)a click on a tree row opens its process too, the keys staying in the tree")
+                self.assertRegex(flat, r"(?i)a double-click on a tree row opens its process too, a click only goes to an open one")
                 self.assertRegex(flat, r"(?i)z maximizes it[^.]{0,60}Esc puts it back beside the tree|`z` maximizes it[^.]{0,60}Esc puts it back beside the tree")
                 self.assertRegex(flat, r"(?i)minimiz\w* (them all|with its group|together with its group|\(with the windows docked with it\))")
                 self.assertRegex(flat, r"(?i)✕[^.]{0,80}closes (that|the|it)( process)?[^.]{0,20}(never the session)?")

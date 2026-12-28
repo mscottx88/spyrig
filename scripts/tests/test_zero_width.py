@@ -236,7 +236,8 @@ class ZeroWidthTest(unittest.TestCase):
         for name, s in {"persona": woman + tone + ZWJ + case, "no tone": woman + ZWJ + case, "thumb": "\U0001f44d" + tone,
                         "warning": WARN + VS16, "keycap": "1" + VS16 + "\u20e3", "tone alone": tone,
                         "flag": "\U0001f3f3" + VS16 + ZWJ + "\U0001f308", "letters": "x" + ZWJ + "y",
-                        "cut": woman + tone + ZWJ, "text": "caf\u00e9"}.items():
+                        "cut": woman + tone + ZWJ, "judge": woman + tone + ZWJ + "\u2696" + VS16,
+                        "family": woman + ZWJ + "\U0001f467", "text": "caf\u00e9"}.items():
             for segs in ([Segment(s + " hi")], [Segment(c) for c in s] + [Segment(" hi")]):
                 with self.subTest(name, parts=len(segs)):
                     row = segs + [Segment("|")]
@@ -249,6 +250,21 @@ class ZeroWidthTest(unittest.TestCase):
                     out, con = _console(w, 1)
                     con.print(d.DrawnTrue(d.Lines([row])), height=1)   # --once
                     self.assertEqual(out.getvalue().rstrip("\n"), text)
+
+    def test_a_person_at_work_is_drawn_as_the_job_and_any_other_joined_emoji_as_its_first_part(self):
+        man, woman, person, tone = "\U0001f468", "\U0001f469", "\U0001f9d1", "\U0001f3fb"
+        laptop, case, girl, runner = "\U0001f4bb", "\U0001f4bc", "\U0001f467", "\U0001f3c3"
+        for s, want in ((woman + tone + ZWJ + laptop, laptop), (woman + ZWJ + case, case), (man + tone + ZWJ + laptop, laptop),
+                        (person + ZWJ + "\u2695" + VS16, "\u2695 "), (woman + tone + ZWJ + "\u2708" + VS16, "\u2708 "),
+                        (woman + ZWJ + laptop + woman + ZWJ + case, laptop + case),
+                        (woman + ZWJ + girl, woman), (woman + ZWJ + "\u2764" + VS16 + ZWJ + man, woman),
+                        (runner + tone + ZWJ + "\u2640" + VS16, runner), (woman + tone, woman), (laptop, laptop)):
+            with self.subTest(ascii(s)):
+                row = [Segment(s + " hi|")]
+                w = cell_len(row[0].text)
+                out, con = _console(w, 1)
+                d.Screen(con).update(d.Lines([row]), w, 1)
+                self.assertEqual(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out.getvalue()), want + " hi|")
 
 
 if __name__ == "__main__":

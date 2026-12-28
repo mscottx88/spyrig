@@ -127,8 +127,8 @@ class ProcessMixin:
         k = len(self.proc_windows()) % 5
         return (max(0, (W - w) // 2 + 2 * k), max(0, (H - h) // 2 + k), min(w, W), min(h, H))
 
-    # Every drill-in comes here: Enter / z in the tree or on a box, a second click on a tree row or a double-click on one, a click on
-    # a line in a grid box, a double-click on a box or on its label, Process > Zoom, info's Enter, the waiting list's
+    # Every drill-in comes here: Enter / z in the tree or on a box, a double-click on a tree row, on a line in a
+    # grid box, on a box or on its label, Process > Zoom, info's Enter, the waiting list's
     # jump from a process window.
     def drill(self, nid: str, line: int | None = None) -> str | None:
         """A drill-in on process `nid` (`line`: the listing's cursor on that line; the keys go to the listing): with the
@@ -174,17 +174,16 @@ class ProcessMixin:
         got = self.proc_stands()
         return next((w for w in reversed(self.__dict__.get("_recent") or []) if w in got), got[0] if got else None)
 
-    def proc_beside(self, nid: str, line: int | None = None, keys: bool = True) -> str | None:
+    def proc_beside(self, nid: str, line: int | None = None) -> str | None:
         """Process `nid`'s window beside the tree, in the boxes' place next to those there (`line`: its listing's cursor
-        on that line): a new one, or the one maximized; one open in a place of its own comes forward there. `keys`: it
-        has them, else they stay where they are and it is the next to have them. No undo step. No room for it there:
-        maximized (open_proc)."""
+        on that line): a new one, or the one maximized; one open in a place of its own comes forward there. It
+        has the keys. No undo step. No room for it there: maximized (open_proc)."""
         ns = self.__dict__.get("_ns_all") or self.__dict__.get("_ns") or {}
         if nid not in ns or nid == "finished":
             return None
         wid, desk = self.proc_wid(nid), self.desk()
         procs = self.__dict__.setdefault("_procs", {})
-        rec, had = procs.get(wid), self.front_window()
+        rec = procs.get(wid)
         if rec is None:
             rec = procs[wid] = {"nid": nid, "tasks": self.__dict__.get("tasks"), "grid": self.proc_grid(wid),
                                 "z": dict(cursor=None, top=0, follow=True, focus="list", dscroll=0,
@@ -204,13 +203,10 @@ class ProcessMixin:
             n = ns[nid]
             rec["z"].update(cursor=line, follow=line >= max(0, len(n.lines) - 1), dscroll=0)
         self.sel = nid
-        if keys:
-            rec["z"]["focus"] = "list"
-            desk.surface(wid)                    # (another maximized in the group gives way: it is on the screen)
-            desk.raise_(wid)
-            self.front(wid)
-        else:
-            self.proc_forward(wid, had)
+        rec["z"]["focus"] = "list"
+        desk.surface(wid)                        # (another maximized in the group gives way: it is on the screen)
+        desk.raise_(wid)
+        self.front(wid)
         return wid
 
     def proc_place(self, wid: str) -> bool:
@@ -248,7 +244,7 @@ class ProcessMixin:
         if at == len(rec) - 1:                   # (nothing had them: the session's window has)
             rec.append(had)
 
-    # A click on a row opens its process; the keys' moves and the wheel only bring forward one that is open.
+    # A double-click on a row opens its process; the keys' moves and the wheel only bring forward one that is open.
     def proc_follow(self) -> str | None:
         """The tree's selection moved (↑↓ and the other moves, the wheel over it): the selected process's window, when
         it is open, comes forward, the keys staying where they are. It opens nothing, and leaves a minimized or a

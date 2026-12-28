@@ -64,6 +64,34 @@ class DataMixin:
         except (OSError, ValueError):
             return {}
 
+    def agent_parent(self, aid: str) -> str:
+        """The agent that started agent `aid` (its meta.json's parentAgentId), "" when the session did or it is not known.
+        It never changes, so it is read once, when the file is there."""
+        known = self.__dict__.setdefault("_agent_parents", {})
+        if aid in known:
+            return known[aid]
+        meta = self.agent_meta(aid) if aid in self.agents else {}
+        up = meta.get("parentAgentId")
+        up = up if isinstance(up, str) and up != aid else ""
+        if meta:
+            known[aid] = up
+        return up
+
+    def agents_above(self, aid: str) -> list[str]:
+        """The agents above agent `aid`, the one that started it first. None for a loop in
+        damaged files: under one of its own, an agent would be in no tree."""
+        out, up = [], self.agent_parent(aid)
+        while up:
+            if up == aid or up in out:
+                return []
+            out.append(up)
+            up = self.agent_parent(up)
+        return out
+
+    def agent_home(self, aid: str, listed) -> str:
+        """Where agent `aid` sits in the tree: under the nearest agent above it that is listed, else the main session."""
+        return next((a for a in self.agents_above(aid) if a in listed), "main")
+
     def steps_text(self, t: Transcript) -> list:
         """Each step of a transcript as a styled line. A refresh formats only the steps it has not seen: the lines are
         cached per transcript, keyed by the step's (time, kind, text) and kept while the theme and icon set stay (a
@@ -184,7 +212,11 @@ class DataMixin:
             n.cmd = cmd
             if not aged_out(n.state, n.age, stale):
                 kids.append(n)
-        busy = {n.owner for n in kids if n.live}   # owners with a command or monitor still alive
+        busy = {n.owner for n in kids if n.live}   # owners with a command, a monitor or an agent still alive
+        if self.state != "dead":   # an agent at work, or with something of its own alive, keeps every agent above it busy
+            for aid, t in self.agents.items():
+                if aid in busy or not (t.reported() or t.finished() and now - mtime(t.path) > 20):
+                    busy.update(self.agents_above(aid))
         for aid, t in self.agents.items():
             age = now - mtime(t.path)
             if t.reported():
@@ -212,6 +244,9 @@ class DataMixin:
             ns[aid] = Node(aid, "agent", title, "main", state, age, self.steps_text(t), [st[3] for st in t.steps], started=started,
                            usage=self.usage_of(t), model=str(meta.get("model") or ""), base=t.dropped)
         self.workflow_nodes(ns, status, now, stale, busy)
+        for aid in self.agents:   # (here: a workflow's agent can have started one, and one above may be hidden)
+            if aid in ns and aid not in self._wf_ids:
+                ns[aid].owner = self.agent_home(aid, ns)
         for n in kids:
             if n.owner in ns:
                 ns[n.id] = n
@@ -229,8 +264,14 @@ class DataMixin:
             self._peer_items = self.peer_waits(now)
         if self.active_only:   # a finished parent stays while something of its own is still alive
             keep = {k for k, n in ns.items() if not n.finished or k == "main" or n.perm}
-            keep |= {n.owner for n in ns.values() if n.live and n.owner}
+            for n in [n for n in ns.values() if n.live]:
+                while n is not None and n.owner and n.owner not in keep:
+                    keep.add(n.owner)
+                    n = ns.get(n.owner)
             ns = {k: n for k, n in ns.items() if k in keep}
+            for k, n in ns.items():   # a failed agent whose parent is hidden moves up, as under one that aged out
+                if n.owner and n.owner not in ns and k in self.agents:
+                    n.owner = self.agent_home(k, ns)
         self._ns_all = ns            # before the / filter: the filter re-applies to it while you type
         return self.apply_filter(ns)
 

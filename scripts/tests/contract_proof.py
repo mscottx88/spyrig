@@ -73,15 +73,15 @@ def pull_out_a1(c):
 
 
 def open_two(c):
-    """Two process windows beside the tree: A1's by a click on its row, then main's by Enter on its own (the keys on it,
+    """Two process windows beside the tree: A1's by a double-click on its row, then main's by Enter on its own (the keys on it,
     the tree's before it)."""
     a = c.a
     st = c.st()
     x, y, w, h = c.screen(c.rect(st, "tree"), st)
     r = next(r for r in range(y + 1, y + h - 1) if A1[:2] in a.line(r)[x:x + w])
-    a.click(x + 1 + a.line(r)[x:x + w].find(A1[:2]), r)
-    yes(c.rect(wid=PROC + A1), "a click on a tree row did not open its process")
-    a.key("home", "enter")
+    a.double(x + 1 + a.line(r)[x:x + w].find(A1[:2]), r)
+    yes(c.rect(wid=PROC + A1), "a double-click on a tree row did not open its process")
+    a.key("esc", "home", "enter")
     st = c.st()
     yes(c.rect(st, PROC + A1) and c.keys_on(st), "the two are not side by side beside the tree")
 
@@ -602,6 +602,7 @@ def c1b(c, way):
     st = c.st()
     yes(c.shown(st), f"a click on a row closed {k.label}")
     yes(c.keys_on(st), f"a click on a row does not give {k.label} the keys")
+    yes(k.wid != "tree" or not opened_process(st, A1[:2]), "a click on a tree row opened its process")
     time.sleep(.5)   # (the choice is not a double-click with the click that selected)
     c.row_at, picked = at[1], a.line(at[1])
     if way == "mouse":

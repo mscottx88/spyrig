@@ -24,7 +24,7 @@ HELP = [
     ("Look", [("Enter  or  z", "zoom: the selected process in a window of its own, one per process, several at once: beside "
                                "the process tree, in the boxes' place, while the tree is on screen (keys on its listing; "
                                "next to the ones open there, none of which closes: side by side, and as tabs when there is "
-                               "no room; a click on a tree row opens its process too, the keys staying in the tree; Esc "
+                               "no room; a double-click on a tree row opens its process too, a click only goes to an open one; Esc "
                                "gives the keys to the tree; closing the last one brings the boxes back; z "
                                "maximizes it, Esc puts it back beside the tree; they come back with their session, at the "
                                "next start too), else maximized (one docked into another "
@@ -132,7 +132,7 @@ HELP.insert(len(HELP) - 1, ("Panes", [
                 "it. Docked (W d, Ctrl+arrows, a drag to an edge) it stays until q, its key, ✕ or W w; Esc and a key "
                 "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP.insert(len(HELP) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
-    ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (its process opens beside the tree, the keys staying there; an open one comes forward with the keys), a session, a box's name, a settings row, "
+    ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (an open process comes forward with the keys; a double-click opens one that is not), a session, a box's name, a settings row, "
               "a waiting item, an info task, a history event; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), open a process window's line (its details), switch, jump to it, change the setting; a pane's name maximizes or restores it "
@@ -330,8 +330,8 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   zoom opened maximized closes, one maximized from a window goes back to its place, a floating one closes, a placed
 #   one gives the keys back (the docked dialogs' rule). zoom on a docked process window maximizes it
 #   alone; Esc puts it back docked. While the process tree is on screen a drill-in opens the process beside the tree, in
-#   the boxes' place, next to the process windows there, none of which closes; so does a click on a tree row, the keys
-#   staying in the tree. Esc on its listing gives the keys to the tree and closes nothing; the boxes are back (the tree
+#   the boxes' place, next to the process windows there, none of which closes; so does a double-click on a tree row (a
+#   click only goes to an open one). Esc on its listing gives the keys to the tree and closes nothing; the boxes are back (the tree
 #   as wide as it was) when the last one closes; z maximizes it over the frame and Esc puts it back beside the tree.
 #   With the tree closed, minimized or too narrow, zoom maximizes.
 # - / searches; while you type, letters are text and the move keys still move (the grid / tree filter too); Enter keeps

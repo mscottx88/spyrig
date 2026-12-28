@@ -224,7 +224,7 @@ class TakenBack(unittest.TestCase):
 
 
 class StillAClick(unittest.TestCase):
-    def test_pressed_and_let_go_on_the_row_it_opens_beside_the_tree_and_esc_is_a_key(self):
+    def test_pressed_and_let_go_on_the_row_it_is_selected_and_twice_it_opens(self):
         dash = dash_()
         lines = draw(dash)
         x, y = row_at(dash, lines, "gate web")
@@ -233,8 +233,34 @@ class StillAClick(unittest.TestCase):
         dash.key(ev); draw(dash)
         pull(dash, x + 5, y - dash._ws[0])       # (a slip of one column)
         drop(dash, x + 5, y - dash._ws[0])
+        self.assertEqual((dash.sel, dash.proc_windows(), dash.front_window()), ("b1", [], "tree"))
+        lines = draw(dash)
+        ev = d.Mouse("press", x + 4, y, 0)
+        ev.hit = d.hit_at(lines, x + 4, y)
+        dash.key(ev); draw(dash)
+        drop(dash, x + 4, y - dash._ws[0])
         self.assertEqual(dash.proc_stands(), [dash.proc_wid("b1")])
-        self.assertEqual(dash.front_window(), "tree")
+        self.assertEqual(dash.front_window(), dash.proc_wid("b1"))
+
+    def test_the_second_press_of_a_double_click_dragged_off_moves_the_window_and_esc_closes_it_again(self):
+        for end in ("drop", "esc"):
+            with self.subTest(end):
+                dash = dash_()
+                lines = draw(dash)
+                x, y = row_at(dash, lines, "gate web")
+                for k in range(2):
+                    ev = d.Mouse("press", x + 4, y, 0)
+                    ev.hit = d.hit_at(lines, x + 4, y)
+                    dash.key(ev); lines = draw(dash)
+                    if k == 0:
+                        drop(dash, x + 4, y - dash._ws[0])
+                pull(dash, 90, 12)
+                if end == "esc":
+                    dash.key("esc"); draw(dash)
+                    self.assertEqual(dash.proc_windows(), [])
+                else:
+                    drop(dash, 90, 12)
+                    self.assertEqual(dash.desk().win_of(dash.proc_wid("b1")).rect[1], 12)
 
     def test_the_finished_agents_heading_and_a_terminal_that_loses_releases_drag_nothing(self):
         dash = dash_()

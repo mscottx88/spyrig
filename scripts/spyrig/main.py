@@ -32,7 +32,7 @@ Zoom (Enter or z) opens a process in a window of its own, maximized: one per pro
 back, its ❐ makes it a normal window you move, dock and tile like any other, q closes it. In it, Enter (or a double-click)
 on a line brings the line's details out as a window of their own, which follows the listing's cursor. With the process tree on
 screen it shows beside the tree instead, in the boxes' place next to the ones open there, none of which closes (side
-by side, and as tabs when there is no room; a click on a tree row opens its process too, the keys staying in the tree,
+by side, and as tabs when there is no room; a double-click on a tree row opens its process too, a click only goes to an open one,
 and ↑↓ there bring an open one forward; Esc gives the keys to the tree, closing the last one brings the boxes back, z
 maximizes it and Esc puts it back beside the tree; they come back as they were with their session, at the next start too;
 the ✕ on the session window's title line closes it, never the session); the tree closed, minimized or too narrow, it is maximized. The screen is one frame: a title bar (project · branch, the session's
@@ -167,8 +167,8 @@ is built in: the layout W r gives. A window the layout has that is not there (it
 that it does not name stays as it is; W z takes a switch back.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
-else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (its process opens beside
-the tree, the keys staying there; an open one comes forward with the keys; dragged off the tree, its process's
+else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (an open process
+comes forward with the keys, a double-click opens one that is not; dragged off the tree, its process's
 window, a new one or the one open, goes where it is let go, as a window dragged by its title; on the tree again, nothing), a session or a settings row, and a double-click does what Enter does
 (on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen; on a line in a process window: its details, out), a key hint acts as its
 key, a window's - □ ✕ minimize, maximize (❐ restore while maximized) and close it (a process window's ❐ makes it a normal window); a button

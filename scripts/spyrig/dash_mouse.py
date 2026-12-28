@@ -108,6 +108,7 @@ class MouseMixin:
         if back:                                   # its content (a line between its parts or members too): to the front
             self.back_press(at, w)                 # with the keys, nothing else (a drag of a tree row may follow)
             if row[0] == "trow":
+                self.double(row)                   # (a second press on the row opens its process: a double-click)
                 self.row_hold(ev, row[1], self.row_state())
             return True
         if w.docked and self.member_line_press(at, w):
@@ -127,7 +128,8 @@ class MouseMixin:
     # front with the keys and does nothing else: no line opened, no row selected, no fold, no cursor moved. Its chrome
     # acts as on any desktop: its title line's buttons, a drag of its title or a label (past windows.SLIP), a drag of its
     # border; a double-click on its title still maximizes. A press there again (the window has the keys now) is a
-    # click, a single one: the first press of a double-click only brought the window forward.
+    # click, a single one: the first press of a double-click only brought the window forward. Not on a row of the process
+    # tree: a double-click there opens its process, whichever window had the keys.
     def keys_win(self):
         """The window on screen with the keys (a docked member's: its group's), None: none is."""
         desk = self.desk()
@@ -276,15 +278,15 @@ class MouseMixin:
             self._click = None
             self.tree_fold_toggle(target[1])
             return True
-        if kind == "trow":                         # a row of the process tree: a click opens its process beside the
-            was = self.row_state()                 # (held, it may be dragged off the tree: row_pull)
-            self.sel = nid = target[1]             # tree, the keys staying in the tree; one open comes forward with
-            self.focus_pane("tree")                # the keys, as a double-click's does
+        if kind == "trow":                         # a row of the process tree: a click selects it, and an open process
+            was = self.row_state()                 # comes forward with the keys; only a double-click opens one that is
+            self.sel = nid = target[1]             # not, so a look round the tree opens no windows (held, the row may
+            self.focus_pane("tree")                # be dragged off the tree: row_pull)
             if double:
                 self._click = None
                 self.drill(nid)
-            elif nid != "finished" and self.tree_beside():   # (a row of the finished agents' heading: selected)
-                self.proc_beside(nid, keys=self.proc_wid(nid) in (self.__dict__.get("_procs") or {}))
+            elif self.proc_wid(nid) in (self.__dict__.get("_procs") or {}):
+                self.proc_beside(nid)
             self.row_hold(ev, nid, was)
             return True
         if kind in ("node", "detail") and (line := self.clicked_line(target[1], ev.y, hit)) is not None:

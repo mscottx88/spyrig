@@ -654,18 +654,23 @@ def at_focus(a):
 
 
 @check("tree")
-def sidebar_click_another_row_opens_it_the_keys_in_the_sidebar(a):
+def sidebar_a_click_on_a_row_opens_nothing_and_a_double_click_opens_it(a):
     a.click(*row_of(a, A2))
-    yes(by_the_tree(a, A2), "not opened beside the tree")
+    time.sleep(.5)
+    yes(side_has_the_keys(a), "a click: the sidebar lost the keys")
+    same(listings(a), 0, "process windows after a click")
+    a.double(*row_of(a, A2))
+    yes(by_the_tree(a, A2), "a double-click: not opened beside the tree")
     yes(not zoomed(a, A2), "it zoomed over the frame")
-    yes(side_has_the_keys(a), "the sidebar lost the keys")
+    yes("Esc tree" in menu(a), f"a double-click: no keys: {menu(a)!r}")
 
 
 @check("tree")
 def sidebar_a_click_on_an_open_row_or_a_double_click_gives_it_the_keys(a):
-    a.click(*row_of(a, A2))
+    a.double(*row_of(a, A2))
+    a.key("esc")
     time.sleep(.5)
-    yes(by_the_tree(a, A2) and side_has_the_keys(a), "a click: not opened, the keys in the tree")
+    yes(by_the_tree(a, A2) and side_has_the_keys(a), "not opened, or Esc did not give the tree the keys")
     a.click(*row_of(a, A2))
     yes("Esc tree" in menu(a), f"a click on its row again: no keys: {menu(a)!r}")
     time.sleep(.5)
@@ -849,14 +854,14 @@ def tree_drill_esc_gives_the_tree_the_keys_and_closing_brings_the_boxes_back(a):
 
 
 @check("tree")
-def tree_drill_three_clicked_rows_show_side_by_side_and_close_one_at_a_time(a):
+def tree_drill_three_double_clicked_rows_show_side_by_side_and_close_one_at_a_time(a):
     a.resize(160, 45)
     w0 = tree_width(a)
     for k, n in enumerate((A1, A2, A3), 1):
-        a.click(*row_of(a, n))
-        time.sleep(.5)
-        same(listings(a), k, f"process windows beside the tree after {k} clicks")
-        yes(side_has_the_keys(a), "the keys left the tree")
+        a.double(*row_of(a, n))
+        same(listings(a), k, f"process windows beside the tree after {k} double-clicks")
+        yes("Esc tree" in menu(a), f"a double-click: no keys: {menu(a)!r}")
+        a.key("esc")
     same(tree_width(a), w0, "the tree as wide as it was")
     one_line(a, "three beside the tree")
     a.key("up")
@@ -883,9 +888,8 @@ def tree_drill_three_clicked_rows_show_side_by_side_and_close_one_at_a_time(a):
 def tree_drill_z_then_v_puts_it_back_among_the_others(a):
     a.resize(160, 45)
     for n in (A1, A2):
-        a.click(*row_of(a, n))
-        time.sleep(.5)
-    a.key("esc", "z")
+        a.double(*row_of(a, n))
+    a.key("z")
     yes(not pane(a, "process tree"), "z: not over the frame")
     a.key("v")
     yes(pane(a, "process tree") and side_has_the_keys(a), "v: the tree does not have the keys")
@@ -911,11 +915,11 @@ def tree_drill_no_room_makes_tabs(a):
 
 
 def three_beside(a, resized=True):
-    """Three clicked rows side by side, the line between the first two dragged: the columns where their lines are."""
+    """Three double-clicked rows side by side, the keys in the tree, the line between the first two dragged: the columns where their lines are."""
     a.resize(160, 45)
     for n in (A1, A2, A3):
-        a.click(*row_of(a, n))
-        time.sleep(.5)
+        a.double(*row_of(a, n))
+    a.key("esc")
     same(listings(a), 3, "process windows beside the tree")
     if resized:
         x, y = beside_lines(a)[1], ws_top(a) + 6
@@ -1008,7 +1012,8 @@ def tree_row_dropped_on_a_windows_edge_docks_its_process_there(a):
 
 @check("tree")
 def tree_row_held_at_the_top_edge_opens_the_layouts_bar_and_esc_changes_nothing(a):
-    a.click(*row_of(a, A2))                                      # (one open beside the tree: it stays as it is)
+    a.double(*row_of(a, A2))
+    a.key("esc")                                                 # (one open beside the tree: it stays as it is)
     time.sleep(.5)
     was, lines = listings(a), beside_lines(a)
     for name in (A1, A2):
@@ -1032,9 +1037,8 @@ def tree_row_dropped_back_on_the_tree_changes_nothing(a):
     same(listings(a), 0, "process windows")
     pulled(a, A1, (x + 4, y + h - 3))                            # (never off the tree)
     same(listings(a), 0, "process windows after a drag inside the tree")
-    a.click(*row_of(a, A1))                                      # a click still opens it beside the tree
-    time.sleep(.5)
-    yes(by_the_tree(a, A1) and side_has_the_keys(a), "a click after a drag")
+    a.double(*row_of(a, A1))                                     # a double-click still opens it beside the tree
+    yes(by_the_tree(a, A1), "a double-click after a drag")
 
 
 @check("tree")

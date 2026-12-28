@@ -12,6 +12,10 @@ from spyrig.render import exact_frame
 
 
 EMOJI_JOINS = re.compile("[\u200d\ufe0f\U0001f3fb-\U0001f3ff]")   # joiner, emoji-style selector (VS16), skin tones
+# a person joined with what they work with, and nothing after it: farmer, cook, student, singer, artist, teacher, factory
+# worker, technologist, office worker, mechanic, scientist, astronaut, firefighter; health worker, judge, pilot
+JOB = re.compile("[\U0001f468\U0001f469\U0001f9d1]\u200d([\U0001f33e\U0001f373\U0001f393\U0001f3a4\U0001f3a8\U0001f3eb"
+                 "\U0001f3ed\U0001f4bb\U0001f4bc\U0001f527\U0001f52c\U0001f680\U0001f692\u2695\u2696\u2708])\ufe0f?(?!\u200d)")
 
 
 @lru_cache(maxsize=4096)
@@ -19,10 +23,12 @@ def _apart(text: str) -> str:
     """`text` (holding one of EMOJI_JOINS) in characters every terminal draws in the cells rich counted for it. rich
     counts a joined emoji (a woman, a skin tone, a joiner, a briefcase) as the one picture some terminals draw; VS
     Code's draws each part, so the row came out wider than its window, its right border moved and its end wrapped onto
-    the row below. The first part stands for the whole, and a character rich widened for VS16 gets a space after it."""
+    the row below. The first part stands for the whole, but for a person at work the job's (a laptop, a briefcase):
+    it tells one persona from another. A character rich widened for VS16 gets a space after it."""
     cells = cell_len(text)
     text = re.sub("[\U0001f3fb-\U0001f3ff]", "", text)
     if cell_len(EMOJI_JOINS.sub("", text)) != cells:   # else this rich counts every part: they all stay
+        text = JOB.sub(lambda m: m[1] + " " * (2 - cell_len(m[1])), text)
         text = re.sub("\u200d.?", "", text, flags=re.S)
         text = re.sub("(.)\ufe0f+\u20e3?", lambda m: m[1] + " " * (cell_len(m[0]) - cell_len(m[1])), text, flags=re.S)
     text = EMOJI_JOINS.sub("", text)

@@ -36,7 +36,7 @@ The yardstick (owner): "an intuitive windows-like experience." Each capability n
 | ID | Capability | Mouse | Keys | Menu |
 |---|---|---|---|---|
 | C1 | **Focus** | A first click only focuses | Tab and Shift+Tab go to the next window | Window list click |
-| C1b | **Select, then open** | A click selects; a double-click opens; a click on a tree row opens that process's window beside the tree, the keys staying in the tree, or gives the keys to the one already open (E01 story 1.1, owner's decision); ↑ and ↓ in the tree bring an open one forward and open nothing | Enter opens | Process > Open |
+| C1b | **Select, then open** | A click selects; a double-click opens; on a tree row too: a double-click opens that process's window beside the tree, a click opens nothing and gives the keys to the one already open (owner's decision, superseding E01 story 1.1's, where one click opened it); ↑ and ↓ in the tree bring an open one forward and open nothing | Enter opens | Process > Open |
 | C2 | **Move** | Drag the title (on a line shared with the window above: the name) | `W`, then plain arrows (D7) | — |
 | C3 | **Resize** | Drag a border or corner; the line two placed windows share resizes both, in every layout, anywhere on it but a name or a button | `W`, then Shift+arrows | — |
 | C4 | **Maximize and restore** | □ or ❐, or double-click the title | `W x`; Ctrl+↑ and Ctrl+↓ act on the pane with the keys | Window > Maximize or restore |
