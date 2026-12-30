@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from spyrig import windows
 import dashboard as d
 from test_frame import dash_in
-from test_mouse import draw, plain
+from test_mouse import draw, find, plain, press
 from proc_help import shown
 
 WID = "session/b2"
@@ -189,6 +189,44 @@ class Docked(unittest.TestCase):
         dash.info_open("b2")
         self.assertEqual((shown(dash), dash.sel, dash.open_overlays(), dash.front_window()),
                          ("zoom", "b2", ["info", dash.DETAILS], dash.proc_wid("b2")))   # its process window in front (redesign phase 2)
+
+    def docked_waits(self, tasks=None):
+        """The waiting list docked at the right edge, with the keys: a1 waits, and b2 in the session at `tasks`."""
+        dash = dash_in()
+        item = dict(kind="permission", mark="!", what="Bash: x", where="here", since=0, dim=False)
+        dash.wait_items = lambda now=None: [dict(item, tasks=dash.tasks, node="a1"), dict(item, tasks=tasks or dash.tasks, node="b2")]
+        draw(dash)
+        dash.key("w"); draw(dash)
+        dash.desk().step("right", "waits"); dash.desk().cancel()
+        return dash, draw(dash)
+
+    def test_a_docked_waiting_list_stays_when_an_item_is_chosen(self):
+        """By Enter, a double-click or !, on this session's item or another's: the list is every session's."""
+        other = Path("/tmp/other/tasks")
+        for way in ("enter", "double", "!"):
+            for tasks in (None, other):
+                with self.subTest(way=way, tasks=tasks):
+                    dash, lines = self.docked_waits(tasks)
+                    went, rect = [], dash._rects["waits"]
+                    dash.switch_to = lambda t: (went.append(t), setattr(dash, "tasks", t))
+                    if way == "double":
+                        x, y = find(lines, lambda m: m.get("hit") == ("wait", 1))
+                        press(dash, lines, x, y); press(dash, lines, x, y)
+                    else:
+                        dash._jump_last = next((str(r["tasks"]), r["kind"], r["node"], r["since"]) for r in dash.wait_items())
+                        dash.key("down"); dash.key(way)
+                    draw(dash)
+                    self.assertEqual((dash.sel, dash.front_window(), went), ("b2", "", [tasks] if tasks else []))
+                    self.assertEqual((dash.open_overlays(), dash._rects.get("waits")), (["waits"], rect))
+
+    def test_a_docked_info_stays_on_a_double_click(self):
+        dash = dash_in()
+        draw(dash)
+        dash.key("i"); draw(dash)
+        dash.desk().step("right", "info"); dash.desk().cancel(); lines = draw(dash)
+        x, y = find(lines, lambda m: (m.get("hit") or ("",))[0] == "info")
+        press(dash, lines, x, y); press(dash, lines, x, y); draw(dash)
+        self.assertIn("info", dash.open_overlays())
 
 
 class Arrows(unittest.TestCase):

@@ -43,6 +43,8 @@ import os
 import re
 from pathlib import Path
 
+from spyrig.codes import json_line
+
 LAUNCH_SLACK = 5.0          # seconds between an empty w*.output and its run's script file (rule 4)
 OUTPUT_CAP = 8 * 1024 * 1024   # a finished w*.output or end file larger than this is not parsed
 SCRIPT_HEAD = 16 * 1024     # bytes of a script read for its meta
@@ -173,7 +175,7 @@ def _read_json(path: Path, size: int, end_file: bool = False) -> dict | None:
     if size > OUTPUT_CAP:
         return _too_big(path, size, end_file)
     try:
-        data = json.loads(path.read_bytes())
+        data = json_line(path.read_bytes())
     except (OSError, ValueError):
         return None   # missing, or caught half written: read again when it changes
     return data if isinstance(data, dict) else None
@@ -218,7 +220,7 @@ class Journal:
         self.buf = lines.pop()   # a partial last line: completed by the next read
         for raw in lines:
             try:
-                o = json.loads(raw)
+                o = json_line(raw)
             except ValueError:
                 continue
             if isinstance(o, dict):
@@ -312,7 +314,7 @@ class Run:
         for aid in self.journal.agents:
             if not self.metas.get(aid):   # read once; one not written yet is tried again
                 try:
-                    m = json.loads((self.dir / f"agent-{aid}.meta.json").read_bytes())
+                    m = json_line((self.dir / f"agent-{aid}.meta.json").read_bytes())
                 except (OSError, ValueError):
                     m = {}
                 self.metas[aid] = m if isinstance(m, dict) else {}

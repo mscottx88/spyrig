@@ -6,7 +6,8 @@ import json, math, os, re
 from dataclasses import dataclass
 from pathlib import Path
 from spyrig import common
-from spyrig.common import claude_dir, dash_dir, READ_BLOCK, json_line, one_line, _number, epoch
+from spyrig.codes import json_line
+from spyrig.common import claude_dir, dash_dir, READ_BLOCK, one_line, _number, epoch
 from spyrig.theme import icon
 
 

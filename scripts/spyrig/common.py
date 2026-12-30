@@ -1,11 +1,13 @@
 """Where Claude Code keeps things (claude_dir, dash_dir, the temp roots, a session's transcript), times (epoch, hms,
 ago), small text helpers (one_line, clip, tilde, bar), shared constants and the Resource limits (set_limits rebinds
-UNCAPPED: other modules read it as common.UNCAPPED). Stdlib only."""
+UNCAPPED: other modules read it as common.UNCAPPED). Stdlib and spyrig.codes only."""
 from __future__ import annotations
 
 import json, os, re, time
 from datetime import datetime
 from pathlib import Path
+
+from spyrig.codes import no_codes
 
 
 # ---------- where Claude Code keeps things (its own overrides honoured, as bin/spyrig does) ----------
@@ -32,8 +34,6 @@ def claude_tmp_roots() -> list[Path]:
         if p is not None and p not in out:
             out.append(p)
     return out
-
-ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 _MANIFEST: list = []
 
@@ -107,14 +107,6 @@ def mtime_of(path: Path) -> float:
 READ_BLOCK = 8 * 1024 * 1024   # bytes a transcript is read in at a time (a first read of a big one)
 
 
-def json_line(raw: bytes):
-    """json.loads(raw) for one transcript line, minus its encoding sniffing: a line that starts like a JSON object or
-    array with no NUL in its first bytes is UTF-8, exactly what json.loads would pick; anything else takes json.loads."""
-    if raw[:1] in (b"{", b"[") and b"\x00" not in raw[:4]:
-        return json.loads(raw.decode("utf-8", "surrogatepass"))
-    return json.loads(raw)
-
-
 def clip(v: str, limit: int) -> str:
     return v if len(v) <= limit else v[:limit] + f"\n… ({len(v) - limit} more characters)"
 
@@ -130,7 +122,7 @@ def tilde(v: str) -> str:
 
 def one_line(v: str, limit: int = 160) -> str:
     """Tool inputs can be whole documents (an issue description, a file); a step is one line."""
-    v = " ".join(str(v).split())
+    v = " ".join(no_codes(str(v)).split())
     return v if len(v) <= limit else v[: limit - 1] + "…"
 
 

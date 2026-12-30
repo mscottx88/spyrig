@@ -5,7 +5,8 @@ from __future__ import annotations
 import json, os, re, subprocess, sys, time
 import base64, platform, shutil
 from pathlib import Path
-from spyrig.common import ANSI, tilde, one_line, ASK_TOOL, UUID, transcript_of, last_activity
+from spyrig.codes import no_codes
+from spyrig.common import tilde, one_line, ASK_TOOL, UUID, transcript_of, last_activity
 
 
 PROC_TTL = 0.15   # seconds one walk of /proc serves: a refresh's readers share it (refreshes are 0.25 s apart or more)
@@ -236,7 +237,7 @@ def proc_start(pid_dir: Path, proc_stat: Path = Path("/proc/stat")) -> float | N
 
 
 def last_line(path: str | None, limit: int = 100) -> str:
-    """The last non-empty line of a file (its last 4 KB read), ANSI stripped; never from a .env* file."""
+    """The last non-empty line of a file (its last 4 KB read), terminal codes dropped; never from a .env* file."""
     if not path:
         return ""
     p = Path(path)
@@ -249,7 +250,7 @@ def last_line(path: str | None, limit: int = 100) -> str:
     except OSError:
         return ""
     for line in reversed(tail.splitlines()):
-        line = ANSI.sub("", line).replace("\r", "").strip()
+        line = no_codes(line).replace("\r", "").strip()
         if line:
             return one_line(line, limit)
     return ""

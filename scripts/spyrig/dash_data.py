@@ -5,6 +5,7 @@ from __future__ import annotations
 import json, subprocess, time
 from datetime import datetime
 from rich.text import Text
+from spyrig.codes import json_line
 from spyrig.common import local_hms, ago, set_limits, poll_safe, mtime_of, tilde, one_line, transcript_of
 from spyrig.theme import FINISHED, md_inline, icon
 from spyrig.usage import read_line_context, Usage
@@ -60,7 +61,7 @@ class DataMixin:
 
     def agent_meta(self, aid: str) -> dict:
         try:
-            return json.loads(self.agents[aid].path.with_suffix(".meta.json").read_text())
+            return json_line(self.agents[aid].path.with_suffix(".meta.json").read_bytes())
         except (OSError, ValueError):
             return {}
 

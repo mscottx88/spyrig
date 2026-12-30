@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json, os, re, sys, time
 from pathlib import Path
+from spyrig.codes import json_line
 from spyrig.common import dash_dir, poll_safe, one_line, ASK_TOOL, epoch, transcript_of
 from spyrig.readers import Transcript
 
@@ -82,7 +83,7 @@ class EventTail:
         out = []
         for raw in lines:
             try:
-                ev = json.loads(raw)
+                ev = json_line(raw)
             except ValueError:
                 continue
             if isinstance(ev, dict):

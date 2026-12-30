@@ -829,7 +829,7 @@ class PanesMixin:
         """A click on the window list's entry `p` (a pane of the session's window, or another window's id)."""
         now, last = time.time(), self.__dict__.get("_list_click")
         state = lambda: next((w["state"] for w in self.window_rows() if w["on"] == p), None)
-        if last is not None and last[0] == p and now - last[1] <= DOUBLE_CLICK:
+        if last is not None and last[0] == p and 0 <= now - last[1] <= DOUBLE_CLICK:
             self._list_click = None
             with self.one_undo():
                 if last[2] is not None and last[2] == self.__dict__.get("_undo_n"):
@@ -927,8 +927,7 @@ class PanesMixin:
         process's, its parts "listing" and "details"; its listing pulled out into a window of its own: the process's,
         its details there: "details" and the process's, as those windows' titles say)."""
         if (wid := self.proc_of(p)) is not None:
-            shut = p in (self.__dict__.get("_part_shut") or {})   # (details closed in a window of their own)
-            if p != wid and self.part_window(p) != p and not shut:
+            if p != wid and self.part_window(p) != p:
                 return "listing" if self.proc_part(p) == "list" else "details"
             n = self.proc_node(wid)
             name = n.title if n is not None else self._procs[wid]["nid"]

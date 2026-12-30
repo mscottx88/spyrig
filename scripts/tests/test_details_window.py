@@ -228,7 +228,7 @@ class WhileOut(unittest.TestCase):
         self.assertEqual(on_details(dash, lines, det), "")
 
     def test_closed_there_they_open_there_again(self):
-        for way in ("enter", "list", "x"):
+        for way in ("enter", "panes", "x"):
             with self.subTest(way=way):
                 dash, wid, det = opened("b2", "enter")
                 window_keys(dash, "left", "down"); lines = draw(dash)
@@ -236,9 +236,10 @@ class WhileOut(unittest.TestCase):
                 press(dash, lines, *button(dash, det, "close")) if way == "x" else dash.key("q")
                 draw(dash)
                 self.assertNotIn(det, dash._rects)
-                row = next(w for w in dash.window_rows() if w["on"] == det)
-                self.assertEqual((row["state"], row["member"]), ("closed", wid))
-                dash.show_pane(det) if way == "list" else dash.key("enter")
+                self.assertNotIn(det, [w["on"] for w in dash.window_rows()])       # nothing left on the window list
+                row = next(w for w in dash.proc_part_rows(wid) if w["on"] == det)   # View > Panes has them, closed
+                self.assertEqual((row["state"], row["member"], dash.pane_name(det)), ("closed", wid, "details"))
+                dash.show_pane(det) if way == "panes" else dash.key("enter")
                 draw(dash)
                 self.assertEqual((dash._rects[det], dash.front_window()), (rect, det))
 

@@ -12,9 +12,10 @@ class MouseMixin:
     (SessionMixin.__init__)."""
 
     def double(self, target: tuple) -> bool:
-        """Whether this press is the second on the same target within DOUBLE_CLICK seconds (a third starts over)."""
+        """Whether this press is the second on the same target within DOUBLE_CLICK seconds (a third starts over).
+        The clock can be set back between two presses: then they are two clicks."""
         now, last = time.time(), self.__dict__.get("_click")
-        if last is not None and last[0] == target and now - last[1] <= DOUBLE_CLICK:
+        if last is not None and last[0] == target and 0 <= now - last[1] <= DOUBLE_CLICK:
             self._click = None
             return True
         self._click = (target, now)
@@ -580,6 +581,8 @@ class MouseMixin:
         if not target:
             return True
         kind, arg = target[0], target[1] if len(target) > 1 else None
+        # Enter on the row: as the key does it (a docked dialog stays open: docked_key)
+        enter = lambda: self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.screen_key(ov, "enter")
         if ov == "settings" and kind == "shead":   # a section's heading: folds / unfolds it
             fold = self.__dict__.setdefault("_set_fold", set())
             fold.symmetric_difference_update({arg})
@@ -593,14 +596,14 @@ class MouseMixin:
         elif ov == "waits" and kind == "wait":
             self.waits["i"] = arg
             if double:
-                return self.waits_key("enter")
+                return enter()
         elif ov == "info" and kind == "info":     # a task row: select it (its details show below); double: ⏎
             if self.info.get("i") != arg:
                 self.info["dback"] = 0
             self.info["i"], self.info["head"] = arg, None
             self.info_keys_to("list")
             if double:
-                return self.info_key("enter")
+                return enter()
         elif ov == "info" and kind == "ihead":     # a section's heading: folds / unfolds it
             fold = self.__dict__.setdefault("_info_fold", set())
             fold.symmetric_difference_update({arg})
@@ -610,24 +613,24 @@ class MouseMixin:
             if self.info_targets():               # ⏎ there (its task's window)
                 self.info_keys_to("details")
                 if double:
-                    return self.info_key("enter")
+                    return enter()
         elif ov == "picker" and kind == "pick":   # a click selects a session; a double-click (or Enter) chooses it (owner
             self.picker["i"] = arg                # "Select; double-click opens", superseding the earlier "one
             if double:                            # click chooses"). Not previewed on a click: loading it behind took
-                return self.picker_key("enter")   # long enough that the second press of a double-click came too late
+                return enter()   # long enough that the second press of a double-click came too late
         elif ov == "overview" and kind == "ov":   # a click selects a session, a double-click chooses it, as in the list
             self.overview["i"] = arg
             if double:
-                return self.overview_key("enter")
+                return enter()
         elif ov == "layouts" and kind == "layout":   # a click selects a layout, a double-click uses it
             self.layouts["i"] = arg
             self.layouts.pop("sure", None)
             if double:
-                return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.layouts_key("enter")
+                return enter()
         elif ov == "timeline" and kind == "hist":   # a click selects an event, a double-click opens its process
             self.timeline_hold(arg)
-            if double:                              # (docked, it stays open behind it: docked_key)
-                return self.docked_key(ov, "enter") if self.docked_dialog(ov) else self.timeline_key("enter")
+            if double:
+                return enter()
         return True
 
     def clicked_line(self, nid: str, y: int, hit: dict) -> int | None:

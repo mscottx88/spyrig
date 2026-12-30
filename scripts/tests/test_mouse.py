@@ -527,7 +527,8 @@ class Grid(unittest.TestCase):
         with unittest.mock.patch.object(d.time, "time", return_value=t + d.DOUBLE_CLICK + 0.05):
             press(dash, lines, *at)
         self.assertEqual(shown(dash), "grid")
-        press(dash, lines, *at)                                          # this one is quick after the last
+        with unittest.mock.patch.object(d.time, "time", return_value=t + d.DOUBLE_CLICK + 0.15):
+            press(dash, lines, *at)                                      # this one is quick after the last
         self.assertEqual(shown(dash), "zoom")
 
     def test_the_comet_follows_the_click(self):
@@ -541,6 +542,14 @@ class Grid(unittest.TestCase):
         draw(dash)
         self.assertTrue(dash.border_painters(ns, ns["b3"], "green"))         # the click moved it
         self.assertFalse(dash.border_painters(ns, ns["a1"], "green"))
+
+    def test_a_clock_set_back_between_two_presses_makes_no_double_click(self):
+        """A computer's clock can step back by seconds: two grabs of a title, seconds apart, are still two."""
+        dash = d.Dashboard.__new__(d.Dashboard)
+        with unittest.mock.patch("time.time", side_effect=[100.0, 98.6, 98.8]):
+            self.assertFalse(dash.double(("title", "")))
+            self.assertFalse(dash.double(("title", "")), "1.6 s later, on a clock set back 3 s")
+            self.assertTrue(dash.double(("title", "")), "a real one still counts")
 
     def test_the_finished_agents_box_double_click_shows_the_sidebar_like_enter(self):
         dash = grid_dash()

@@ -5,7 +5,8 @@ import html, json, os, re, shlex
 from pathlib import Path
 from spyrig import workflows as wf
 from spyrig import common
-from spyrig.common import ANSI, local_hms, READ_BLOCK, json_line, clip, tilde, one_line, _number, ASK_TOOL, epoch
+from spyrig.codes import no_codes, json_line
+from spyrig.common import local_hms, READ_BLOCK, clip, tilde, one_line, _number, ASK_TOOL, epoch
 from spyrig.theme import FINISHED, MD, icon
 from spyrig.usage import compact
 
@@ -405,7 +406,7 @@ class LogTail:
             chunk = f.read()
         self.offset += len(chunk)
         for line in chunk.decode("utf-8", "replace").splitlines():
-            line = ANSI.sub("", line).replace("\r", "")
+            line = no_codes(line).replace("\r", "")
             if not line.strip():
                 continue
             if m := PW_TOTAL.search(line):
@@ -429,7 +430,7 @@ VIEW_KEEP = 20_000   # lines (a log) or steps (a transcript) the e viewer keeps;
 
 class FileView:
     """What the e viewer shows: a log or output file's whole text, read
-    as it grows (ANSI stripped; a line rewritten with \\r shows its last state, as a terminal would), or a transcript
+    as it grows (terminal codes dropped; a line rewritten with \\r shows its last state, as a terminal would), or a transcript
     (.jsonl) as readable steps with their full input and results, never the raw JSON lines."""
 
     def __init__(self, path: Path):
@@ -471,7 +472,7 @@ class FileView:
 
     @staticmethod
     def clean(raw: bytes) -> str:
-        line = ANSI.sub("", raw.decode("utf-8", "replace")).rstrip("\r")
+        line = no_codes(raw.decode("utf-8", "replace")).rstrip("\r")
         return line.rsplit("\r", 1)[-1].expandtabs(4)
 
     def text_lines(self) -> list[str]:

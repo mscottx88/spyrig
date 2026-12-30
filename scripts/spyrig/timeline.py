@@ -6,9 +6,10 @@ the two small readers the dashboard has no incremental copy of (the questions as
 whole hook events file), and the sort."""
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
+
+from spyrig.codes import json_line
 
 ASK_TOOL = "AskUserQuestion"
 LIMIT = 500          # events kept in the overlay
@@ -97,7 +98,7 @@ class QuestionScan:
 
     def _line(self, raw: bytes) -> None:
         try:
-            e = json.loads(raw)
+            e = json_line(raw)
             c = (e.get("message") or {}).get("content")
         except (ValueError, AttributeError):
             return
@@ -124,7 +125,7 @@ def read_events(path: Path) -> list[dict]:
     out = []
     for line in raw.split(b"\n"):
         try:
-            ev = json.loads(line)
+            ev = json_line(line)
         except ValueError:
             continue
         if isinstance(ev, dict):

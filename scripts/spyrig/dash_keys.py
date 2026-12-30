@@ -258,11 +258,12 @@ class KeysMixin:
         its own keys as when it floats, and q or its own key close it; but where a floating one would close, a docked
         one stays: Esc's last step (after its own, as clearing a search) gives the keys back to the window that had
         them before; a row acted on (Enter on a waiting item or an info task) leaves it open behind what it opened.
+        A session chosen closes a list that was for the other one; the waiting list is every session's, and stays.
         Help passes a key it does not use back, which acts there (help_key)."""
         was, tasks = self.__dict__.get(ov), getattr(self, "tasks", None)
         got = self.screen_key(ov, k)
         if ov == "help" or ov in self.open_overlays() or k in ("q", "Q") or k in self.OPENERS[ov] \
-                or getattr(self, "tasks", None) != tasks:   # (a session switched to: the list was for the other)
+                or (ov != "waits" and getattr(self, "tasks", None) != tasks):
             return got
         setattr(self, ov, was)
         self.give_back(ov)

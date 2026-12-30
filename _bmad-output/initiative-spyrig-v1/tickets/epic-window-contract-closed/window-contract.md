@@ -60,7 +60,7 @@ The yardstick (owner): "an intuitive windows-like experience." Each capability n
 | D1 | Keep | The session window has no ✕; `q` quits. A ✕ comes when several sessions can be open. |
 | D2 | Change | A floating dialog is an ordinary window. A click outside it, or a key it does not use, no longer closes it; Esc or ✕ does. |
 | D3 | Change | The transcript viewer is remembered across a restart like every other window. |
-| D4 | Keep | A closed window stays in the window list marked ✕; that is how a closed box comes back. |
+| D4 | Keep | A closed window stays in the window list marked ✕; that is how a closed box comes back. Not a process window's details (owner): closed in a window of their own they leave the list, and a line opened, or View > Panes, brings them back where they were. |
 | D5 | Keep | On a background window, − □ ✕, a title drag and a border drag act on the first press; so does the drag of a process tree's row off the tree (E01 story 1.3). |
 | D6 | Change | The ✕ in a group's corner, and `W w`, close the member with the keys; the session window itself never closes. |
 | D7 | Change | `W`, then plain arrows, moves the front window. |

@@ -237,8 +237,8 @@ class DeskMixin:
     # was torn off, "grid": the boxes', else the process window it is a part of}); closing the window sends a box home,
     # closed. A box of the session's window is `session/<box>`; a process window's listing is `<window>/list`, its own
     # name (the part and the window it is pulled out into are one id), and closing it closes its process window; its
-    # details are `<window>/detail`, and closing them closes only them (`_part_shut`: opened again, they are where they
-    # were). One of the two at a time is out: the other stays in the process window.
+    # details are `<window>/detail`, and closing them closes only them, off the window list as well (`_part_shut`: a line
+    # opened, or View > Panes, opens them again where they were). One of the two at a time is out: the other stays in the process window.
     def part_of(self, wid) -> str | None:
         """The part a part window holds (None: not a part window)."""
         if isinstance(wid, str) and wid.startswith(self.DOC + "/"):
@@ -289,9 +289,6 @@ class DeskMixin:
             if "info" in (w["on"], *w["members"], *w.get("panes", ())) and (self.__dict__.get("info") or {}).get("shut"):
                 # info's details closed: listed after info's window (info its own, docked into it or a tab of it), ✕
                 out.append({"panes": [self.DETAILS], "on": self.DETAILS, "state": "closed", "member": "info"})
-            for p in self.__dict__.get("_part_shut") or ():   # a process window's details closed in a window of their
-                if (pw := self.proc_of(p)) is not None and pw in (w["on"], *w["members"], *w.get("panes", ())):   # own: ✕
-                    out.append({"panes": [p], "on": p, "state": "closed", "member": pw})
         return out
 
     def window_list(self, width: int, desk: "windows.Desk") -> Text:

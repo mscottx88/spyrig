@@ -74,14 +74,15 @@ class ProcessMixin:
     def proc_part_rows(self, wid) -> list[dict]:
         """A process window's parts at home in it, as window_rows has a group's members ("member": the window): its
         listing and its details, each closed, min (collapsed there, or the window minimized), max or auto. (Details
-        closed while they were in a window of their own are listed as that window: window_rows.)"""
+        closed in a window of their own too: View > Panes opens them again. The window list has no entry for them, as
+        a window that is closed for good would stay there marked closed.)"""
         g, w = self.grid_of(wid), self.desk().win_of(wid)
         if g is None:
             return []
         state = lambda p: "closed" if p in g.closed else "min" if (w is not None and w.min) or p in g.collapsed \
             else "max" if g.max == p else "auto"
         return [{"panes": [p], "on": p, "state": state(p), "member": wid}
-                for p in g.panes if self.part_window(p) is None and p not in (self.__dict__.get("_part_shut") or {})]
+                for p in g.panes if self.part_window(p) is None]
 
     def proc_maxed(self, wid) -> bool:
         """Whether process window `wid` is maximized: its own window (as zoom opens it), or it alone in the group it is

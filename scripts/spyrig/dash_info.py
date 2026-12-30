@@ -7,7 +7,8 @@ from rich.layout import Layout
 from rich.text import Text
 from rich.cells import cell_len
 from rich import box
-from spyrig.common import ANSI, hms, ago, tilde, one_line
+from spyrig.codes import no_codes
+from spyrig.common import hms, ago, tilde, one_line
 from spyrig.theme import FINISHED, state_icon
 from spyrig.readers import EXIT, HARNESS_EXIT, log_target
 from spyrig.procs import copy_to_clipboard
@@ -229,7 +230,7 @@ class InfoMixin:
 
     def info_output(self, task: dict, n: int = 400) -> tuple[str, list[str]]:
         """(the file, its last n lines) for a task's output: the harness's output file, else the .log the command
-        writes; ANSI stripped, a progress line's last \\r frame kept; never from a .env* file. Read once per change. A
+        writes; terminal codes dropped, a progress line's last \\r frame kept; never from a .env* file. Read once per change. A
         workflow run's: its box's lines with its whole result (wf_task)."""
         if task.get("lines") is not None:
             return task.get("path", ""), task["lines"]
@@ -254,7 +255,7 @@ class InfoMixin:
                         text = f.read().decode("utf-8", "replace")
                 except OSError:
                     continue
-                lines = [ANSI.sub("", l).split("\r")[-1].rstrip() for l in text.splitlines()]
+                lines = [no_codes(l).split("\r")[-1].rstrip() for l in text.splitlines()]
                 cache[str(p)] = (key, lines[-n:])
             if cache[str(p)][1] or p == cands[-1]:
                 return str(p), cache[str(p)][1]
