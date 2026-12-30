@@ -38,7 +38,7 @@ class ProcessMixin:
     PROC_PARTS = ("list", "detail")
     PROC_KEEP = 24   # windows of sessions switched away from kept, at most (the oldest forgotten first)
     # the keys a process window leaves to the main view's own (the dialogs, the settings, the session's commands)
-    PROC_PASS = frozenset(("m", "H", "L", "o", ",", "i", "s", "w", "Z", "!", "a", "u", "`", "[", "]", "{", "}", " ", "r",
+    PROC_PASS = frozenset(("m", "H", "L", "K", "o", ",", "i", "s", "w", "Z", "!", "a", "u", "`", "[", "]", "{", "}", " ", "r",
                            "e", "y", "t", "T", "v", "g", "f"))
 
     def proc_wid(self, nid: str) -> str:
@@ -653,7 +653,7 @@ class ProcessMixin:
                 self.hscroll(z, sk)   # unwrapped: sideways
             elif (step := scroll_delta(sk, z.get("droom", 10), z.get("dtotal", 0) or 10 ** 6)) is not None:
                 z["dscroll"] = max(0, z["dscroll"] + step)
-        elif sk in ("up", "down", "pgup", "pgdn"):   # the cursor: a line or a page (the lines in view less one)
+        elif sk in ("up", "down", "pgup", "pgdn", "half_up", "half_down"):   # the cursor: a line or a page (the lines in view less one)
             self.line_step(z, scroll_delta(sk, z.get("room", 15), z.get("total", 0)))   # on the last line: follow again
         elif sk == "home":
             rows = z.get("idx")
@@ -850,8 +850,8 @@ class ProcessMixin:
         ud = self.ic("updown")
         where = " · ".join([range_note(z["top"], room, listed), "following" if z["follow"] else ""])
         if focus_list:
-            hint = footer([f"{ud} move", "PgUp/PgDn page", "End newest", "/ search", "Tab details"],
-                          "Esc clear" if search is not None and search.active else "Esc back", width - 6, where)
+            hint = footer([f"{ud} move", "PgUp/PgDn page", "End newest", "«/» search", "Tab details"],
+                          "Esc clear" if search is not None and search.active else "Esc back", width - 6, where, "process")
         else:
             hint = " · ".join(p for p in where.split(" · ") if p)
         # its window's title line names the process: the listing's label there is its own name, "listing" (docked into
@@ -865,9 +865,9 @@ class ProcessMixin:
                     subtitle_align="right", border_style=self.frame(self.th["title"] if focus_list else as_border(role)),
                     box=getattr(box, self.th["box"]), style=self.base)
         if focus_list:   # as a tail on the line it shares, in less room: the footer's own ladder, the Esc hint last
-            parts_, last_ = [f"{ud} move", "PgUp/PgDn page", "End newest", "/ search", "Tab details"], \
+            parts_, last_ = [f"{ud} move", "PgUp/PgDn page", "End newest", "«/» search", "Tab details"], \
                 "Esc clear" if search is not None and search.active else "Esc back"
-            lst.fit_sub = lambda room: Text(f" {footer(parts_, last_, max(1, room - 2), where)} ", style=self.th["dim"])
+            lst.fit_sub = lambda room: Text(f" {footer(parts_, last_, max(1, room - 2), where, 'process')} ", style=self.th["dim"])
         lst = self.tagged(lst, region=("zlist", z["top"], *wtag))   # a click picks the line: its row from the top border
         return lst
 
@@ -927,8 +927,8 @@ class ProcessMixin:
         dborder = self.frame(self.th["title"] if focused else as_border(role))
         if focused:
             dsub = footer([f"{ud} scroll", f"{self.ic('leftright')} scroll" if sideways else "", *self.find_hints(find),
-                           f"u {'unwrap' if wrap else 'wrap'}", "PgUp/PgDn page", tab],
-                          "Esc clear" if find is not None and find.active else "Esc back", width - 6, more)
+                           f"«u» {'unwrap' if wrap else 'wrap'}", "PgUp/PgDn page", tab],
+                          "Esc clear" if find is not None and find.active else "Esc back", width - 6, more, "process:detail+find")
         else:
             dsub = more
         body = self.with_bar(dbody, ("text", *wtag), droom, len(lines), z["dscroll"], as_border(role), dlead)
@@ -939,7 +939,7 @@ class ProcessMixin:
         if focused:   # as a tail on the line it shares, in less room: the footer's own ladder, the Esc hint last
             parts_, last_ = [f"{ud} scroll", *self.find_hints(find), "PgUp/PgDn page", tab], \
                 "Esc clear" if find is not None and find.active else "Esc back"
-            det.fit_sub = lambda room: Text(f" {footer(parts_, last_, max(1, room - 2), more)} ", style=self.th["dim"])
+            det.fit_sub = lambda room: Text(f" {footer(parts_, last_, max(1, room - 2), more, 'process:detail+find')} ", style=self.th["dim"])
         return self.tagged(det, hit=("zdetail", *wtag))
 
     def line_step(self, z: dict, step: int) -> None:

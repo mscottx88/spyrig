@@ -73,6 +73,9 @@ SCENES = [
      [(0.4, "W"), (0.8, "ctrl_left"), (1.2, "esc"), (1.4, "esc"), (1.8, "L"), (2.4, "s"), (2.8, ("text", "review")), (4.2, "enter"), (4.8, "esc"),
       (5.4, "W"), (5.8, "r"), (6.2, "esc"), (7.0, "L"), (7.6, "down"), (8.2, "enter"),
       (9.8, "W"), (10.0, "z"), (10.2, "z"), (10.4, "z"), (10.7, "esc")]),
+    # Vim's keys chosen (the row under Default), help with them, then Default again
+    ("keysets", "Your keys: Default, Vim or Arrows", 9.0,
+     [(0.4, "K"), (1.6, "down"), (2.6, "enter"), (4.2, "?"), (5.4, "esc"), (6.2, "K"), (7.0, "up"), (7.8, "enter")]),
     # (Messages: rise, the default): W w closes the box with the keys, z takes it back
     ("messages", "What a key did rises and fades", 5.0, [(0.8, "W"), (1.6, "w"), (3.2, "z"), (4.0, "esc")]),
     ("help", "Help, on any screen", 4.5, [(0.6, "?"), (2.0, "next"), (3.0, "next")]),

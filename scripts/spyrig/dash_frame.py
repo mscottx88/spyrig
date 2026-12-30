@@ -9,6 +9,7 @@ from rich.style import Style
 from rich.text import Text
 from rich.cells import cell_len
 from rich import box
+from spyrig import keyset
 from spyrig import motion as motion_fx
 from spyrig import record as spyrig_record
 from spyrig.common import dash_dir, ago, tilde, one_line
@@ -142,7 +143,7 @@ class FrameMixin:
             self.flash(f"cannot record: {e.strerror or e}", 8)
             return
         if mark:
-            self.flash(f"recording: {tilde(str(path))} · R stops", 4)
+            self.flash(f"recording: {tilde(str(path))}" + keyset.shown(" · «R» stops"), 4)
 
     def stop_record(self) -> Path | None:
         """Close the recording (R again, or quitting); None when none was open."""
@@ -336,7 +337,7 @@ class FrameMixin:
                 info.append(f" {self.ic('resets')}{ago(left)} · ", style=self.th["dim"])
         # the theme's name, where it was before the readable header took it out (missed it): only
         # when the refresh segment and the full system figures still fit after it, so a short header drops it first
-        every = f"{self.ic('paused')} paused (space resumes)" if self.paused else f"every {self.interval:g}s"
+        every = f"{self.ic('paused')} {keyset.shown('paused («Space|space» resumes)')}" if self.paused else f"every {self.interval:g}s"
         # ahead of the system figures, which shorten to what is left; only a header too short for it and the refresh segment leaves it out
         if width - 6 - info.cell_len - len(every) - 3 >= len(self.theme) + 3:
             info.append(f"{self.theme} · ", style=self.th["dim"])
@@ -373,7 +374,7 @@ class FrameMixin:
             if self.asking():
                 ask.append(f" {mark} QUESTION FOR YOU: this session is waiting for your answer in Claude Code ", style=flash)
             if others:
-                ask.append(("   " if self.asking() else "") + f" {mark} also waiting on you: session {', '.join(others)} (s to switch) ", style=flash)
+                ask.append(("   " if self.asking() else "") + f" {mark} also waiting on you: session {', '.join(others)} " + keyset.shown("(«s» to switch) "), style=flash)
             header.insert(1, ask)
         if (toast := self.toast_line()) is not None:   # a finish alert, for TOAST_SECONDS
             header.insert(1, toast)

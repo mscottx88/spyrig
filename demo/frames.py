@@ -144,6 +144,10 @@ SCENES = [
     ("layout-reset", ["esc", "W", "r", "esc"], "W r", "…so move anything: W r goes back to the default layout…", 2.2),
     ("layout-use", ["L", "down", "enter"], "L ↓ ⏎", "…and L, or Window > Saved layouts, puts yours back, in any session", 2.8),
     ("layout-back", ["W", "z", "z", "z", "esc"], "W z", "W z undoes a switch, as it does any arrangement", 2.0),
+    # Vim's keys chosen (the row under Default), then Default again for the next scenes
+    ("keysets", ["K"], "K", "K: keysets. The keys as they are, Vim's, or one with no Ctrl or Alt in it…", 2.8),
+    ("keyset-vim", ["down", "enter"], "↓ ⏎", "…and the next key is already the new one: the line of keys, the menus and help all follow", 3.0),
+    ("keyset-back", ["K", "up", "enter"], "K ↑ ⏎", "Default is always there to go back to; the choice is kept for the next start", 2.2),
     # A dialog is a window too: with help floating, W d
     # docks it into the session's window, one border and one title line; Esc leaves window mode, help keeping the keys.
     ("dock-help-open", ["?", "W"], "? W", "A dialog is a window too, with the same commands: cascade, stack, dock…", 2.8),
@@ -300,7 +304,7 @@ def render(out: Path, dash, listing: list[str], refresh: bool = True) -> list[di
     first = True
     for sid, keys, keycap, caption, hold in SCENES:
         for k in keys:
-            dash.key(k)
+            dash.press(k)
         con = console()
         con.print(dash.render(W, H, fresh=refresh and (first or dash.force)), height=H)
         first, dash.force = False, False

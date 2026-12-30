@@ -11,6 +11,8 @@ from rich.cells import cell_len
 from spyrig.theme import icon
 from spyrig.render import body_sig, FRAME_CACHE_ON
 from spyrig.keyboard import Typed, TEXT_ENTRY
+from spyrig import keyset
+from spyrig.keyset import shown
 from spyrig.helptext import KEY_SCREENS, HINT_KEYS
 
 
@@ -37,12 +39,21 @@ A cursor already in view leaves the view where it was; one below it ends at the 
     return max(0, min(top, max(0, total - room)))
 
 
+HALF_PAGES = {"half_down": "pgdn", "half_up": "pgup"}   # half a page (a keyset's: Default has no key for it)
+
+
+def half_page(k: str, page: int) -> tuple[str, int]:
+    """A move key and the page it moves by: half a page is a page of half the rows."""
+    return (HALF_PAGES[k], max(1, page // 2)) if k in HALF_PAGES else (k, page)
+
+
 def list_step(p: int, n: int, k: str, page: int = 10) -> int | None:
     """A plain list's move (the navigation model beside KEY_SCREENS): the new position for a move key, None for any
     other key. ↑↓ one row, clamped at the ends; Tab / Shift+Tab one row, wrapping; Home / End the ends; PgUp / PgDn a
     page, clamped. n rows, p the current position."""
     if n <= 0:
         return None
+    k, page = half_page(k, page)
     last = n - 1
     moves = {"up": max(0, p - 1), "k": max(0, p - 1), "down": min(last, p + 1), "j": min(last, p + 1),
              "prev": (p - 1) % n, "next": (p + 1) % n, "home": 0, "end": last,
@@ -104,6 +115,7 @@ def grouped_step(groups: list, fold: set, cur, k: str, page: int = 10, searching
       it was, a folded heading's going onto that group's first item."""
     if k == "+":
         k = "="
+    k, page = half_page(k, page)
     heads = [("head", name) for name, _ in groups]
     group = {e: name for name, items in groups for e in items}
     first = {name: (items[0] if items else None) for name, items in groups}
@@ -163,10 +175,11 @@ def grouped_step(groups: list, fold: set, cur, k: str, page: int = 10, searching
     return None
 
 
-def fit_keys(lead: str, parts: list[str], last: str, room: int) -> str:
+def fit_keys(lead: str, parts: list[str], last: str, room: int, screen: str = "grid") -> str:
     """A footer's key hints: `lead` (a position), then as many of `parts` as fit in order, then `last` (the way out),
-    so a narrow overlay drops the least useful hints instead of cutting the footer mid-word."""
-    out = []
+    so a narrow overlay drops the least useful hints instead of cutting the footer mid-word. Each names its keys as
+    keyset.shown reads them, on `screen`."""
+    out, parts, last = [], [shown(p, screen) for p in parts], shown(last, screen)
     for part in parts:
         if cell_len(lead + " · ".join([*out, part, last])) > room:
             break
@@ -182,12 +195,13 @@ def range_note(top: int, room: int, total: int) -> str:
 
 # What a key moves a scrolling pane by, on every screen: a line, a page (the rows in view less one, so a line of context
 # stays), or to an end. End is the newest line everywhere, a newest-first list included.
-SCROLL_KEYS = ("up", "down", "pgup", "pgdn", "home", "end")
+SCROLL_KEYS = ("up", "down", "pgup", "pgdn", "half_up", "half_down", "home", "end")
 
 
 def scroll_delta(k: str, page: int, total: int) -> int | None:
     """The scroll change for key k in a pane showing `page` rows of `total`; None for a key that does not scroll."""
     step = max(1, page - 1)
+    k, step = half_page(k, step)
     return {"up": -1, "down": 1, "pgup": -step, "pgdn": step, "home": -total, "end": total}.get(k)
 
 
@@ -204,11 +218,11 @@ def clamp_listed(state: dict, listed: list[int]) -> list[int]:
     return listed
 
 
-def footer(parts: list[str], last: str, room: int, lead: str = "") -> str:
+def footer(parts: list[str], last: str, room: int, lead: str = "", screen: str = "grid") -> str:
     """A footer's text, fitted (fit_keys): `lead` (where the view is: range_note, "following"; empty parts left out),
     then the key hints that fit, the way out (`last`, the Esc hint) always last."""
     lead = " · ".join(p for p in lead.split(" · ") if p) if lead else ""
-    return fit_keys(lead + " · " if lead else "", [p for p in parts if p], last, room)
+    return fit_keys(lead + " · " if lead else "", [p for p in parts if p], last, room, screen)
 
 
 # The / find of a text pane (a process window's details, the e viewer, info's details), one rule for all three (owner
@@ -266,8 +280,11 @@ def find_count(find: "Search | None", state: dict, p: str) -> str:
     return f"match {state[p + 'm'] + 1} of {state[p + 'count']}" if state.get(p + "m") is not None else "no match"
 
 
-def hint_pieces(meaning: str, key: str, what: str, icons: str = "symbols") -> list[tuple[str, str | None]]:
-    """A key hint as (text, the key a click on it presses or None) pieces; their texts join to the hint itself."""
+def hint_pieces(meaning: str, key: str, what: str, icons: str = "symbols", screen: str = "grid") -> list[tuple[str, str | None]]:
+    """A key hint as (text, the key a click on it presses or None) pieces; their texts join to the hint itself. The keys
+    are the active keyset's on `screen`; a click presses the command's own key whatever they are."""
+    if not keyset.ACTIVE.now.plain and (pieces := _hint_in_keyset(meaning, key, what, icons, screen)) is not None:
+        return pieces
     g = icon(meaning, icons) if meaning else ""
     label = icon(key[1:], icons) if key.startswith("@") else key
     acts = HINT_KEYS.get(key, [key] if len(key) == 1 else [])
@@ -293,6 +310,33 @@ def hint_pieces(meaning: str, key: str, what: str, icons: str = "symbols") -> li
     return out
 
 
+GROUP_KEYS = {"Ctrl+arrows": ("ctrl_left", "ctrl_right", "ctrl_up", "ctrl_down"),
+              "Shift+arrows": ("shift_left", "shift_right", "shift_up", "shift_down")}   # (a click on them presses nothing)
+
+
+def _hint_in_keyset(meaning: str, key: str, what: str, icons: str, screen: str) -> list | None:
+    """hint_pieces where the active keyset has other keys than Default for the hint; None: it has the same."""
+    acts = HINT_KEYS.get(key, [key] if len(key) == 1 else GROUP_KEYS.get(key, []))
+    first = lambda own: next((c.keys[0] for c in keyset.COMMANDS if c.key == own and screen in c.screens), own)
+    keys = [keyset.hint_key(own, screen) for own in acts]
+    as_written = {"n/p": ["n", "p"]}.get(key, [first(own) for own in acts])
+    if not acts or keys == as_written:
+        return None
+    labels = [keyset.NO_KEY if k is None else keyset.key_name(k) for k in keys]
+    if key in GROUP_KEYS:
+        return [(" ".join(labels), None), (" ", None), (what, None)]
+    g, whats = icon(meaning, icons) if meaning else "", what.split("/")
+    out: list[tuple[str, str | None]] = [(g + " ", acts[0])] if g else []
+    for i, (label, act) in enumerate(zip(labels, acts)):
+        out += [("/", None)] * (i > 0) + [(label, act)]
+    if len(acts) > 1 and len(whats) == len(acts):
+        for i, (part, act) in enumerate(zip(whats, acts)):
+            out += [("/" if i else " ", None), (part, act)]
+        return out
+    act = acts[0] if len(acts) == 1 else None
+    return [*out, (" ", act), (what, act)]
+
+
 # a docked dialog's keys row (plan 4.6): its Esc gives the keys back (docked help passes a key it does not use back
 # too, where it acts)
 DOCKED_HINTS = {("", "Esc", "close"): ("", "Esc", "back")}
@@ -303,7 +347,7 @@ def screen_key_hints(screen: str, icons: str = "symbols", width: int | None = No
     """The keys row's hints for a screen (KEY_SCREENS) as hint_pieces, fitted to `width` cells by dropping hints from
     the end (the first and the last always stay). `docked`: a docked dialog's (DOCKED_HINTS)."""
     rows = KEY_SCREENS.get(screen, KEY_SCREENS["grid"])
-    hints = [hint_pieces(*(DOCKED_HINTS.get(h, h) if docked else h), icons) for h in rows]
+    hints = [hint_pieces(*(DOCKED_HINTS.get(h, h) if docked else h), icons, screen if screen in KEY_SCREENS else "grid") for h in rows]
     text = lambda h: "".join(t for t, _ in h)
     out, last = hints[:1], hints[-1]
     for h in hints[1:-1]:
@@ -329,11 +373,12 @@ def keys_row(screen: str, icons: str, width: int | None, style: str, clickable: 
     k = (screen, icons, width, style, clickable, held, docked)
     if not FRAME_CACHE_ON:   # the tests' frames drawn from scratch: a stale row would show as a difference
         return _keys_row(*k)
-    got = KEYS_ROWS.get(k)
+    at = (*k, keyset.ACTIVE.rev)
+    got = KEYS_ROWS.get(at)
     if got is None:
         if len(KEYS_ROWS) >= 256:
             KEYS_ROWS.clear()
-        got = KEYS_ROWS[k] = _keys_row(*k)
+        got = KEYS_ROWS[at] = _keys_row(*k)
     return got.copy()
 
 
@@ -511,7 +556,7 @@ class Search:
     line holding every word, each place a word appears a match: `word_spans`).
     Used by every screen with a / search: the session list, the overview, history, the waiting list, the e viewer,
     a process window, help, settings and info (list_search_key; key() gives a search being typed every key: search_typing_key)."""
-    MOVES = ("up", "down", "left", "right", "next", "prev", "home", "end", "pgup", "pgdn")
+    MOVES = ("up", "down", "left", "right", "next", "prev", "home", "end", "pgup", "pgdn", "half_up", "half_down")
 
     def __init__(self) -> None:
         self.q, self.typing = "", False

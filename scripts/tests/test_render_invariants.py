@@ -237,7 +237,7 @@ def selected_target(fr) -> tuple | None:
     if kind == "trow":
         return ("trow", dash.sel)
     state = {"set": "settings", "wait": "waits", "pick": "picker", "ov": "overview", "info": "info",
-             "layout": "layouts"}[kind]
+             "layout": "layouts", "keyset": "keysets"}[kind]
     v = dash.__dict__.get(state) or {}
     i = v.get("i") if isinstance(v, dict) else None
     if i is None:

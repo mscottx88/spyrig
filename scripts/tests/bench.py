@@ -17,6 +17,8 @@ Cases:
   busy-deep world (demo/stage.py), the clock moving one second each time; grid and tree (the sidebar on).
 - cold.transcript.NMB: parse a synthetic transcript of about N MB from scratch (Transcript + Usage), as a first draw
   of a big session does; and the Dashboard's first fresh draw on it.
+- keys.*: a key turned into its command (keyset.command, the limit is 10 µs) with each built-in keyset; and the whole
+  step of a press, which first finds the screen with the keys (keys.press.*: the grid, and the tree, the slowest).
 - real.*: with --session, a fresh refresh and a cold --once draw of that session.
 Prints one line per case: name, median ms, min ms, runs (and peak RSS for cold cases).
 """
@@ -143,6 +145,26 @@ def case_cold(runs: int) -> None:
             report(f"cold.transcript.{mb}MB", *timed(parse, max(3, runs // 10), warm=1), max(3, runs // 10))
 
 
+def case_keys(runs: int) -> None:
+    from spyrig import keyset
+    import render_check as rc
+    each = 2000
+    def line(name, fn):
+        med, low = timed(lambda: [fn() for _ in range(each)], runs)
+        print(f"{name:<34} {med * 1000 / each:8.2f} µs median {low * 1000 / each:8.2f} µs min  ({runs} runs of {each})", flush=True)
+    for name in keyset.BUILT_IN:
+        keyset.use(keyset.BUILT[name])
+        line(f"keys.{name}", lambda: keyset.command("g", "grid"))
+        line(f"keys.{name}.window_mode", lambda: keyset.command("H", keyset.WINDOWS))
+    keyset.use(keyset.BUILT["Vim"])
+    with rc.frozen():
+        for at in ("grid", "tree"):
+            dash = rc.build(at)
+            rc.draw(dash, 160, 45)
+            line(f"keys.press.{at}", lambda: dash.command_of("g"))
+    keyset.use(keyset.BUILT[keyset.PLAIN])
+
+
 def case_real(session: str, runs: int) -> None:
     a = argparse.Namespace(session=session, gh=[], stale=20, theme="phosphor", view="grid", once=False, interval=1, log=[])
     dash = d.Dashboard(a)
@@ -165,7 +187,7 @@ def main() -> None:
     ap.add_argument("--runs", type=int, default=30)
     ap.add_argument("--session", help="also time this machine's session (an id prefix)")
     o = ap.parse_args()
-    cases = [("frame", case_frames), ("refresh", case_refresh), ("cold", case_cold)]
+    cases = [("frame", case_frames), ("refresh", case_refresh), ("cold", case_cold), ("keys", case_keys)]
     for name, fn in cases:
         if o.only in name or name.startswith(o.only):
             fn(o.runs)

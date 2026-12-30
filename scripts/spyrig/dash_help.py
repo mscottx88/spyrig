@@ -10,7 +10,8 @@ from rich import box
 from spyrig.theme import WRAP_CONSOLE, icon
 from spyrig.render import FRAME_CACHE_ON, Lines
 from spyrig.keyboard import Typed, TEXT_ENTRY
-from spyrig.helptext import HELP, legend
+from spyrig import keyset
+from spyrig.helptext import help_rows, legend
 from spyrig.lists import (
     follow_view, grouped_entries, grouped_stops, grouped_step, grouped_wraps, fit_keys, range_note, SCROLL_KEYS, scroll_delta)
 
@@ -21,7 +22,7 @@ class HelpMixin:
 
     def help_groups(self) -> list[tuple[str, list]]:
         """Help's groups, in screen order: HELP's, then the legend of marks."""
-        return [*HELP, ("Legend", legend(self.icon_set()))]
+        return [*help_rows(), ("Legend", legend(self.icon_set()))]
 
     def help_search(self) -> "Search":
         """Help's / search (Search, as every screen's): every word in a key row's key, its description or its group."""
@@ -227,12 +228,12 @@ class HelpMixin:
         if typing:
             parts = ["type to search", f"{ud} move", f"{self.ic('enter')} done"]
         elif searching:   # (Tab moves a row while a search shows its matches: no heading is a stop then)
-            parts = [f"{ud} move", "/ search", "PgUp/PgDn page"]
+            parts = [f"{ud} move", "«/» search", "PgUp/PgDn page"]
         else:
-            parts = [f"{ud} move", "Tab group", f"{lr} fold", "/ search", "PgUp/PgDn page", "Space fold", "-/= all"]
+            parts = [f"{ud} move", "Tab group", f"{lr} fold", "«/» search", "PgUp/PgDn page", "«Space» fold", "«-»/«=» all"]
         esc = "Esc clear" if searching else self.esc_close("help")
         foot_room = (width - 8) if width is not None else 10 ** 6
-        body, sub = None, f" {fit_keys('', parts, esc, foot_room)} "
+        body, sub = None, f" {fit_keys('', parts, esc, foot_room, 'help')} "
         if width is not None and h is not None:
             inner, room = max(10, width - 6), max(1, h - 4)   # the borders and the padding (1 row, 2 columns a side)
             self._help_room = room
@@ -243,7 +244,7 @@ class HelpMixin:
                 self.__dict__.pop("_help_free", None)
             self._help_layout = layout
             # rendered once per change, not per animation frame: the lines depend on these alone
-            ck = (inner, cur, frozenset(fold), q, typing, self.theme, self.icon_set(), self.hooks_installed(), self.mouse_on())
+            ck = (inner, cur, frozenset(fold), q, typing, self.theme, self.icon_set(), self.hooks_installed(), self.mouse_on(), keyset.ACTIVE.rev)
             cached = self.__dict__.get("_help_lines") if FRAME_CACHE_ON else None   # off: built afresh, as the tests compare
             if cached is not None and cached[0] == ck:
                 lines, at, token = cached[1], cached[2], cached[3]
@@ -300,7 +301,7 @@ class HelpMixin:
                 self.help_top = top
                 body = self.with_bar(Lines(lines[top:top + room], ("lines", token, top, room)), ("help",), room, len(lines), top,
                                      self.th["title"])
-                sub = f" {fit_keys(range_note(top, room, len(lines)) + ' · ', parts, esc, foot_room)} "
+                sub = f" {fit_keys(range_note(top, room, len(lines)) + ' · ', parts, esc, foot_room, 'help')} "
             else:
                 self.help_top, self._help_scrolls = 0, False
                 self.__dict__.pop("_help_wheel", None)

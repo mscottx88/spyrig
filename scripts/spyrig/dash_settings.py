@@ -20,7 +20,8 @@ from spyrig.prefs import (
     ANIM_PREFS, GAUGE_AT)
 from spyrig.render import text_sig
 from spyrig.keyboard import Typed, TEXT_ENTRY
-from spyrig.helptext import SETTINGS, SETTING_FLAG, SETTING_SECTIONS, SETTING_SECTION, SETTINGS_DESC_LINES
+from spyrig import keyset
+from spyrig.helptext import SETTINGS, SETTINGS_KEYED, SETTING_FLAG, SETTING_SECTIONS, SETTING_SECTION, SETTINGS_DESC_LINES
 from spyrig.lists import follow_view, grouped_entries, grouped_stops, grouped_step, grouped_wraps, fit_keys, range_note, Search
 
 
@@ -189,6 +190,7 @@ class SettingsMixin:
             return list(range(len(SETTINGS)))
         out = []
         for n, (key, label, short, desc) in enumerate(SETTINGS):
+            desc = keyset.shown(SETTINGS_KEYED[key])
             hay = f"{label} {SETTING_SECTION.get(key, '')} {desc} {self.setting_text(key, self.setting_value(key))}".lower()
             if all(w in hay for w in q):
                 out.append(n)
@@ -397,12 +399,12 @@ class SettingsMixin:
         t.sig = ("settings", lw, vw, tuple(drawn))
         if cur[0] == "head":
             folded = cur[1] in fold
-            desc = Text(f"{cur[1]}: {count.get(cur[1], 0)} settings" +
-                        (f", folded · {self.ic('right')} Space or {self.ic('enter')} unfold · = all · Tab next group" if folded else
-                         f" · {self.ic('left')} Space or {self.ic('enter')} fold · {self.ic('right')} its first row · - all · Tab next group"),
+            desc = Text(f"{cur[1]}: {count.get(cur[1], 0)} settings" + keyset.shown(
+                        (f", folded · {self.ic('right')} «Space» or {self.ic('enter')} unfold · «=» all · Tab next group" if folded else
+                         f" · {self.ic('left')} «Space» or {self.ic('enter')} fold · {self.ic('right')} its first row · «-» all · Tab next group"), "settings"),
                         style=self.th["dim"])
         else:
-            desc = Text(SETTINGS[i][3] if rows else "", style=self.th["dim"])
+            desc = Text(keyset.shown(SETTINGS_KEYED[SETTINGS[i][0]]) if rows else "", style=self.th["dim"])
         saved = getattr(getattr(self, "a", None), "remember", False)   # (on the title: the footer has no room for it)
         # the shared wording (KEY_SCREENS' model) and position (range_note: the rows in view), fitted to the panel:
         # the least useful dropped first, the Esc hint last
@@ -410,13 +412,13 @@ class SettingsMixin:
         if typing:
             hints = ["type to search", f"{ud} move", f"{lr} change", f"{self.ic('enter')} done"]
         elif searching:   # (Tab moves a row while a search shows its matches: no heading is a stop then)
-            hints = [f"{ud} move", f"{lr} change", "/ search"]
+            hints = [f"{ud} move", f"{lr} change", "«/» search"]
         else:
-            hints = [f"{ud} move", "Tab group", f"{lr} change", "/ search", "Space fold", "-/= all"]
+            hints = [f"{ud} move", "Tab group", f"{lr} change", "«/» search", "«Space» fold", "«-»/«=» all"]
         seen = [rows.index(e[1]) for e in shown if e[0] == "row" and e[1] in rows]   # the setting rows in view
         note = range_note(seen[0], seen[-1] - seen[0] + 1, len(rows)) if seen and room < len(entries) else ""
         foot = fit_keys(f"{note} · " if note else "", hints, "Esc clear" if searching else self.esc_close("settings"),
-                        (w or self.settings_size()[0]) - 8)
+                        (w or self.settings_size()[0]) - 8, "settings")
         # a scroll bar when the rows do not all fit, as help, info and zoom have
         parts = [self.with_bar(t, ("settings",), len(shown), len(entries), min(top, max(0, len(entries) - len(shown))),
                                self.th["title"]), Text(""), desc]

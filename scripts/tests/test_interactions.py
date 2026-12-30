@@ -1471,7 +1471,7 @@ def q_closes_a_process_window_only(a):
 # ---------- the dialogs ----------
 DIALOGS = {"settings": ("o", " settings "), "info": ("i", " info "), "sessions": ("s", " sessions "), "waits": ("w", " waiting on you"),
            "history": ("H", " history "), "overview": ("m", " live sessions"), "help": ("?", " help "), "viewer": ("e", f"{'0' * 8}-"),
-           "layouts": ("L", " saved layouts ")}
+           "layouts": ("L", " saved layouts "), "keysets": ("K", " keysets ")}
 
 
 def opens(a, name):

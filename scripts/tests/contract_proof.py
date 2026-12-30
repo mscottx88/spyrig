@@ -5,7 +5,8 @@ SPYRIG_STATE (Dashboard.window_state). The contract itself is the epic's window-
 kinds, capabilities and ways, and EXPECTED, the gaps still open, each pinned to the reason its cell fails.
 
 Run alone: python3 contract_proof.py [kind, capability or kind/capability…] prints the report and every failure
-(SPYRIG_CONTRACT=all: every look, =78 or =46: the looks that wide; SPYRIG_SCREENS=1: each failure's screens too)."""
+(SPYRIG_CONTRACT=all: every look, =78 or =46: the looks that wide; SPYRIG_SCREENS=1: each failure's screens too;
+SPYRIG_KEYSET=Vim or Arrows: the app has that keyset, and each cell presses its keys)."""
 import json, os, re, sys, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -108,7 +109,8 @@ _DIALOG = {  # DIALOGS' name: (window state id, the contract's name, window list
     "help": ("help", "help", "help"), "settings": ("settings", "settings", "settings"), "info": ("info", "info", "info"),
     "waits": ("waits", "waiting list", "waiting"), "sessions": ("picker", "sessions", "sessions"),
     "overview": ("overview", "live sessions", "overview"), "history": ("timeline", "history", "history"),
-    "viewer": ("viewer", "transcript viewer", "file"), "layouts": ("layouts", "saved layouts", "layouts")}
+    "viewer": ("viewer", "transcript viewer", "file"), "layouts": ("layouts", "saved layouts", "layouts"),
+    "keysets": ("keysets", "keyset list", "keysets")}
 KINDS = [Kind("session window", "session", SESSION_TITLE, MAIN, "session"),
          Kind("box", A1, A1, A1, "pane", bring=select_a1, lines=True),
          Kind("box pulled out", f"session/{A1}", A1, A1, "window", bring=pull_out_a1, lines=True),
@@ -172,6 +174,27 @@ class LoneDisk(Disk):
         for f in (self.session / "tasks").iterdir():
             f.unlink()
         self.agents = self.agents[:1]
+
+
+# The keys another built-in keyset has for the ones the checks press (written out here, not read from the app): always, and
+# in window mode
+_WAYS4 = ("ctrl_left", "ctrl_right", "ctrl_up", "ctrl_down")
+KEYSETS = {"Default": ({}, {}), "Vim": ({"f10": ":"}, {"f10": ":", **dict(zip(_WAYS4, "HLKJ"))}),
+           "Arrows": ({"f10": "\\", **dict(zip(_WAYS4, "<>^_"))},) * 2}
+
+
+class KeysetApp(App):
+    """App whose keys are pressed as its keyset has them: the checks name Default's."""
+    mode = False    # in window mode (W, until Esc)
+
+    def __init__(self, *a, keyset="Default", **kw):
+        self.keyset, self.named = KEYSETS[keyset], keyset
+        super().__init__(*a, **kw, **({} if keyset == "Default" else {"keyset": keyset}))
+
+    def key(self, *names):
+        for k in names:
+            super().key(self.keyset[self.mode].get(k, k))
+            self.mode = k == "W" or self.mode and k != "esc"
 
 
 # ---------- one cell: its app, and the window state it reads (SPYRIG_STATE) ----------
@@ -551,6 +574,7 @@ ROWS = {
     "history": ("agent started", "history did not open the row's process"),
     "settings": ("Wrap details", "the setting did not change"),
     "saved layouts": ("Default", "the saved layouts did not close on the choice"),
+    "keyset list": ("Default", "the keyset list did not close on the choice"),
 }
 
 
@@ -572,7 +596,7 @@ def chosen(c, st, was, picked):
     if k.label == "sessions":
         n = re.search(r"\b(\d{8})\b", picked)
         return not c.shown(st) and bool(n) and bool(a.find(f"prompt of session {int(n.group(1))}", 0, 3))
-    if k.label in ("live sessions", "saved layouts"):
+    if k.label in ("live sessions", "saved layouts", "keyset list"):
         return not c.shown(st) and st["front"] == ""
     if k.label == "waiting list":
         return not c.shown(st) and st["keys"] == "main"
@@ -1066,7 +1090,7 @@ def restart(c):
     got = json.loads(a.prefs.read_text())
     keep = {k: v for k, v in got.items() if k in ("tree_sidebar", "theme", "icons", "windows")}
     a.close()
-    c.a = App(a.disk, a.w, a.h, env={"SPYRIG_STATE": c.path}, **keep)
+    c.a = KeysetApp(a.disk, a.w, a.h, keyset=a.named, env={"SPYRIG_STATE": c.path}, **keep)
 
 
 def c13(c, way):
@@ -1269,7 +1293,7 @@ def cells(names=None):
     return [t for t in out if not names or any(n in (t[0], t[1], f"{t[0]}/{t[1]}", "/".join(t)) for n in names)]
 
 
-def run_cell(disk, cell, look):
+def run_cell(disk, cell, look, keyset="Default"):
     """("pass" | "fail" | "skip", what went wrong, the screens before and after the action judged; or why it skipped).
     A window of its own judged on C12 starts with the session window's tree showing, so `v` there would hide it (G5)."""
     label, cap, way = cell
@@ -1277,11 +1301,11 @@ def run_cell(disk, cell, look):
     w, h, theme, icons = look
     if k.view == "tree" and w < 47:
         return "skip", "the process tree is hidden under 47 columns"
-    path = os.path.join(disk.root, f"state-{'-'.join(cell).replace(' ', '_')}-{w}x{h}-{theme}.json")
+    path = os.path.join(disk.root, f"state-{'-'.join(cell).replace(' ', '_')}-{w}x{h}-{theme}-{keyset}.json")
     view = "tree" if cap == "C12" and k.role == "window" else k.view
     a = c = None
     try:
-        a = App(disk, w, h, view=view, theme=theme, icons=icons, env={"SPYRIG_STATE": path})
+        a = KeysetApp(disk, w, h, keyset=keyset, view=view, theme=theme, icons=icons, env={"SPYRIG_STATE": path})
         c = Cell(a, k, path)
         k.bring(c)
         c.st()
@@ -1302,16 +1326,16 @@ def run_cell(disk, cell, look):
             app.close()
 
 
-def run_all(looks, names=None, jobs=None):
-    """{(cell, look): (result, text)}"""
+def run_all(looks, names=None, jobs=None, keyset="Default", way=None):
+    """{(cell, look): (result, text)}; `way`: only the cells done that way."""
     disk, rows, lone = Disk(), RowsDisk(), LoneDisk()
     try:
-        todo = [(cell, look) for look in looks for cell in cells(names)]
+        todo = [(cell, look) for look in looks for cell in cells(names) if way in (None, cell[2])]
         pick = lambda cell: lone if BY_LABEL[cell[0]].lone else rows if cell[:2] in ON_ROWS or BY_LABEL[cell[0]].home == "info" \
             or cell[0] == "info's task list" else disk   # (info's details show while it lists a task: RowsDisk's; its
         #                                                  task list with them docked under it, unlike the info kind)
         with ThreadPoolExecutor(jobs or min(12, max(4, (os.cpu_count() or 4) - 2))) as pool:
-            got = list(pool.map(lambda t: run_cell(pick(t[0]), *t), todo))
+            got = list(pool.map(lambda t: run_cell(pick(t[0]), *t, keyset), todo))
         return dict(zip(todo, got))
     finally:
         disk.close()
@@ -1341,7 +1365,8 @@ def report(results) -> str:
 if __name__ == "__main__":
     t = time.monotonic()
     size = os.environ.get("SPYRIG_CONTRACT", "")
-    got = run_all(LOOKS if size == "all" else [l for l in LOOKS if str(l[0]) == size] or LOOKS[:1], sys.argv[1:] or None)
+    got = run_all(LOOKS if size == "all" else [l for l in LOOKS if str(l[0]) == size] or LOOKS[:1], sys.argv[1:] or None,
+                  keyset=os.environ.get("SPYRIG_KEYSET") or "Default")
     print(report(got))
     print("\n".join(details(got)))
     if os.environ.get("SPYRIG_SCREENS"):

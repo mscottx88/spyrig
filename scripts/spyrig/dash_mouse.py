@@ -480,7 +480,7 @@ class MouseMixin:
     # what scroll_to changes
     BAR_STATE = {"tree": ("_tree_top", "sel"), "help": ("help_top", "help_at", "help_cur", "_help_free"),
                  "settings": ("top", "i", "head"), "info": ("top", "i", "head", "dback"), "waits": ("top", "i"),
-                 "picker": ("top", "i"), "overview": ("top", "i"), "layouts": ("top", "i"), "timeline": ("top", "i", "held"), "viewer": ("top", "follow"),
+                 "picker": ("top", "i"), "overview": ("top", "i"), "layouts": ("top", "i"), "keysets": ("top", "i"), "timeline": ("top", "i", "held"), "viewer": ("top", "follow"),
                  "zoom": ("top", "cursor", "follow", "dscroll"), "text": ("dscroll",), "htext": ("dx",), "hviewer": ("dx",)}
 
     def bar_state(self, pane: tuple) -> list[tuple]:
@@ -625,6 +625,10 @@ class MouseMixin:
         elif ov == "layouts" and kind == "layout":   # a click selects a layout, a double-click uses it
             self.layouts["i"] = arg
             self.layouts.pop("sure", None)
+            if double:
+                return enter()
+        elif ov == "keysets" and kind == "keyset":   # a click selects a keyset, a double-click uses it
+            self.keysets["i"] = arg
             if double:
                 return enter()
         elif ov == "timeline" and kind == "hist":   # a click selects an event, a double-click opens its process

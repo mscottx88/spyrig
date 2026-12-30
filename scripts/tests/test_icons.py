@@ -114,7 +114,7 @@ class Table(unittest.TestCase):
 
 class SymbolsAreTheOldLook(unittest.TestCase):
     def test_keys_row_status_and_legend(self):
-        self.assertEqual(d.keys_line("symbols"), OLD_KEYS + " · W windows · L layouts")
+        self.assertEqual(d.keys_line("symbols"), OLD_KEYS + " · W windows · L layouts · K keysets")
         for state, want in OLD_SUB.items():
             self.assertEqual(d.Node("x", "agent", "t", None, state, 5).sub("symbols"), want)
             self.assertEqual(d.Node("x", "shell", "t", None, state, 5).sub("symbols"), want)
@@ -126,7 +126,7 @@ class SymbolsAreTheOldLook(unittest.TestCase):
         keys = d.keys_line("emoji")
         for part in ("⚙ o settings", "ℹ i info", "🔀 Tab cycle", "🔍 ⏎ zoom", "📊 g gauge", "🎨 t theme", "👋 q quit"):
             self.assertIn(part, keys)
-        self.assertEqual(d.keys_line("ascii"), (OLD_KEYS + " · W windows · L layouts").replace("↑↓←→", "arrows").replace("⏎", "Enter"))
+        self.assertEqual(d.keys_line("ascii"), (OLD_KEYS + " · W windows · L layouts · K keysets").replace("↑↓←→", "arrows").replace("⏎", "Enter"))
         self.assertEqual(d.Node("b", "shell", "t", None, "running", 5).sub("emoji"), "🏃 5s ago")
         self.assertEqual(d.Node("a", "agent", "t", None, "running", 5).sub("emoji"), "🏃 5s ago")
         self.assertEqual(d.Node("b", "shell", "t", None, "queued", 5, prog=(3, 10, 1)).sub("ascii"),

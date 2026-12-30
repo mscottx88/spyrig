@@ -26,7 +26,7 @@ W, H = 160, 45
 # ---------- the catalog: what spyrig has ----------
 EXTRA_SCREENS = ("saver", "about")                        # the screensaver, the about screen (screen_name() names every other screen)
 SEARCH_SCREENS = ("sessions", "overview", "timeline", "waits", "process", "settings", "help", "info", "info:details",
-                  "viewer", "layouts", "grid")              # where / searches or finds (grid / tree: the filter)
+                  "viewer", "layouts", "keysets", "grid")              # where / searches or finds (grid / tree: the filter)
 EVERY_VALUE = ("tree_sidebar", "sort", "icons", "hide", "ended", "comet", "spinner_style", "gradient", "motion", "limits")
 NODE_STATES = ("running", "idle", "waiting", "reported", "failed", "done", "dead", "asking")
 NODE_FLAGS = ("permission", "unread", "your turn", "same file", "turn failed", "compacting", "progress", "eta")
@@ -104,7 +104,7 @@ def record_frame(tr: Trace, dash: "d.Dashboard", text: str, start: dict) -> None
         if v != start[k]:
             tr.see(f"setting:{k}")
     tr.see(f"screen:{dash.screen_name()}")
-    for name in ("overview", "timeline", "layouts"):
+    for name in ("overview", "timeline", "layouts", "keysets"):
         if dash.__dict__.get(name) is not None:
             tr.see(f"screen:{name}")
     if any(dash.docked_dialog(n) for n in dash.open_overlays()):   # a dialog docked like any window (plan 4.6)
@@ -136,7 +136,7 @@ def record_frame(tr: Trace, dash: "d.Dashboard", text: str, start: dict) -> None
 
 def searching(dash: "d.Dashboard") -> bool:
     """A / search or find is open or kept on the screen in front."""
-    for name in ("settings", "info", "picker", "overview", "timeline", "waits", "viewer", "layouts"):
+    for name in ("settings", "info", "picker", "overview", "timeline", "waits", "viewer", "layouts", "keysets"):
         v = dash.__dict__.get(name)
         if isinstance(v, dict) and any(getattr(v.get(key), "active", False) for key in ("search", "dfind")):
             return True
@@ -216,7 +216,7 @@ GAPS: set[str] = {   # the first run: the scenes still to build (Phase B of the 
     "screen:part",   # (a part window's own keys row; the film shows highlights)
     # / search or find on
     "search:help", "search:info", "search:info:details", "search:overview", "search:sessions", "search:settings",
-    "search:layouts", "search:timeline", "search:viewer", "search:waits", "search:process",
+    "search:layouts", "search:keysets", "search:timeline", "search:viewer", "search:waits", "search:process",
     # session states
     "session:idle",
     # settings rows never changed
@@ -258,7 +258,7 @@ class DemoCoverage(unittest.TestCase):
 HIGHLIGHTS = {   # the owner's list: scene -> the screens it must show
     "grid": {"grid"}, "zoom": {"process"}, "tree": {"tree"}, "waiting": {"waits"}, "sessions": {"sessions"},
     "overview": {"overview"}, "history": {"timeline"}, "search": {"grid"}, "find": {"viewer"}, "info": {"info"},
-    "settings": {"settings"}, "help": {"help"}, "layouts": {"layouts", "grid"},
+    "settings": {"settings"}, "help": {"help"}, "layouts": {"layouts", "grid"}, "keysets": {"keysets", "grid"},
     "tree-drill": {"tree", "process:tree"},   # a drill-in shows the process beside the tree
     "tree-window": {"tree", "grid"},          # the tree pulled out, minimized (the boxes have the keys), docked back
 }

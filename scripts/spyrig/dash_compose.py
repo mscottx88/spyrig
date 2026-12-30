@@ -8,6 +8,7 @@ from rich.style import Style
 from rich.text import Text
 from rich.cells import cell_len
 from rich import box
+from spyrig import keyset
 from spyrig import motion as motion_fx
 from spyrig import panes
 from spyrig import windows
@@ -190,6 +191,8 @@ class ComposeMixin:
             w, h = self.settings_size(H, W - 4)
         elif name == "layouts":
             w, h = self.layouts_size(H, W)
+        elif name == "keysets":
+            w, h = self.keysets_size(H, W)
         else:
             w, h = min(W - 4, 124), max(6, H - 2)
             if name == "waits":
@@ -210,6 +213,8 @@ class ComposeMixin:
             return self.overview_panel(h, fresh, w)
         if name == "layouts":
             return self.layouts_panel(w, h, fresh)
+        if name == "keysets":
+            return self.keysets_panel(w, h, fresh)
         return {"help": self.help_panel, "info": self.info_panel, "timeline": self.timeline_panel, "waits": self.waits_panel,
                 self.DETAILS: self.details_panel}[name](w, h)
 
@@ -934,7 +939,7 @@ class ComposeMixin:
         th, plain = self.th, self.icon_set() == "ascii"
         clean = lambda st: st.replace("reverse ", "")
         if not desk.view and out:
-            hint = Text("every window is closed or minimized: click one in the list below, or W then r resets", style=th["dim"])
+            hint = Text(keyset.shown("every window is closed or minimized: click one in the list below, or «W» then «r@windows:many» resets"), style=th["dim"])
             hint.truncate(W, overflow="ellipsis")
             pad = (W - hint.cell_len) // 2
             splice(out, pad, len(out) // 2, hint.cell_len, [[Segment(hint.plain, Style.parse(self.base) + Style.parse(th["dim"]) if self.base else Style.parse(th["dim"]))]], W)
@@ -946,7 +951,7 @@ class ComposeMixin:
                 text = Text(text)
                 text.truncate(max(0, w - 4), overflow="ellipsis", pad=True)
                 splice(out, l + 2, y, w - 4, [[Segment(text.plain, Style.parse(style))]], W)
-            row(t + 1, "Fill with (Esc: nothing)", "bold " + clean(th["title"]) + self.tint())
+            row(t + 1, keyset.shown("Fill with (Esc: nothing)"), "bold " + clean(th["title"]) + self.tint())
             for _a, _b, y, n in desk.offer_rows():
                 v = desk.assist["wins"][n]
                 row(y, f" {n + 1} {' + '.join(self.pane_name(p) for p in v.tabs)} ", "reverse " + clean(th["main"]))

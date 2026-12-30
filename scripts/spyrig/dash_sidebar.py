@@ -5,6 +5,7 @@ being the last of _recent (DeskMixin.front_window); side_focus says so."""
 from __future__ import annotations
 
 from spyrig import panes
+from spyrig.lists import half_page
 
 
 class SidebarMixin:
@@ -232,7 +233,8 @@ class SidebarMixin:
 
     def side_key(self, k: str) -> bool:
         """A key while the tree has the keys; False: not one of its own (the main screen's keys follow)."""
-        page, was = max(1, self.__dict__.get("_tree_room", 11) - 1), getattr(self, "sel", None)
+        k, page = half_page(k, max(1, self.__dict__.get("_tree_room", 11) - 1))
+        was = getattr(self, "sel", None)
         if k in ("up", "down"):
             self.side_step(-1 if k == "up" else 1)
         elif k in ("pgup", "pgdn"):

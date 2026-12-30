@@ -80,6 +80,7 @@ FOCUS_CLICK_SECONDS = 0.4   # a press this soon after the terminal gained focus 
 # the wheel can't move the editor's focus, but scrolling the dashboard shows it's being looked at: a press this soon
 # after a wheel event acts, focusing click or not
 WHEEL_GRANTS_SECONDS = 3.0
+PREF_DEFAULTS["keyset"] = "Default"   # the keyset in use, by its name (spyrig.keyset; the user's own are in a file of their own)
 RUN_ONLY_FLAGS += ("mouse",)
 RUN_ONLY_FLAGS += ("limits",)   # --uncapped: Resource limits uncapped for one run
 
@@ -130,6 +131,8 @@ def load_prefs(path: Path | None = None) -> dict:
     for k in (*ANIM_PREFS, "mouse", "mouse_focus", "wrap_details"):
         if isinstance(raw.get(k), bool):
             out[k] = raw[k]
+    if isinstance(raw.get("keyset"), str) and raw["keyset"]:   # (one that is gone: Default, start_keyset)
+        out["keyset"] = raw["keyset"]
     if isinstance(raw.get("windows"), dict):   # each layout is read leniently when it is used (saved_panes, Grid.from_json)
         # "group": the dialogs saved docked (plan 4.13 [C1]: dropped here, the next save would wipe it from the file)
         out["windows"] = {k: v for k, v in raw["windows"].items() if k in SAVED_WINDOWS and isinstance(v, dict)}

@@ -6,6 +6,7 @@ import sys, time
 from rich.style import Style
 from rich.text import Text
 from rich import box
+from spyrig import keyset
 from spyrig import motion as motion_fx
 from spyrig.about import About, AboutLook, AboutView
 from spyrig.common import BLINK, plugin_manifest, plugin_version
@@ -432,7 +433,7 @@ class MotionMixin:
         """Z: the screensaver now (Motion full, the live screen), even with something waiting on you (you asked for it);
         any key or click ends it, and so does anything new waiting on you (observe_motion)."""
         if self.motion() != "full":
-            self.flash("the screensaver needs Motion: full (o settings)")
+            self.flash(keyset.shown("the screensaver needs Motion: full («o» settings)"))
         elif self.live_screen():
             an = self.animator()
             an.saver, an.saver_manual = motion_fx.Rain(chars=motion_fx.rain_chars(self.icon_set())), True

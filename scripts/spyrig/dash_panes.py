@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib, time
 from pathlib import Path
 from rich.cells import cell_len
+from spyrig import keyset
 from spyrig import panes
 from spyrig import windows
 from spyrig.common import one_line
@@ -61,7 +62,7 @@ class PanesMixin:
     # not. The lead writes it, as every setting (never with --fresh or --once); at the next start
     # the saved windows open where they were, after the first frame's layout, and the session's window keeps the
     # keys. --once loads the settings but opens none of them.
-    REOPEN = ("help", "settings", "info", "waits", "timeline", "overview", "picker", "layouts")   # dialogs that open with no context
+    REOPEN = ("help", "settings", "info", "waits", "timeline", "overview", "picker", "layouts", "keysets")   # dialogs that open with no context
 
     def group_record(self) -> dict | None:
         """What a.windows["group"] holds now (None: no dialog docked, the session's window as it opens): the docked
@@ -896,7 +897,7 @@ class PanesMixin:
         elif p == self.DOC and (b := self.lone_box()) is not None:
             self.close_pane(b)     # its one box on its title line: that box (the session's window shows it has none)
         elif p == self.DOC:
-            self.flash("the session window stays: q quits")
+            self.flash(keyset.shown("the session window stays: «q» quits"))
         elif p == self.TREE:                         # the process tree: closed, as v closes it (v opens it again)
             if self.__dict__.get("sidebar"):
                 self.toggle_sidebar()

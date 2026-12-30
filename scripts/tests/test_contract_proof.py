@@ -30,6 +30,14 @@ class ContractProof(unittest.TestCase):
             with self.subTest(v.split(":", 1)[0]):
                 self.fail(v)
 
+    def test_the_keys_of_the_other_built_in_keysets_do_the_same(self):
+        for keyset in ("Vim", "Arrows"):
+            got = cp.run_all(cp.LOOKS[:1], keyset=keyset, way="keys")
+            print(f"\n{keyset}: " + cp.report(got).splitlines()[-2].strip(), file=sys.stderr)
+            for v in cp.verdicts(got):
+                with self.subTest(keyset=keyset, cell=v.split(":", 1)[0]):
+                    self.fail(v)
+
 
 class Verdicts(unittest.TestCase):
     """What fails the suite, on made-up results."""

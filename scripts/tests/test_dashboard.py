@@ -714,7 +714,7 @@ class Prefs(unittest.TestCase):
                                                  **{k: True for k in d.ANIM_PREFS}, "gradient": "static", "comet_speed": "slow", "comet_on": "output",
                                                  "spinner_style": "default", "sort": "started", "limits": "capped", "ended": "show", "mouse": True,
                                                  "system_style": "numbers", "mouse_focus": False, "wrap_details": True, "windows": {},
-                                                 "messages": "rise", "title_every": "often"})
+                                                 "messages": "rise", "title_every": "often", "keyset": "Default"})
 
 
 
@@ -1182,7 +1182,8 @@ class Settings(unittest.TestCase):
                                                    "comet_speed": "medium", "comet_on": "output", "spinner_style": "arc",   # Comet output → off: where stays
                                                    "sort": "activity", "limits": "uncapped", "ended": "hide", "mouse": False,
                                                    "system_style": "percent", "mouse_focus": True, "wrap_details": False, "windows": {},
-                                                   "messages": "toast", "anim_title": True, "title_every": "sometimes"})   # Title name often → sometimes
+                                                   "messages": "toast", "anim_title": True, "title_every": "sometimes",
+                                                   "keyset": "Default"})   # Title name often → sometimes
                 a = argparse.Namespace(theme=None, view=None, interval=None, active_only=None, gauge_at=None,
                                        bell=None, stale=None, context_window=None)
                 d.resolve_prefs(a, d.load_prefs(p))                          # the next start picks them up

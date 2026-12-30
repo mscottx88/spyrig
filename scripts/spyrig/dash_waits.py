@@ -176,8 +176,8 @@ class WaitsMixin:
             t.add_row(Text(""), Text("nothing is waiting on you", style=self.th["dim"]), Text(""), Text(""))
         body = self.list_body(t, s, len(listed), len(items), "item", room, top, "waits", header=False)
         hooks = "" if self.hooks_installed() else "hooks not installed: questions and errors only"
-        sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} jump", "! next", "a acknowledge", "/ search",
-                      "PgUp/PgDn page", hooks], self.list_esc(s, "waits"), w - 6, range_note(top, room, len(listed)))
+        sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} jump", "«!» next", "«a» acknowledge", "«/» search",
+                      "PgUp/PgDn page", hooks], self.list_esc(s, "waits"), w - 6, range_note(top, room, len(listed)), "waits")
         return self.overlay_box(body, win="waits", title=Text(f" waiting on you · {len(items)} ", style=self.th["title"]), title_align="left",
                      subtitle=Text(f" {sub} ", style=self.th["dim"]), subtitle_align="right",
                      border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]), style=self.base, padding=(0, 1))

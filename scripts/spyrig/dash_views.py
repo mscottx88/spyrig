@@ -84,10 +84,10 @@ class ViewsMixin:
             t.add_row(*cells, style=self.row_style(None, ("pick", n)))
         body = self.list_body(t, s, len(listed), len(rows), "session", room, top, "picker")
         hidden = sum(map(self.ended_hidden, rows)) if self.setting_value("ended") == "hide" else 0
-        sub = footer([f"{self.ic('updown')} preview", f"{self.ic('enter')} keep", "1–9 jump", "/ search",
-                      "d dead" + (f" ({hidden} hidden)" if hidden else ""), "PgUp/PgDn page", f"{cur} where you were"],
+        sub = footer([f"{self.ic('updown')} preview", f"{self.ic('enter')} keep", "1–9 jump", "«/» search",
+                      "«d» dead" + (f" ({hidden} hidden)" if hidden else ""), "PgUp/PgDn page", f"{cur} where you were"],
                      "Esc clear" if s is not None and s.active else "Esc back", (width or 120) - 6,
-                     range_note(top, room, len(listed)))
+                     range_note(top, room, len(listed)), "sessions")
         return self.overlay_box(body, win="picker", title=Text(" sessions ", style=self.th["title"]), title_align="left",
                      subtitle=Text(f" {sub} ", style=self.th["dim"]), subtitle_align="right",
                      border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]), style=self.base, padding=(0, 1))
@@ -340,8 +340,8 @@ class ViewsMixin:
         body = self.list_body(t, s, len(listed), len(rows), "session", room, top, "overview")
         if not rows:
             body = Group(body, Text("no live Claude Code session found", style=self.th["dim"]))
-        sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} switch", "1–9 jump", "/ search", "PgUp/PgDn page",
-                      f"{cur} current"], self.list_esc(s, "overview"), (width or 160) - 6, range_note(top, room, len(listed)))
+        sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} switch", "1–9 jump", "«/» search", "PgUp/PgDn page",
+                      f"{cur} current"], self.list_esc(s, "overview"), (width or 160) - 6, range_note(top, room, len(listed)), "overview")
         return self.overlay_box(body, win="overview", title=Text(f" live sessions ({len(rows)}) ", style=self.th["title"]), title_align="left",
                      subtitle=Text(f" {sub} ", style=self.th["dim"]), subtitle_align="right",
                      border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]), style=self.base, padding=(0, 1))
@@ -529,7 +529,7 @@ class ViewsMixin:
         body.no_wrap, body.overflow = True, "ellipsis"
         # newest first: Home is the top (the newest event), End the bottom (the oldest); Home / End are positional
         sub = footer([f"{self.ic('updown')} move", f"{self.ic('enter')} open", "PgUp/PgDn page", "Home newest · End oldest",
-                      "/ search"], self.list_esc(s, "timeline"), w - 6, range_note(top, room, len(listed)))
+                      "«/» search"], self.list_esc(s, "timeline"), w - 6, range_note(top, room, len(listed)), "timeline")
         return self.overlay_box(self.with_bar(body, ("timeline",), room, len(listed), top, self.th["title"], searching), win="timeline", title=Text(" history · newest first ", style=self.th["title"]),
                      title_align="left", subtitle=Text(f" {sub} ", style=self.th["dim"]),
                      subtitle_align="right", border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]),

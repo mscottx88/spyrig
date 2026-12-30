@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from rich.text import Text
+from spyrig import keyset
 from spyrig.keyboard import Typed, TEXT_ENTRY
 from spyrig.lists import Search, mark_matches
 
@@ -55,7 +56,7 @@ class SearchMixin:
         ov = self.overlay_name()
         handlers = {"viewer": self.viewer_key, "waits": self.waits_key, "picker": self.picker_key,
                     "timeline": self.timeline_key, "overview": self.overview_key, "settings": self.settings_key,
-                    "layouts": self.layouts_key}
+                    "layouts": self.layouts_key, "keysets": self.keysets_key}
         if ov in handlers:
             if ov == "layouts" and (self.layouts or {}).get("ask") is not None:   # (a name being typed)
                 return self.layouts_key
@@ -78,7 +79,7 @@ class SearchMixin:
         """A click ends a search being typed (it stays, kept), or a layout's name (nothing is done): the clicks
         act on the screen again."""
         self.layouts_ask_end()
-        for st in (*(self.__dict__.get(n) for n in ("viewer", "waits", "picker", "timeline", "overview", "layouts", "info", "settings",
+        for st in (*(self.__dict__.get(n) for n in ("viewer", "waits", "picker", "timeline", "overview", "layouts", "keysets", "info", "settings",
                                                      "help_state")),
                *(r["z"] for r in (self.__dict__.get("_procs") or {}).values())):
             for key in ("search", "find", "dfind"):
@@ -146,9 +147,9 @@ class SearchMixin:
         t = Text("filter ", style=self.th["title"])
         if e is not None:
             t.append(f"/ {e}_", style=self.th["warn"])
-            t.append(f"{count} · {self.ic('updown')} move · {self.ic('enter')} done · Esc clear", style=self.th["dim"])
+            t.append(f"{count} · {self.ic('updown')} move · {self.ic('enter')} done · {keyset.shown('Esc clear')}", style=self.th["dim"])
         else:
             t.append(q, style=self.th["warn"])
-            t.append(f"{count} · / edit · Esc clear", style=self.th["dim"])
+            t.append(count + keyset.shown(" · «/» edit · Esc clear"), style=self.th["dim"])
         t.no_wrap, t.overflow = True, "ellipsis"
         return t

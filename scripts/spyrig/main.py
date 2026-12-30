@@ -165,6 +165,11 @@ session, kept beside the settings (prefs.layouts.json; with --fresh this run's o
 windows as they are (Window > Save the layout as), c copies, r renames, d deletes (d again: sure), / searches. Default
 is built in: the layout W r gives. A window the layout has that is not there (its process ended) is skipped, one open
 that it does not name stays as it is; W z takes a switch back.
+Keysets (K, or Tools > Keysets): Default (the keys named here), Vim (g G, Ctrl+D Ctrl+U half a page, Ctrl+F Ctrl+B a page,
+n N the next and previous match, : the menus, b the gauge; in window mode H L dock, K maximizes, J restores), Arrows (a key
+without Ctrl or Alt for every command: \\ the menus, < > ^ _ for Ctrl+arrows) and your own (prefs.keysets.json, beside the
+settings), one list for every session. ⏎, 1-9 or a double-click uses one from the next key on; every key shown is its own,
+and it is kept for the next start.
 Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wheel, and motion only while a button is
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (an open process
@@ -242,6 +247,7 @@ from spyrig.dash_sidebar import SidebarMixin
 from spyrig.dash_info import InfoMixin
 from spyrig.dash_process import ProcessMixin
 from spyrig.dash_layouts import LayoutsMixin
+from spyrig.dash_keysets import KeysetsMixin
 from spyrig.dash_help import HelpMixin
 from spyrig.dash_settings import SettingsMixin
 from spyrig.dash_views import ViewsMixin
@@ -253,7 +259,7 @@ from spyrig.dash_keys import KeysMixin
 
 class Dashboard(SessionMixin, DataMixin, WorkflowsMixin, AttentionMixin, WaitsMixin, DeskMixin, PanesMixin, DragMixin,
                 ComposeMixin, MouseMixin, MotionMixin, FrameMixin, GaugesMixin, GridMixin, TreeMixin, SidebarMixin, InfoMixin,
-                ProcessMixin, LayoutsMixin, HelpMixin, SettingsMixin, ViewsMixin, SearchMixin, ViewerMixin, MenusMixin, KeysMixin):
+                ProcessMixin, LayoutsMixin, KeysetsMixin, HelpMixin, SettingsMixin, ViewsMixin, SearchMixin, ViewerMixin, MenusMixin, KeysMixin):
     """One session's dashboard: its methods and class attributes are the mixins' (spyrig/dash_*.py)."""
 
 
@@ -333,6 +339,7 @@ def main() -> None:
                           Screen, keys, a.icons)
         return
     d = Dashboard(a)
+    d.start_keyset()
     if a.once and d.system_level() != "off":
         # a snapshot's CPU % needs two samples: take the first now, so reading the transcripts is the gap between them
         # (sample_system then sleeps only when that was too short to count)
@@ -395,7 +402,7 @@ def run_screen(d: "Dashboard", console: Console) -> None:
                             k = read(0.02)
                             continue
                     was_forced = d.force
-                    if not d.key(k):
+                    if not d.press(k):
                         return
                     if d.__dict__.pop("_reset_terminal", False):
                         screen.reset_terminal()      # a release was lost: what a restart of the app does cures it

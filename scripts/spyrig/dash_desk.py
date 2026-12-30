@@ -4,6 +4,7 @@ from __future__ import annotations
 from rich.style import Style
 from rich.text import Text
 from rich.cells import cell_len
+from spyrig import keyset
 from spyrig import windows
 from spyrig.common import one_line
 from spyrig.render import FRAME_CACHE_ON
@@ -26,9 +27,9 @@ class DeskMixin:
     # info["shut"]), docked at info's bottom when they open (details_place): a part of info, as a process window's
     # details are of it. Their keys and mouse are info's (overlay_name: info, its "focus" on its details).
     DETAILS = "info:details"
-    OVERLAYS = ("help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview", "layouts", DETAILS)
+    OVERLAYS = ("help", "viewer", "settings", "info", "waits", "picker", "timeline", "overview", "layouts", "keysets", DETAILS)
     PANE_NAMES = {"help": "help", "viewer": "file", "settings": "settings", "info": "info", "waits": "waiting", "picker": "sessions",
-                  "timeline": "history", "overview": "overview", "layouts": "layouts", "tree": "Process tree", "deploys": "deploys",
+                  "timeline": "history", "overview": "overview", "layouts": "layouts", "keysets": "keysets", "tree": "Process tree", "deploys": "deploys",
                   "grid:none": "no box", DETAILS: "details"}
     NO_BOX = "grid:none"   # the grid's page when every box it would show is in a window of its own (a filter on)
     LABEL_CELLS = 22   # a tab's or the window list's longest name
@@ -468,7 +469,7 @@ class DeskMixin:
             if me == self.DOC and (b := self.doc_pane()) in self.doc_panes() and self.pane_state(b) != "closed":
                 self.close_pane(b)
             elif me == self.DOC:
-                self.flash("the session window stays: q quits")
+                self.flash(keyset.shown("the session window stays: «q» quits"))
             else:
                 self.close_pane(self.chosen_part() or self.proc_details_front(me) or me)   # (only the details, focused)
         elif k == "x" and (cp := self.chosen_part()) is not None:

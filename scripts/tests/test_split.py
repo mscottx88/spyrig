@@ -19,7 +19,7 @@ READS_THE_APP = {"export"}
 # Dashboard's bases, in this order (split plan §2.3): each dash_*.py adds its mixin where it stands here.
 MIXINS = ("dash_session", "dash_data", "dash_workflows", "dash_attention", "dash_waits", "dash_desk", "dash_panes",
           "dash_drag", "dash_compose", "dash_mouse", "dash_motion", "dash_frame", "dash_gauges", "dash_grid", "dash_tree",
-          "dash_sidebar", "dash_info", "dash_process", "dash_layouts", "dash_help", "dash_settings", "dash_views", "dash_search", "dash_viewer",
+          "dash_sidebar", "dash_info", "dash_process", "dash_layouts", "dash_keysets", "dash_help", "dash_settings", "dash_views", "dash_search", "dash_viewer",
           "dash_menus", "dash_keys")
 LIMIT = 1500
 OVER: dict = {}   # windows.py was held to 1,800 until the windows rework, split there (phase 2.0)

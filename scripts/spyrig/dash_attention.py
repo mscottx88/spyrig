@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os, time
 from rich.text import Text
+from spyrig import keyset
 from spyrig.common import BLINK, epoch
 from spyrig.attention import ring, PERM_TOOL, NOT_PERMISSION_CALLS, workflow_agent
 from spyrig.procs import GATE_WORD
@@ -285,7 +286,7 @@ class AttentionMixin:
             if i:
                 out.append("   ", style=self.th["dim"])
             out.append(f" {text} ", style="bold " + self.th["fail" if bad else "main"])
-        out.append("  (a clears)", style=self.th["dim"])
+        out.append(keyset.shown("  («a» clears)"), style=self.th["dim"])
         return out
 
     # ---------- errors (item: errors made apparent) ----------

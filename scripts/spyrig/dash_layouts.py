@@ -10,6 +10,7 @@ from rich.text import Text
 from spyrig import panes
 from spyrig import windows
 from spyrig import menu as menus
+from spyrig import keyset
 from spyrig.keyboard import Typed, TEXT_ENTRY
 from spyrig.lists import clamp_listed, follow_view, footer, range_note
 from spyrig.named import KEEP_NAMED, clean_name, free_name, load_named, named_file, same_name, save_named
@@ -505,7 +506,7 @@ class LayoutsMixin:
             name = names[n]
             cells = [Text(str(pos + 1), style=self.th["dim"]),
                      Text((f"{cur} " if name == on else pad) + name, style=self.th["main"] if name == on else self.th["fg"]),
-                     Text("built in, as W r" if n == 0 else "", style=self.th["dim"])]
+                     Text(keyset.shown("built in, as «W» «r@windows:many»") if n == 0 else "", style=self.th["dim"])]
             if s is not None:
                 cells[1] = self.mark(cells[1], s)
             if n == v["i"]:
@@ -515,13 +516,13 @@ class LayoutsMixin:
         if ask is not None or sure is not None:
             body = self.layouts_prompt(body, ask, sure, room - max(min(room, len(listed)), 0 if listed else 1))
         up, ent = self.ic("updown"), self.ic("enter")
-        hints, last = [f"{up} move", f"{ent} use", "s save", "c copy", "r rename", "d delete", "/ search", "1–9 use"], \
+        hints, last = [f"{up} move", f"{ent} use", "«s» save", "«c» copy", "«r» rename", "«d» delete", "«/» search", "1–9 use"], \
             self.list_esc(s, self.LAYOUTS)
         if ask is not None:
             hints, last = [f"{ent} done"], "Esc cancel"
         elif sure is not None:
-            hints, last = ["d delete"], "Esc keep"
-        sub = footer(hints, last, w - 6, range_note(top, room, len(listed)))
+            hints, last = ["«d» delete"], "Esc keep"
+        sub = footer(hints, last, w - 6, range_note(top, room, len(listed)), "layouts")
         return self.overlay_box(body, win=self.LAYOUTS, title=Text(" saved layouts ", style=self.th["title"]), title_align="left",
                                 subtitle=Text(f" {sub} ", style=self.th["dim"]), subtitle_align="right",
                                 border_style=self.frame(self.th["main"]), box=getattr(box, self.th["box"]), style=self.base,
@@ -530,7 +531,7 @@ class LayoutsMixin:
     def layouts_prompt(self, body, ask: dict | None, sure: str | None, gap: int):
         """The list over the row that asks: a name being typed, or whether to delete."""
         if ask is None:
-            t = Text(f"delete {sure}? d again deletes it, any other key keeps it", style=self.th["warn"])
+            t = Text(f"delete {sure}? " + keyset.shown("«d» again deletes it, any other key keeps it", "layouts"), style=self.th["warn"])
         else:
             lead = {"save": "save as ", "copy": f"copy {ask['of']} to ", "rename": f"rename {ask['of']} to "}[ask["do"]]
             t = Text.assemble((lead, self.th["title"]), (f"{ask['q']}_", self.th["warn"]))
@@ -546,4 +547,4 @@ class LayoutsMixin:
         names = self.layout_names()
         return [*[menus.Item(n.replace("&", "&&"), action=use(n), radio=lambda n=n: self.__dict__.get("_layout_on") == n)
                   for n in names], menus.SEP,
-                menus.Item("&Copy, rename or delete…", "L", ("main", "L"))]
+                menus.Item("&Copy, rename or delete…", keyset.shown("«L»"), ("main", "L"))]

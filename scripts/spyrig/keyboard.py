@@ -20,6 +20,16 @@ WHEELS = ("wheel_up", "wheel_down", "wheel_left", "wheel_right")
 ESC_WAIT = 0.05   # how long the key reader waits for the rest of an escape sequence before calling a lone ESC Esc
 
 
+class Pressed(str):
+    """A letter that is a move in Default (k is "up"): equal to the move's name, with the letter itself in `raw`, which a
+    keyset may give another command (spyrig.keyset.command)."""
+
+    def __new__(cls, move: str, raw: str):
+        p = super().__new__(cls, move)
+        p.raw = raw
+        return p
+
+
 class Mouse(str):
     """A mouse event from xterm SGR reporting (CSI < b ; x ; y M press, m release), read like a key: its text is
     "mouse_<kind>" (press, release, drag: moved with the left button held, move: moved with none, reported only while
@@ -173,7 +183,8 @@ class KeyDecoder:
             return 1, "esc"                      # ESC then another key (Esc pressed, or Alt+key)
         if b0 < 0x80:
             one = bytes([b0])
-            return 1, KEYS.get(one, one.decode())
+            name, raw = KEYS.get(one), one.decode()
+            return 1, raw if name is None else Pressed(name, raw) if raw.isprintable() else name
         n = 2 if 0xc0 <= b0 < 0xe0 else 3 if 0xe0 <= b0 < 0xf0 else 4 if 0xf0 <= b0 < 0xf8 else 1
         if n == 1 or any(not 0x80 <= c < 0xc0 for c in buf[1:n]):
             return 1, None                       # a stray or broken UTF-8 byte

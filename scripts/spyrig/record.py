@@ -36,6 +36,8 @@ def keystroke(k) -> str | None:
     as its text; None for what is not a keystroke (a click, the wheel, focus, a resize)."""
     if not isinstance(k, str):
         return None
+    if type(k).__name__ == "Pressed":         # a letter that is a move: recorded as the move
+        k = str(k)
     if type(k) is not str:                    # str subclasses: dashboard.Typed is typed text, dashboard.Mouse is not
         return str(k) if type(k).__name__ == "Typed" else None
     if k in KEY_BYTES:

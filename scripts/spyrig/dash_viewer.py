@@ -188,8 +188,8 @@ class ViewerMixin:
         body.no_wrap, body.overflow = True, "ellipsis"   # join() drops the lines' no_wrap
         where = " · ".join([range_note(top, room, len(lines)), "following" if v["follow"] and len(lines) > room else ""])
         parts = [f"{self.ic('updown')} scroll", f"{self.ic('leftright')} scroll" if sideways else "", *self.find_hints(s),
-                 "PgUp/PgDn page", "Home/End oldest/newest", f"w {'unwrap' if v['wrap'] else 'wrap'}", "E VS Code", "y copy"]
-        sub = footer(parts, self.list_esc(s, "viewer"), w - 6, where)
+                 "PgUp/PgDn page", "Home/End oldest/newest", f"«w» {'unwrap' if v['wrap'] else 'wrap'}", "«E» VS Code", "«y» copy"]
+        sub = footer(parts, self.list_esc(s, "viewer"), w - 6, where, "viewer")
         title = Text(f" {fv.path.name} · {one_line(v['what'], max(10, w - 12 - cell_len(fv.path.name)))} ", style=th["title"])
         return self.overlay_box(self.with_bar(body, ("viewer",), room, len(lines), top, th["title"], searching), win="viewer", title=title, title_align="left",
                                 subtitle=Text(f" {sub} ", style=th["dim"]), subtitle_align="right",
@@ -200,8 +200,8 @@ class ViewerMixin:
         """A text pane's find hints, the same in a process window's details and the viewer: with a find kept its next / previous
         and how to edit it; else "/ find"."""
         if find is not None and find.kept:
-            return [f"{self.ic('enter')} / ] next", "[ previous", "/ edit"]
-        return ["/ find"]
+            return [f"{self.ic('enter')} / «]» next", "«[» previous", "«/» edit"]
+        return ["«/» find"]
 
     def find_key(self, state: dict, name: str, p: str, k, origin: int = 0) -> str | None:
         """A text pane's / find (a process window's details, the e viewer, info's details): its Search is state[name], its

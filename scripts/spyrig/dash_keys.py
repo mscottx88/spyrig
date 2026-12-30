@@ -3,6 +3,7 @@ dialogs' keys."""
 from __future__ import annotations
 
 import time
+from spyrig import keyset
 from spyrig.theme import THEMES
 from spyrig.prefs import GAUGE_AT
 from spyrig.keyboard import MOD_ARROWS, Mouse, Typed, is_digit_key, TEXT_ENTRY
@@ -14,14 +15,14 @@ class KeysMixin:
     (SessionMixin.__init__)."""
 
     # ---------- views ----------
-    def screen_name(self) -> str:
+    def screen_name(self, under: bool = False) -> str:
         """Which screen the keys row is for (a KEY_SCREENS name): windows:many (window mode, whatever is on
         screen: the windows' commands act on the session's alone too), help, viewer, sessions, settings, info (info:details),
         waits, timeline, overview, layouts, process (process:detail: a process window, its details focused; process:tree and
         process:tree:detail: one beside the tree, in the boxes' place), part (a part window of its own), tree
         (the sidebar has the keys; tree:process: process windows beside it), grid:tree (the boxes have them, the sidebar
-        beside them) or grid."""
-        if self.__dict__.get("winmode"):
+        beside them) or grid. `under`: the screen window mode is over."""
+        if self.__dict__.get("winmode") and not under:
             return "windows:many"
         ov = self.overlay_name()
         if ov == "info":
@@ -58,6 +59,40 @@ class KeysMixin:
         return True
 
     # ---------- keys ----------
+    def press(self, k: str) -> bool:
+        """A key as the user pressed it: the command it is in the active keyset (spyrig.keyset), then key(). A key hint
+        clicked and a menu's item name a command, so they go to key() and main_key() as they are."""
+        return self.key(k if keyset.ACTIVE.now.plain else self.command_of(k))
+
+    PASS = frozenset(("resize", "focus_in", "focus_out"))   # not keys: what the key reader says of the terminal
+
+    def command_of(self, k: str) -> str:
+        """The pressed key as the command's own key, on the screen with the keys. Text being typed stays text: there only
+        a key that is no text, Enter, Esc or Backspace can be a move."""
+        if isinstance(k, (Mouse, Typed)) or k in self.PASS or k.startswith("alt_"):
+            return k
+        bar = self.__dict__.get("_menu")
+        if bar is not None and bar.active:
+            return k
+        at = self.screen_name()
+        under = self.screen_name(under=True) if at == keyset.WINDOWS else at
+        if TEXT_ENTRY.is_set():
+            raw = getattr(k, "raw", k)
+            if len(raw) == 1 and raw.isprintable():
+                return Typed(raw)                     # (a letter read together with the key that opened the prompt)
+            if k in ("enter", "esc", "\x7f", "\x08"):
+                return k
+            got = keyset.command(k, at, under)
+            return got if got in Search.MOVES else k
+        if at in keyset.FINDS and self.match_kept():
+            at = under = at + keyset.FIND
+        return keyset.command(k, at, under)
+
+    def match_kept(self) -> bool:
+        """A find is kept in the process window's details with the keys."""
+        pw = self.front_proc()
+        return pw is not None and self.find_kept(self._procs[pw]["z"])
+
     def key(self, k: str) -> bool:
         go = self.take_key(k)
         if "_together" in self.__dict__:
@@ -87,7 +122,7 @@ class KeysMixin:
             go = self.take_one(k)
             if k.button == 0 and self.drag_held():  # a drag starts here: it follows the pointer until the next press
                 self._picked = True
-                self.flash(self.PICK_NOTE, 600)
+                self.flash(keyset.shown(self.PICK_NOTE), 600)
                 return go
             up = Mouse("release", k.x, k.y, k.button, k.mods)   # its release, made here, follows at once (the press
             # stays _down: with no release from the terminal before the next press, that press asks for another reset)
@@ -139,7 +174,7 @@ class KeysMixin:
 
     def end_pick(self) -> None:
         self._picked = False
-        if self.flash_text() == self.PICK_NOTE:
+        if self.flash_text() == keyset.shown(self.PICK_NOTE):
             self._flash = None
 
     def wants_any_motion(self) -> bool:
@@ -239,7 +274,7 @@ class KeysMixin:
     # proc_key, screen_key). The app's keys act from any window: ? s i o , m H w L W R Z ! a [ ] ` { } space r t T g e y u
     # Tab and q (as documented: it quits only from the session's window). The menus are the app's too: View > Process
     # tree acts from any window.
-    SESSION_KEYS = frozenset(("v", "f", "/", "esc", "up", "down", "left", "right", "home", "end", "pgup", "pgdn"))
+    SESSION_KEYS = frozenset(("v", "f", "/", "esc", "up", "down", "left", "right", "home", "end", "pgup", "pgdn", "half_up", "half_down"))
 
     def session_front(self) -> bool:
         """Whether the session's window has the keys (a window docked into it, the process tree's own window too)."""
@@ -251,7 +286,7 @@ class KeysMixin:
 
     # the keys that open each dialog, which close it too (and q)
     OPENERS = {"help": ("?",), "viewer": ("e",), "settings": ("o", ","), "info": ("i",), "waits": ("w",), "picker": ("s",),
-               "timeline": ("H",), "overview": ("m",), "layouts": ("L",)}
+               "timeline": ("H",), "overview": ("m",), "layouts": ("L",), "keysets": ("K",)}
 
     def docked_key(self, ov: str, k) -> bool:
         """A key for a docked dialog (plan 4.6 and 7: docked into a window or at a frame edge, also tiled or stacked):
@@ -272,7 +307,7 @@ class KeysMixin:
     # the dialogs whose Tab is their own until it would go round their end: their groups (the grouped lists), their
     # rows (the plain lists: list_step); every other dialog's Tab is the ring's (focus_step)
     GROUPED_TABS = {"help": "help_wraps", "settings": "settings_wraps", "info": "info_wraps"}
-    PLAIN_TABS = ("picker", "overview", "waits", "timeline", "layouts")
+    PLAIN_TABS = ("picker", "overview", "waits", "timeline", "layouts", "keysets")
 
     def tab_passes(self, ov: str, k: str) -> bool:
         """Whether Tab or Shift+Tab in dialog `ov` goes on to the next window (tab_ring) rather than within it."""
@@ -296,7 +331,7 @@ class KeysMixin:
         return {"help": self.help_key,   # its groups fold; it scrolls when taller than the screen; Esc, q or ? close it
                 "viewer": self.viewer_key, "settings": self.settings_key, "info": self.info_key, "waits": self.waits_key,
                 "picker": self.picker_key, "timeline": self.timeline_key, "overview": self.overview_key,
-                "layouts": self.layouts_key}[ov](k)
+                "layouts": self.layouts_key, "keysets": self.keysets_key}[ov](k)
 
     def open_help(self) -> bool:
         self.open_dialog("help")
@@ -329,6 +364,8 @@ class KeysMixin:
             self.timeline = {"top": 0, "i": 0}
         elif name == "layouts":
             self.open_layouts()
+        elif name == "keysets":
+            self.open_keysets()
         else:
             return False
         return True
@@ -412,6 +449,11 @@ class KeysMixin:
             self.open_dialog("layouts")
             self.front("layouts")
             return True
+        if k == "K":   # the keysets (not in window mode, where a keyset may have K for a command of its own)
+            if not self.__dict__.get("winmode"):
+                self.open_dialog("keysets")
+                self.front("keysets")
+            return True
         if k == "Z":   # the screensaver now (z is zoom)
             return self.start_saver()
         if k == "A":   # the about screen (a acknowledges)
@@ -473,6 +515,7 @@ class KeysMixin:
             self.drill(self.sel, self.box_line(self.sel))   # finished agents' box: their rows are in the process tree;
             # a line clicked in the box (lit): the cursor on it
         elif order := self.nav_order():
+            k = {"half_down": "down", "half_up": "up"}.get(k, k)   # half a page of boxes: a row of them
             i = order.index(self.sel) if self.sel in order else 0
             if k in ("next", "prev"):   # Tab / Shift+Tab cycle focus, wrapping at both ends
                 self.sel = order[(i + (1 if k == "next" else -1)) % len(order)]

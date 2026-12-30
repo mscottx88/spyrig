@@ -202,15 +202,15 @@ class InfoMixin:
         if searching and srch.typing:
             hints = ["type to search", f"{ud} move", f"{self.ic('enter')} done"]
         elif searching:   # (Tab moves a row while a search shows its matches: no heading is a stop then)
-            hints = [f"{ud} move", *([f"{self.ic('enter')} zoom", "y/Y copy"] if rows else []), "/ search"]
+            hints = [f"{ud} move", *([f"{self.ic('enter')} zoom", "«y»/«Y» copy"] if rows else []), "«/» search"]
         elif rows:
-            hints = [f"{ud} move", f"{self.ic('enter')} zoom", "y/Y copy", "Tab group", "/ search", f"{lr} fold",
-                     "Space fold", "-/= all"]
+            hints = [f"{ud} move", f"{self.ic('enter')} zoom", "«y»/«Y» copy", "Tab group", "«/» search", f"{lr} fold",
+                     "«Space» fold", "«-»/«=» all"]
         elif self.__dict__.get("_info_heads"):
-            hints = [f"{ud} move", "Tab group", f"{lr} fold", "/ search", "-/= all"]
+            hints = [f"{ud} move", "Tab group", f"{lr} fold", "«/» search", "«-»/«=» all"]
         else:
             hints = [f"{ud} scroll"]
-        keys = fit_keys(more, hints, "Esc clear" if searching else self.esc_close("info"), w - 6)
+        keys = fit_keys(more, hints, "Esc clear" if searching else self.esc_close("info"), w - 6, "info")
         # the focused pane's border in the title color, as a process window's parts show theirs
         border = self.th["title"] if rows and v.get("focus") != "details" else self.th["main"]
         return self.overlay_box(self.with_bar(body, ("info",), room, len(lines), top, self.th["title"]), win="info", title=Text(" info ", style=self.th["title"]), title_align="left",
@@ -358,9 +358,9 @@ class InfoMixin:
         if focused:   # the shared wording, fitted (fit_keys): the Esc hint last, "Esc back" to the list
             typing = find is not None and find.typing
             fkeys = (["type to find", f"{ud} scroll", f"{self.ic('enter')} done"] if typing else
-                     [f"{ud} scroll", f"{self.ic('enter')}/] next", "[ previous"] if on else [f"{ud} scroll", "/ find"])
-            sub = " " + fit_keys("", [*fkeys, "PgUp/PgDn page", "End newest", "Tab list", "y/Y copy/path"],
-                                 "Esc clear" if find is not None and find.active else "Esc back", w - 8) + " "
+                     [f"{ud} scroll", f"{self.ic('enter')}/«]» next", "«[» previous"] if on else [f"{ud} scroll", "«/» find"])
+            sub = " " + fit_keys("", [*fkeys, "PgUp/PgDn page", "End newest", "Tab list", "«y»/«Y» copy/path"],
+                                 "Esc clear" if find is not None and find.active else "Esc back", w - 8, "info:details") + " "
         else:
             sub = f" {self.ic('enter')} zoom it " if node is not None else f" {self.ic('enter')} or a click: scroll here "
         border = th["title"] if focused else th["main"]

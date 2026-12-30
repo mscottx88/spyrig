@@ -38,8 +38,8 @@ def size(dash: d.Dashboard, screen: str) -> int:
         return len(dash.tree_order)
     if screen == "waits":
         return len(dash.wait_items())
-    if screen == "layouts":
-        return len(dash.layouts["names"])
+    if screen in ("layouts", "keysets"):
+        return len(getattr(dash, screen)["names"])
     return len(getattr(dash, screen)["rows"])
 
 
@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
 
 
 class PlainLists(Base):
-    SCREENS = ("picker", "overview", "waits", "layouts", "tree")
+    SCREENS = ("picker", "overview", "waits", "layouts", "keysets", "tree")
 
     def press(self, dash, *keys):
         for k in keys:
@@ -86,7 +86,7 @@ class PlainLists(Base):
 
     def test_the_wheel_moves_the_selection_one_row(self):
         """A list's wheel moves its selection (info's tasks scrolled the list without moving it before)."""
-        for screen in ("picker", "overview", "waits", "layouts", "info"):
+        for screen in ("picker", "overview", "waits", "layouts", "keysets", "info"):
             with self.subTest(screen=screen):
                 dash = opened(screen)
                 state = getattr(dash, screen)
@@ -97,7 +97,7 @@ class PlainLists(Base):
 
 
 class EveryScreen(Base):
-    OVERLAYS = ("help", "settings", "info", "waits", "picker", "overview", "history", "layouts")
+    OVERLAYS = ("help", "settings", "info", "waits", "picker", "overview", "history", "layouts", "keysets")
 
     def test_q_closes_the_open_screen_and_quits_only_from_the_main_screen(self):
         for screen in self.OVERLAYS:

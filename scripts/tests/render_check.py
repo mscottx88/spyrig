@@ -155,6 +155,11 @@ def _layouts(dash, names=("review", "two columns", "logs on the right")):
     dash.key("L")
 
 
+def _keysets(dash, names=("mine", "left hand")):
+    dash.keysets_own = lambda: {n: {"from": "Vim", "keys": {"theme": ["T"]}} for n in names}
+    dash.key("K")
+
+
 def _settings(i):
     def go(dash):
         dash.key("o")
@@ -178,6 +183,7 @@ SCREENS = {
     "overview": (lambda dash, i, t: _overview(dash), " live sessions", "ov"),
     "history": (lambda dash, i, t: _timeline(dash), " history ", None),
     "layouts": (lambda dash, i, t: _layouts(dash), " saved layouts ", "layout"),
+    "keysets": (lambda dash, i, t: _keysets(dash), " keysets ", "keyset"),
     "filter": (lambda dash, i, t: _filter(dash), None, None),
     "toast": (lambda dash, i, t: dash.__dict__.update(toasts=[(Clock.now - 1, f"{dash.ic('done')} test:all done", False),
                                                              (Clock.now, f"{dash.ic('failed')} build failed", True)]), None, None),

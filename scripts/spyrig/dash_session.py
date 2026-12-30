@@ -6,6 +6,7 @@ import math, threading, time
 from rich.style import Style
 from spyrig import motion as motion_fx
 from spyrig import workflows as wf
+from spyrig import keyset
 from spyrig.common import set_limits, transcript_of
 from spyrig.theme import THEMES, FINISHED, ICON_SETS, ICON_DEFAULT, icon, icon_sp
 from spyrig.readers import Transcript
@@ -120,7 +121,7 @@ class SessionMixin:
     # press, the recorder (one screen, one recording). The animator's focus, idle clock, screensaver and frame-time
     # safety net are too (motion_fx.Shared). Only the Dashboard that takes the keys changes these: key() copies them.
     APP_STATE = ("help", "help_state", "help_top", "help_cur", "help_at", "_help_fold", "settings", "_set_fold", "picker",
-                 "_help_free", "overview", "layouts", "recorder", "rec_mark", "paused", "held", "winmode")
+                 "_help_free", "overview", "layouts", "keysets", "recorder", "rec_mark", "paused", "held", "winmode")
 
     def share_app(self) -> None:
         for m in self.together():
@@ -204,6 +205,7 @@ class SessionMixin:
                  **{k: self.opt(k) for k in BOOL_PREFS}, "system": self.system_level()}
         prefs.update({k: getattr(a, k, PREF_DEFAULTS[k]) for k in (*SIGNAL_PREFS, *MOTION_NUMBERS)})
         prefs.update({k: self.opt(k) for k in (*ANIM_PREFS, "mouse_focus", "wrap_details")})
+        prefs["keyset"] = getattr(a, "keyset", PREF_DEFAULTS["keyset"])
         for k in RUN_ONLY_FLAGS:   # a run-only flag's value is not saved: the saved one is kept
             prefs[k] = getattr(a, "run_only", {}).get(k, getattr(a, k, PREF_DEFAULTS[k]))
         prefs["windows"] = dict(getattr(a, "windows", None) or {})
@@ -223,7 +225,14 @@ class SessionMixin:
         v = getattr(getattr(self, "a", None), "icons", "symbols")
         return v if v in ICON_SETS else ICON_DEFAULT
 
+    ARROWS = {"updown": ("up", "down"), "leftright": ("left", "right"), "arrows": ("up", "down", "left", "right")}
+
     def ic(self, meaning: str) -> str:
+        """The glyph for a meaning. The arrows and Enter name keys: the active keyset's, should it have others."""
+        if not keyset.ACTIVE.now.plain and (meaning in self.ARROWS or meaning == "enter"):
+            own = self.ARROWS.get(meaning, (meaning,))
+            if (keys := [keyset.hint_key(k, "grid") for k in own]) != list(own):
+                return "/".join(keyset.NO_KEY if k is None else keyset.key_name(k) for k in keys)
         return icon(meaning, self.icon_set())
 
     def icp(self, meaning: str) -> str:
