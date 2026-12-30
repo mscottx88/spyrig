@@ -3,7 +3,7 @@ title: spyrig v1
 template: prd
 status: final
 created: 2026-12-14
-updated: 2026-12-21
+updated: 2026-12-30
 sources:
   - feature-baseline.md
   - README.md
@@ -260,10 +260,10 @@ CAP-7. A user saves, switches and restores named layouts. Check: save a layout a
 Saved for this epic:
 - Save, switch, copy, rename and delete named layouts; presets alongside; reset always available (owner 2026-12-06).
 - Layouts saved by older versions still load.
-- Layouts and keysets share one picker and one storage shape; E03 builds them, E04 reuses them.
+- Layouts and keysets share one picker and one storage shape; E02 built them, E04 reuses them.
 
 ### E04: Keymaps and keymap editor
-CAP-7. A user edits the keymaps in an editor, saves their own keysets, and restores from them. Check: reassign a key by pressing it in the editor, save the keyset, restart, and the key still works. Moves OKR-1. Needs the picker and storage shape from E03.
+CAP-7. A user edits the keymaps in an editor, saves their own keysets, and restores from them. Check: reassign a key by pressing it in the editor, restart, and the key still works. Moves OKR-1. Needs the picker and storage shape from E02.
 
 Saved for this epic:
 - Named keysets extend today's keymaps: the default keys are the first keyset (owner).

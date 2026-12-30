@@ -1,0 +1,47 @@
+# epic-keymaps-and-keymap-editor: the epic PRD's slice map, one lane in build order (all three change the same key code).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Choose your keys"
+description = "A user switches between the Default, Vim and Arrows keysets from a list, and every key and every shown key follows, also after a restart."
+verify = "Press K, choose Vim: G goes to the last process, and the keys row, help and menus show Vim's keys. Restart: Vim is still active. Choose Default: every key does what it did before."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-08", "E04-REQ-31", "E04-REQ-32", "E04-REQ-33", "E04-REQ-34", "E04-REQ-35", "E04-REQ-36", "E04-REQ-38", "E04-REQ-47"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5", "INV-6", "INV-10", "INV-11", "INV-12", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor.md", "_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/keyboard.py", "scripts/spyrig/dash_keys.py", "scripts/spyrig/helptext.py", "scripts/spyrig/dash_menus.py", "scripts/spyrig/dash_layouts.py", "scripts/spyrig/named.py", "scripts/spyrig/prefs.py", "scripts/tests/contract_proof.py", "scripts/tests/bench.py"]
+after = ["2.7"]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true # every key press goes through this change
+
+[[entry]]
+id = 2
+type = "story"
+title = "Change a key by pressing it"
+description = "A user finds any command in the keymap editor, gives it a new key by pressing it, and the key still works after a restart."
+verify = "Press K, then e, filter \"find\", press Enter on Find, press a free key and Enter: the key works at once in a new keyset \"My keys\", and still works after a restart."
+covers = ["E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13", "E04-REQ-14", "E04-REQ-15", "E04-REQ-16", "E04-REQ-17", "E04-REQ-18", "E04-REQ-19", "E04-REQ-20", "E04-REQ-21", "E04-REQ-22", "E04-REQ-23", "E04-REQ-24", "E04-REQ-25", "E04-REQ-26", "E04-REQ-35", "E04-REQ-37", "E04-REQ-39", "E04-REQ-40", "E04-REQ-41", "E04-REQ-42", "E04-REQ-43", "E04-REQ-44", "E04-REQ-45", "E04-REQ-46", "E04-REQ-50", "E04-REQ-51"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5", "INV-6", "INV-10", "INV-11", "INV-12", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor.md", "_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/keyboard.py", "scripts/spyrig/dash_keys.py", "scripts/spyrig/dash_menus.py", "scripts/spyrig/dash_layouts.py", "scripts/spyrig/lists.py", "scripts/spyrig/named.py", "scripts/spyrig/helptext.py", "scripts/tests/contract_proof.py"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Keysets of your own"
+description = "A user copies, renames, switches and deletes their own keysets, and the built-in ones stay protected."
+verify = "Copy \"My keys\", rename the copy \"laptop\", switch between the two, delete \"laptop\" while it is active: Default is active and \"My keys\" is still there."
+covers = ["E04-REQ-27", "E04-REQ-28", "E04-REQ-29", "E04-REQ-30", "E04-REQ-48", "E04-REQ-49"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5", "INV-6", "INV-10", "INV-11", "INV-12", "INV-16", "INV-17", "INV-18", "INV-22"]
+context = ["_bmad-output/initiative-spyrig-v1/tickets/epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor/prd-epic-keymaps-and-keymap-editor.md", "_bmad-output/initiative-spyrig-v1/tickets/epic-window-contract-closed/window-contract.md", "scripts/spyrig/dash_layouts.py", "scripts/spyrig/named.py", "scripts/spyrig/helptext.py", "scripts/tests/contract_proof.py"]
+after = [2]
+hitl = false
+risk = "low"
+refine = true
