@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import contextlib, os, re, sys, threading, time
-from spyrig.common import BLINK
+from spyrig.common import BLINK, TERMINAL
 
 
 KEYS = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left", b"\x1b[5~": "pgup",
@@ -212,11 +212,15 @@ WHEEL_LINES = 3      # lines a wheel notch scrolls text (zoom, info, history, he
 def suspender(screen, restore, reenter, wake, kill=None):
     """A SIGTSTP (Ctrl+Z) handler: give the terminal back first (screen.pause(): mouse and focus reporting off, the main
     screen; restore(): the tty modes), stop for real, and on `fg` take it again (reenter(), screen.resume()) and wake
-    the loop to repaint. Without it a suspended dashboard would leave the shell in mouse mode."""
+    the loop to repaint. Without it a suspended dashboard would leave the shell in mouse mode. One that comes while the
+    terminal is being written to waits for the end of that write (TERMINAL)."""
     import signal
     kill = kill or os.kill
 
     def handler(*_):
+        if TERMINAL.later(handler):
+            return
+        signal.signal(signal.SIGTSTP, signal.SIG_IGN)   # (a second one while it hands the terminal back)
         if screen is not None:
             screen.pause()
         restore()

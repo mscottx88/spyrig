@@ -253,6 +253,44 @@ class Modes(unittest.TestCase):
             self.assertIsNone(screen.size)                                   # and a full repaint
         self.assertEqual(out.getvalue().count(OFF), 2)
 
+    def test_a_suspend_during_a_write_waits_for_its_end(self):
+        """A real signal in the middle of every kind of write to the terminal, as Python refuses a write inside a flush."""
+        calls = []
+
+        class Out(io.StringIO):
+            busy = armed = False
+
+            def flush(self):
+                if self.busy:
+                    raise RuntimeError("reentrant call")
+                self.busy = True
+                try:
+                    if self.armed:
+                        self.armed = False
+                        signal.raise_signal(signal.SIGTSTP)
+                finally:
+                    self.busy = False
+        out = Out()
+        con = Console(file=out, width=20, height=3, force_terminal=True)
+        old = signal.getsignal(signal.SIGTSTP)
+        try:
+            with d.Screen(con, mouse=True) as screen:
+                signal.signal(signal.SIGTSTP, d.suspender(screen, lambda: None, lambda: None, lambda: calls.append("wake"),
+                                                          kill=lambda pid, sig: calls.append("stopped")))
+                for what, write in (("a frame", lambda: screen.update(d.Text("hello"))), ("the bell", d.ring),
+                                    ("a copy", lambda: d.copy_to_clipboard("x", out)),
+                                    ("the Mouse setting", lambda: screen.set_mouse(not screen.want_mouse))):
+                    with self.subTest(what), unittest.mock.patch.object(sys, "__stdout__", out), \
+                            unittest.mock.patch.object(d, "is_wsl", lambda: False):
+                        calls.clear()
+                        screen.update(d.Text("before"))
+                        out.armed = True
+                        write()
+                        self.assertEqual(calls, ["stopped", "wake"])
+                        self.assertEqual((screen.open, screen.size, screen.lines), (True, None, []))   # all drawn again
+        finally:
+            signal.signal(signal.SIGTSTP, old)
+
 
 # ---------- main(): the live loop's ways out, the flag, a TTY ----------
 class MainLoop(unittest.TestCase):

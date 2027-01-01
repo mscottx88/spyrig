@@ -3,7 +3,7 @@ ago), small text helpers (one_line, clip, tilde, bar), shared constants and the 
 UNCAPPED: other modules read it as common.UNCAPPED). Stdlib and spyrig.codes only."""
 from __future__ import annotations
 
-import json, os, re, time
+import contextlib, json, os, re, time
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +11,35 @@ from spyrig.codes import no_codes
 
 
 # ---------- where Claude Code keeps things (its own overrides honoured, as bin/spyrig does) ----------
+class TerminalWrites:
+    """What writes to the terminal does so inside whole(): a Ctrl+Z that comes meanwhile waits for its end (later()), as
+    its handler writes there too, and Python refuses a write begun inside another's flush (RuntimeError: reentrant
+    call), which ended the app. Signal handlers run in the main thread, where all of these writes are made."""
+
+    def __init__(self):
+        self.depth, self.waiting = 0, None
+
+    @contextlib.contextmanager
+    def whole(self):
+        self.depth += 1
+        try:
+            yield
+        finally:
+            self.depth -= 1
+            if not self.depth and self.waiting is not None:
+                act, self.waiting = self.waiting, None
+                act()
+
+    def later(self, act) -> bool:
+        """Have `act` run when the write going on ends; False: there is none."""
+        if self.depth:
+            self.waiting = act
+        return bool(self.depth)
+
+
+TERMINAL = TerminalWrites()
+
+
 def claude_dir() -> Path:
     """Claude Code's config folder: $CLAUDE_CONFIG_DIR when set, else ~/.claude. Transcripts (projects/), the user
     settings.json and the dashboard's own files (agent-dashboard/) live under it."""

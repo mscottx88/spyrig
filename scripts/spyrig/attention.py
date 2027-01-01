@@ -4,7 +4,7 @@ from __future__ import annotations
 import json, os, re, sys, time
 from pathlib import Path
 from spyrig.codes import json_line
-from spyrig.common import dash_dir, poll_safe, one_line, ASK_TOOL, epoch, transcript_of
+from spyrig.common import dash_dir, poll_safe, one_line, ASK_TOOL, TERMINAL, epoch, transcript_of
 from spyrig.readers import Transcript
 
 
@@ -13,7 +13,8 @@ def ring() -> None:
     through the console, which strips control codes, so a bell written there would never ring."""
     out = sys.__stdout__ or sys.stdout
     try:
-        out.write("\a"); out.flush()
+        with TERMINAL.whole():
+            out.write("\a"); out.flush()
     except (OSError, ValueError):
         pass
 

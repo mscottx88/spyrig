@@ -8,6 +8,7 @@ from itertools import repeat
 from rich.segment import Segment
 from rich.style import Style
 from rich.cells import cell_len, set_cell_size
+from spyrig.common import TERMINAL
 from spyrig.render import exact_frame
 
 
@@ -248,7 +249,7 @@ class Screen:
     SGR encoding (?1006h), never other motion (?1003h would report every move and wake the loop for it), but while
     the terminal has lost a release (set_any_motion: Dashboard.wants_any_motion). All go off
     on every way out: a normal exit, Ctrl+C, a crash (__exit__ runs as the exception passes), a suspend (pause /
-    resume, see suspender) and SIGTERM (main())."""
+    resume, see suspender) and SIGTERM (main()). A Ctrl+Z waits for the frame being written (TERMINAL)."""
 
     FOCUS_ON, FOCUS_OFF = "\x1b[?1004h\x1b[?2004h", "\x1b[?2004l\x1b[?1004l"   # with bracketed paste (KeyDecoder)
     MOUSE_ON, MOUSE_OFF = "\x1b[?1002h\x1b[?1006h", "\x1b[?1006l\x1b[?1002l"
@@ -268,6 +269,7 @@ class Screen:
             if rec is not None:
                 self.size = None   # the next frame clears and draws every row, so the recording starts complete
 
+    @TERMINAL.whole()
     def __enter__(self) -> "Screen":
         self.console.set_alt_screen(True)
         self.console.show_cursor(False)
@@ -279,6 +281,7 @@ class Screen:
     def __exit__(self, *exc) -> None:
         self.pause()
 
+    @TERMINAL.whole()
     def set_mouse(self, on: bool) -> None:
         """Turn mouse reporting on or off now (the Mouse setting changed); nothing is written when it already is."""
         self.want_mouse = bool(on)
@@ -288,6 +291,7 @@ class Screen:
             self.any = False
         self.set_any_motion(self.want_any)
 
+    @TERMINAL.whole()
     def set_any_motion(self, on: bool) -> None:
         """Report every motion of the pointer (?1003h), not only motion with a button held: only while the terminal has
         lost a release (Dashboard.wants_any_motion), when VS Code's reports no motion with a button at all."""
@@ -296,6 +300,7 @@ class Screen:
             self.any = self.want_any
             self.write(self.ANY_ON if self.any else self.ANY_OFF)
 
+    @TERMINAL.whole()
     def pause(self) -> None:
         """Hand the terminal back as it was: mouse and focus reporting off, the cursor shown, the main screen."""
         if not self.open:
@@ -308,6 +313,7 @@ class Screen:
         self.console.show_cursor(True)
         self.console.set_alt_screen(False)
 
+    @TERMINAL.whole()
     def resume(self) -> None:
         """Back from a suspend: the alternate screen, the reporting modes again, and a full repaint."""
         if self.open:
@@ -421,6 +427,7 @@ class Screen:
             return "\x1b[" + ";".join([*sorted(sgr[0] - cur[0]), *(p for p, q in zip(sgr[1:3], cur[1:3]) if p != q)]) + "m"
         return f"\x1b[0;{sgr[3]}m"
 
+    @TERMINAL.whole()
     def update(self, renderable, width: int | None = None, height: int | None = None) -> int:
         """Draw a frame; returns how many rows were written (in whole or in part)."""
         c = self.console

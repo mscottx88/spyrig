@@ -6,7 +6,7 @@ import json, os, re, subprocess, sys, time
 import base64, platform, shutil
 from pathlib import Path
 from spyrig.codes import no_codes
-from spyrig.common import tilde, one_line, ASK_TOOL, UUID, transcript_of, last_activity
+from spyrig.common import tilde, one_line, ASK_TOOL, TERMINAL, UUID, transcript_of, last_activity
 
 
 PROC_TTL = 0.15   # seconds one walk of /proc serves: a refresh's readers share it (refreshes are 0.25 s apart or more)
@@ -321,8 +321,9 @@ def copy_to_clipboard(text: str, out=None) -> None:
     (UTF-16 with a BOM, so non-ASCII text survives), so it lands even where the terminal ignores OSC 52."""
     out = out or sys.__stdout__
     try:
-        out.write(osc52(text))
-        out.flush()
+        with TERMINAL.whole():
+            out.write(osc52(text))
+            out.flush()
     except (OSError, ValueError, AttributeError):
         pass
     if is_wsl() and (clip := shutil.which("clip.exe")):
