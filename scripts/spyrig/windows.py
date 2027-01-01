@@ -74,6 +74,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         self.member_rects: dict[str, tuple] = {}
         self.mins: dict[str, tuple] = {}   # a member's least size in a group when not MIN_W x MIN_H (arrange's `mins`)
         self.slim: dict[str, int] = {}     # a host's least width of all, when `mins` asks for its layout as it is now
+        self.tabs_drawn = True             # False: a stack's title line has only the name of the tab in front, so only it
+        #                                    is a tab for the mouse: dragged it leaves the stack, the rest of the line moves all
         self._gdrag: tuple | None = None   # a line between members held: (host, the snapshot before)
         self.wins: list[Win] = []          # the stored windows, back to front
         self.all: list[str] = []           # the panes there are, closed ones too
@@ -378,14 +380,15 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
     def tab_spans(self, w: Win) -> list[tuple[int, int, str]]:
         """Where a window's tab labels are on its top border: (first cell, end, pane); cut to equal shares when they
         do not all fit left of the buttons."""
-        want = [(self._labels(p) if self._labels else len(p) + 2) for p in w.tabs]
+        tabs = w.tabs if self.tabs_drawn or len(w.tabs) < 2 else [w.on]
+        want = [(self._labels(p) if self._labels else len(p) + 2) for p in tabs]
         ends = [a for a, _ in buttons(w.rect[0], w.rect[2], close=self.closable(w)).values()]
         room = max(0, min(ends, default=w.rect[0] + w.rect[2] - 1) - 1 - (w.rect[0] + 2))
         if want and sum(want) + len(want) - 1 > room:
             share = max(1, (room - len(want) + 1) // len(want))
             want = [min(n, share) for n in want]
         out, at = [], w.rect[0] + 2
-        for n, p in zip(want, w.tabs):
+        for n, p in zip(want, tabs):
             out.append((at, at + n, p))
             at += n + 1
         return out
@@ -822,7 +825,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]
         homes = {v.panes[0] for v in now}                          # (a part of one of them goes with it, not alone)
-        now = [v for v in now if self._part_of(v.panes[0]) not in homes]
+        docked = lambda p: (g := groups.get(self._part_of(p))) is not None and p in g.panes
+        now = [v for v in now if self._part_of(v.panes[0]) not in homes or not docked(v.panes[0])]   # (if it was in it then)
         for v in now:   # (one hosting a part of its own, `home`: its members as the step's group has them)
             g = groups.get(v.panes[0])
             if v.members:

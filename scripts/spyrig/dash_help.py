@@ -115,8 +115,14 @@ class HelpMixin:
                 if self.docked_dialog("help") and k not in ("?", "q", "Q"):
                     # docked, it stays (plan 4.6 [C20]): Esc gives the keys back, another key goes back and acts there
                     # (help still in front: no other window can take the keys, every one minimized or parked)
+                    had, open_ = list(self.__dict__.get("_recent") or ()), self.open_overlays()
                     self.give_back("help")
-                    return True if k == "esc" or self.front_window() == "help" else self.take_key(k)
+                    if k == "esc" or self.front_window() == "help":
+                        return True
+                    got, rec = self.take_key(k), self.__dict__.get("_recent") or []
+                    if new := [n for n in rec if n in self.open_overlays() and n not in open_]:   # (it opened a dialog:
+                        rec[:] = [*(n for n in had if n not in new), *new]                       # closed, help has the
+                    return got                                                                   # keys again)
                 if k in ("esc", "?", "q", "Q"):        # floating: these close it; a key it does not use does nothing
                     self.close_help()
             return True

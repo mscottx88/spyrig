@@ -522,6 +522,7 @@ class ComposeMixin:
         key, g = self.need_key(), self.doc_grid()
         if key is not None and g is not None and key not in (needs := self.doc_needs()):
             needs[key] = self._doc_need = g.need()
+            self._need_back = None
             while len(needs) > self.NEEDS_KEPT:
                 del needs[next(iter(needs))]
 
@@ -539,6 +540,8 @@ class ComposeMixin:
         dw = desk.win_of(self.DOC)
         if not now and (held := self.doc_needs().get(self.need_key())) is not None:
             w, h = held                       # (settled for these windows in this room: settle_need)
+        elif not now and (back := self.__dict__.get("_need_back")) is not None and back[0][:-1] == (self.need_key() or ())[:-1]:
+            w, h = back[1]                    # (undone: as it was settled before the change taken back)
         elif not now and dw is not None and dw.min and self.__dict__.get("_doc_need"):
             w, h = self._doc_need             # (minimized: as it was)
         crew = desk.stands.get(self.DOC, ())   # (the process windows beside the tree: each as a box, at least)

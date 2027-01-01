@@ -115,6 +115,22 @@ class OneDoor(unittest.TestCase):
         self.assertTrue(dash.sidebar)
         self.assertEqual(dash.proc_windows(), [])
 
+    def test_a_box_with_no_process_chosen_while_processes_have_the_boxes_place_shows_over_them(self):
+        for p in ("finished", "deploys"):
+            with self.subTest(p):
+                dash = beside()
+                dash.deploys = {"web": ["no runs"]}
+                dash.key("enter")
+                draw(dash, 160, 45)
+                wid = dash.proc_standing()
+                dash.list_click(p)
+                draw(dash, 160, 45)
+                self.assertEqual((dash.active_pane(), dash.proc_standing()), (f"session/{p}", wid))
+                self.assertIn(f"session/{p}", dash._rects)
+                dash.arrange_panes("z")
+                draw(dash, 160, 45)
+                self.assertEqual((dash.part_windows(), dash.proc_standing()), ([], wid))
+
 
 def beside(theme="phosphor", size=(160, 45), keys="tree"):
     """proc_dash with the tree docked at the left (b2 selected), the keys in the tree (keys="tree") or the boxes."""

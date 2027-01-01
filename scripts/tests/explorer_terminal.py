@@ -214,7 +214,7 @@ class TermPlay(Play):
         lost = [b for b in ("main", *AGENTS) if b not in there]
         self.rule(not lost, "every process's box is in the window list", f"missing: {lost}")
         keys = self.keys_on()
-        if keys not in (None, NO_BOX):
+        if keys not in (None, NO_BOX) and self.places():   # (every window minimized: nothing shows to have them)
             self.rule(self.visible(keys), "the window with the keys is on the screen", f"{keys} has the keys, not visible")
 
     def keep(self, name):

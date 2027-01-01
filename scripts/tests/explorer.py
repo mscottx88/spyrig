@@ -89,7 +89,7 @@ class Play:
         """Whether only floating windows cover the session's window, filling the workspace: it stays behind them, whoever
         has the keys (Desk.raise_)."""
         w = self.desk.win_of(p) or self.desk.win_of(DOC)
-        return w is not None and w.on == DOC and w.flows and not w.max
+        return w is not None and w.on == DOC and w.flows and not (w.max or w.min)
 
     def click(self, at, n=1):
         self.now += 2
@@ -258,12 +258,14 @@ class Play:
             self.key("W", a[0])
             self.leave()
         elif what == "drag":
+            w = self.desk.win_of(a[0]) if self.previews else None
+            group = list(w.docked) if w is not None and w.panes == [a[0]] and a[0] != DOC else []
             end = self.carry(a[0], tuple(a[1]))
             if end is None:
                 return False
             pre = self.preview()
             self.event("release", *end)
-            self.landed(a[0], pre, a[1])
+            self.landed(a[0], pre, a[1], group)
             self.leave()
         elif what == "drag_esc":
             was = self.layout()
@@ -368,8 +370,9 @@ class Play:
         return any(not any(a <= cx < a + c and b <= cy < b + e for a, b, c, e in front)
                    for cy in range(y, y + hh) for cx in range(x, x + ww, 2))
 
-    def landed(self, p, pre, where):
-        """A drop puts what was dragged where the frost showed."""
+    def landed(self, p, pre, where, group=()):
+        """A drop puts what was dragged where the frost showed (`group`: the windows docked into it, which go along: the
+        frost is the whole group's)."""
         if pre is None:
             return
         got = self.dash._rects.get(p) or self.dash._rects.get(f"{DOC}/{p}")
@@ -387,7 +390,7 @@ class Play:
         if self.dash.proc_part(p) and self.dash.part_window(p) is None:   # (docked, its name is the process's: the whole window)
             got = self.dash._rects.get(self.dash.proc_of(p)) or got
         w = self.desk.win_of(p)
-        both = [got, *(r for q, r in self.dash._rects.items() if self.desk._part_of(q) == p and self.desk.win_of(q) is w)]
+        both = [got, *(r for q, r in self.dash._rects.items() if (q in group or self.desk._part_of(q) == p) and self.desk.win_of(q) is w)]
         x, y = min(r[0] for r in both), min(r[1] for r in both)      # (info goes with its details, or alone out of a group)
         whole = x, y, max(r[0] + r[2] for r in both) - x, max(r[1] + r[3] for r in both) - y
         if w is not None and w.docked and w.panes == [p]:
@@ -571,7 +574,8 @@ def play(size, acts, make=None):
 
 
 def explore(seed, steps=30, sizes=SIZES, make=None):
-    """One random run: (size, the actions done, what broke) or None."""
+    """One random run: (size, the actions tried, what broke) or None. (One that proved not possible is kept too: trying it
+    may have moved the keys, or the clock.)"""
     r = random.Random(seed)
     size = r.choice(sizes) + (("main",) if make is None and seed % 5 == 4 else ())   # (a session with one process)
     s, done = start(size, make), []
@@ -579,8 +583,7 @@ def explore(seed, steps=30, sizes=SIZES, make=None):
         for _ in range(steps):
             act = pick(s, r)
             done.append(act)
-            if step(s, act) is False:
-                done.pop()
+            step(s, act)
     except Broken as b:
         return size, done, b
     finally:

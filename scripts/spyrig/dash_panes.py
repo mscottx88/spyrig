@@ -13,11 +13,12 @@ from spyrig.keyboard import DOUBLE_CLICK
 
 
 class Page(dict):
-    """A page's layout as the undo list keeps it (Grid.to_json), with every page's of that moment (`pages`)."""
+    """A page's layout as the undo list keeps it (Grid.to_json), with every page's of that moment (`pages`) and what the
+    session's window asked for in its group then (`need`: (need_key, its size), None: in no group)."""
 
-    def __init__(self, layout: dict, pages: list):
+    def __init__(self, layout: dict, pages: list, need: tuple | None = None):
         super().__init__(layout)
-        self.pages = pages
+        self.pages, self.need = pages, need
 
 
 class PanesMixin:
@@ -454,7 +455,9 @@ class PanesMixin:
         if snap is None:
             g = self.doc_grid()
             pages = [pg.to_json() for pg in (self.__dict__.get("box_grids") or [])[:len(self.__dict__.get("per_page") or [])]]
-            return "grid", getattr(self, "page", 0), Page(g.to_json(), pages) if g is not None else None, dict(self.shut())
+            held = self.doc_needs().get(key := self.need_key())
+            return "grid", getattr(self, "page", 0), Page(g.to_json(), pages, (key, held) if held is not None else None) \
+                if g is not None else None, dict(self.shut())
         self.__dict__.setdefault("_pane_undos", []).append(snap)
         del self._pane_undos[:-windows.UNDO]
         self.undo_step("panes")
@@ -522,7 +525,9 @@ class PanesMixin:
             return "nothing to undo"
         for w in desk.wins:   # (a stack's tab that was away until now is in front again, as it was)
             if (on := fronts.get(tuple(w.panes))) is not None and on in desk.all:
-                w.on = desk.active = on
+                w.on = on
+                if not w.min:                 # (minimized, it stays away)
+                    desk.active = on
         front = self.front_child()
         self.after_desk()
         top = next((w for w in reversed(desk.wins) if not w.min), None)
@@ -552,6 +557,7 @@ class PanesMixin:
             g.from_json(data)
             if len(both) < 3 and getattr(data, "pages", None):
                 self._layout_pages = data.pages   # (every page as it was, with the boxes that have left it since)
+                self._need_back = data.need       # (and the room they had: in less, they would be paged anew)
         if len(both) > 2:                     # a layout chosen: what it opened, the tree, every page
             self.layout_back(both[2])
         self.panes_changed()
@@ -869,6 +875,9 @@ class PanesMixin:
                 self.panes_changed(before)
             self.drill(p)
             return
+        if p in self.doc_panes() and self.proc_standing() is not None:
+            self.show_apart(p)               # (the finished agents, the deploys: no process to show in its place)
+            return
         desk = self.desk()
         host = desk.host_of(p)
         if host not in (None, p) and host in desk.groups and p in desk.groups[host].collapsed:
@@ -888,6 +897,14 @@ class PanesMixin:
             self.pane_op("min", p)
         if g is not None and g.max is not None and p in g.open_panes():
             g.max = p
+
+    def show_apart(self, p: str) -> None:
+        """A box with no process window of its own, chosen while process windows are in the boxes' place: pulled out into
+        a window of its own over them, so it shows and they stay."""
+        desk, before = self.desk(), self.pane_undo()
+        self.shut().pop(p, None)
+        w, h = max(windows.MIN_W, desk.W * 3 // 5), max(windows.MIN_H, desk.H * 3 // 5)
+        self.tear_off(p, ("float",), desk.fit([(desk.W - w) // 2, (desk.H - h) // 2, w, h]), before)
 
     # The window list's entries (plan 4.11; the prototype's chip rule): a click shows one and gives it the keys; a click
     # on the one that has them collapses that pane (a docked window: in its group) or minimizes that window; a

@@ -71,14 +71,13 @@ FIXED = {
     "undo-box-beside-dialog": ("a dialog docked under the boxes, a box moved, W z: one box fewer on the page", UNDO, (78, 24),
            [("open", "waits"), ("drag", "waits", ("band", "a4", "bottom")), ("show", "b1"),
             ("law", "undo", ("drag", "b1", ("band", "b2", "bottom")))], None),
-}
-DEFECTS: dict = {
     "undo-dock-beside-group": ("a window docked into the session's window, a box moved to its left: W z puts the boxes in other places", UNDO,
            (160, 45),
            [("drag", "b2", ("title", "a3")), ("win", "right"), ("open", "overview"),
             ("drag", "overview", ("mid",)), ("drag_esc", "main", ("edge", "R")),
             ("law", "undo", ("win", "ctrl_left"))], None),
-    "drop-group-on-title": ("a box with a docked dialog dropped on a title: half as wide as the preview", LANDS,
+    # (the whole group lands where the frost showed it: the rule measured the box alone)
+    "drop-group-on-title": ("a box with a docked dialog dropped on a title: the frost is the group's", LANDS,
            (78, 24),
            [("open", "settings"), ("drag", "session", ("mid",)), ("drag", "a1", ("mid",)),
             ("drag", "settings", ("band", "session/a1", "right")), ("show", "main"),
@@ -88,10 +87,33 @@ DEFECTS: dict = {
            [("open", "overview"), ("key", "ctrl_left"), ("drag", "session", ("band", "overview", "right"))], None),
     "info-over-stack": ("a dialog stacked with the session's window, info opened and closed: the other tab is in front",
            "a dialog opened and closed changes nothing else", (120, 36),
-           [("open", "help"), ("win", "s"), ("law", "dialog", "info")], None),
+           [("open", "help"), ("win", "s"), ("law", "dialog", "info")],
+           [("open", "help"), ("win", "s"), ("law", "dialog", "info")]),
     "finished-behind-process": ("a process window in the boxes' place, the finished agents chosen in the window list: not shown", SHOWS,
-           (160, 45), [("win", "c"), ("key", "v"), ("key", "enter"), ("show", "finished")], None),
+           (160, 45), [("win", "c"), ("key", "v"), ("key", "enter"), ("show", "finished")],
+           [("win", "c"), ("key", "v"), ("key", "enter"), ("show", "finished")]),
+    "undo-details-out": ("info's details in a window of their own, a box pulled out, W z: they are back in info", UNDO, (120, 36),
+           [("show", "a4"), ("open", "info"), ("win", "right"), ("win", "o"), ("key", "ctrl_left"),
+            ("key", "ctrl_right"), ("drag", "info:details", ("mid",)), ("law", "undo", ("drag", "a3", ("mid",)))], None),
+    "undo-minimized-stack": ("a minimized stack, the session's window moved, W z: the stack comes back", UNDO, (120, 36),
+           [("drag", "a3", ("band", "b2", "bottom")), ("drag_esc", "a2", ("mid",)), ("win", "m"), ("open", "layouts"),
+            ("win", "s"), ("win", "m"), ("show", "main"), ("law", "undo", ("win", "left"))], None),
+    "stack-name-dragged": ("the name on a stack's title line dragged: another window of the stack goes", LANDS, (78, 24),
+           [("drag", "session", ("edge", "BL")), ("show", "main"), ("drag", "main", ("mid",)), ("open", "info"),
+            ("drag", "info", ("mid",)), ("law", "undo", ("drag", "info", ("edge", "L")))], None),
+    "stack-front-under": ("the session's window dragged out of a stack to an edge: under what it was stacked with", KEYS, (120, 36),
+           [("drag", "b1", ("edge", "R")), ("drag_esc", "b2", ("edge", "L")), ("win", "s"), ("drag", "session", ("edge", "R"))],
+           None),
+    "details-alone-dragged": ("a process's details alone in its window, dragged by their name: nothing moves",
+           "a window carried to a frame edge shows its docking preview", (78, 24),
+           [("show", "b3"), ("drag_key", "b3", ("edge", "BR"), ("enter",)), ("win", "o"),
+            ("drag", "proc:abcdefgh-x:b3/list", ("band", "proc:abcdefgh-x:b3/detail", "bottom")),
+            ("law", "edge", "proc:abcdefgh-x:b3/detail", "L")], None),
+    "esc-to-minimized": ("the session's window minimized, Esc in a docked dialog: the keys go to what is not on screen", KEYS,
+           (120, 36), [("win", "m"), ("open", "keysets"), ("drag", "keysets", ("edge", "BR")), ("key", "esc")],
+           [("win", "m"), ("open", "keysets"), ("drag", "keysets", ("edge", "BR")), ("key", "esc")]),
 }
+DEFECTS: dict = {}
 
 # What random play may still break while DEFECTS is open: these depend on the order of play
 OPEN: set = set()

@@ -79,7 +79,9 @@ class DragMixin:
         g = self.grid_of(owner) if owner is not None else None
         if g is not None and qid in g.panes and self.part_window(qid) != qid:   # a part at home in its window (one out of it
             #                                              and docked somewhere is a member there: below)
-            host = desk.host_of(owner) if self.proc_part(qid) == "list" else None
+            alone = self.proc_part(qid) is not None and len(g.open_panes()) < 2   # the other one out or closed: its label
+            #                                                                       stands for the window, as the name does
+            host = desk.host_of(owner) if alone or self.proc_part(qid) == "list" else None
             docked = host is not None and host != owner       # docked, a process window has no title line of its own: the
             #    listing's label there is the process's name (proc_list) and stands for the window
             self.choose_part(owner, not docked)               # (the window commands act on it: chosen_part)
@@ -107,6 +109,9 @@ class DragMixin:
             if docked:                                        # (dragged, it pulls the window out)
                 self.doc_drag = {"pane": owner, "x": at[0], "y": at[1], "moved": False, "split": False, "label": True,
                                  "before": desk._snapshot(), "level": "member", "grid": desk.groups[host], "owner": host}
+            elif alone:                                       # (dragged, it moves the window: the Desk's drag)
+                self.doc_drag = None
+                desk.press(*at)
             else:
                 self.doc_drag = {"pane": qid, "x": at[0], "y": at[1], "moved": False, "split": False, "label": True,
                                  "before": self.pane_undo(owner=owner), "level": "part", "grid": g, "owner": owner}
@@ -420,7 +425,8 @@ class DragMixin:
         window docked there); its own window (re-docked: the pointer on a part's edge band, or the outer two columns or
         row; past the grid's edge within the window counts as on it); another window's edge band (docked into it);
         else floating as a window of its own at the pointer. A process window's listing and its details go
-        anywhere a box goes while the other is beside them; alone there, a part only re-docks. Returns (hover, the rect to show)."""
+        anywhere a box goes while the other is beside them; alone there, a part is its window, which its label moves
+        (label_press). Returns (hover, the rect to show)."""
         desk, p, owner = self.desk(), d["pane"], d["owner"]
         g_ = self.grid_of(owner)
         zoom = owner != self.DOC and (g_ is None or len(g_.open_panes()) < 2)
@@ -561,7 +567,7 @@ class DragMixin:
         step takes it all back (W z)."""
         desk = self.desk()
         home = self.owner_of(p)
-        if home is None and self.proc_of(p) is None and p in self.order:
+        if home is None and self.proc_of(p) is None and (p in self.order or p == "deploys"):
             home = self.DOC                       # (a box on another page of the session's window)
         if home is None:
             return False

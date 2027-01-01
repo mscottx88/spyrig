@@ -162,8 +162,8 @@ class DeskMixin:
 
     def give_back(self, name: str) -> None:
         """A window gives the keys back to the one that had them before it (Esc in a docked dialog, plan 4.6): it goes
-        to the far end of _recent; with nothing before it, the session's window has them. Info gives them back with its
-        details (its window's part)."""
+        to the far end of _recent; with nothing before it, the session's window has them, but for a minimized one: the
+        next window on screen does, or this one keeps them. Info gives them back with its details (its window's part)."""
         rec = self.__dict__.setdefault("_recent", [])
         names = [name, self.DETAILS] if name == "info" else [name]
         for n in names:
@@ -172,6 +172,9 @@ class DeskMixin:
         rec[:0] = [n for n in names[::-1] if n == name or n in self.open_overlays()]
         if rec[-1] in names:
             rec.append("")
+        w = self.desk().win_of(self.DOC)
+        if not rec[-1] and w is not None and w.min:
+            rec[:] = ["", *(n for n in rec if n)]
 
     def close_overlay(self, name: str) -> None:
         """A dialog closed (its X, W w, Window > Close): a floating one forgets its place; a docked one keeps it and
@@ -215,6 +218,7 @@ class DeskMixin:
                                              transient=self.desk_transient, on_change=self.desk_changed,
                                              closes=self.lone_box_x, home=self.part_home,
                                              over=self.stays_over)
+            desk.tabs_drawn = False
             desk.slim = {self.DOC: self.BOX_MIN[0]}   # (in one column of boxes)
             desk.needs = self.need_in
             desk.shares = lambda p, host: self.tree_share() if p == self.TREE and host == self.DOC else None   # (tree_joined)

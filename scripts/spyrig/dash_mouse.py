@@ -156,7 +156,7 @@ class MouseMixin:
         """A press the Desk takes: a window's title (a drag moves it), a tab, an edge (a drag resizes it), or its
         content (its keys, then click(); `back`: the window had not the keys, so only them)."""
         desk, hit = self.desk(), ev.hit or {}
-        did = desk.press(*at, name="name" in hit)
+        did = desk.press(*at, name="name" in hit or hit.get("label") == w.on)   # (its label on its title line is its name)
         if did == "close":                         # (the fill offer or the layouts bar was open: button_at)
             self.close_pane(desk.last_closed)
             return True

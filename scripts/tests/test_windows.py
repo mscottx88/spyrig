@@ -235,6 +235,18 @@ class Places(unittest.TestCase):
         p.drag(t.rect[0] + 3, t.rect[1], 70, 30)
         self.assertEqual((len(p.desk.view), p.whole(), p.desk.top().tabs), (5, True, ["main"]))
 
+    def test_with_only_the_front_name_drawn_it_is_the_one_tab(self):
+        """tabs_drawn off: the name takes the tab in front out, wherever its stack has it; the rest of the line all."""
+        for name, gone in ((True, ["tasks"]), (False, None)):
+            p = Play(); p.desk.tabs_drawn = False
+            p.desk.activate("tasks"); p.desk.command("s"); p.draw()
+            w = p.desk.top()
+            self.assertEqual([s[2] for s in p.desk.tab_spans(w)], [w.on])
+            front, tabs = w.on, list(w.tabs)
+            p.desk.press(w.rect[0] + 20, w.rect[1], name=name)
+            p.desk.pull(70, 30)
+            self.assertEqual(p.desk.drag["win"].panes, [front] if gone else tabs)
+
     def test_a_tab_at_the_very_top_stacks_beside_it_maximizes(self):
         p = Play(); p.desk.command("v"); p.draw()
         w, t = p.win("history"), p.win("main")
