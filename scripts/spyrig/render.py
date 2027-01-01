@@ -449,6 +449,8 @@ class Workspace:
         self.wins, self.style, self.under, self.over, self.post = wins, style, under, over, post
         self.joints = frozenset()   # (x, y) where three or four lines meet: Frame blends their colors there
         self.focus = None           # the rect of the part with the keys (its border is the focus mark: never blended)
+        self.comets: list = []      # [(rect, painter, shared, covers)]: the comets of the parts drawn (trace_comets)
+        self.chars = frozenset()    # the characters that are a line's, for them (line_chars)
 
     def rows(self, console, options) -> list:
         W, H = options.max_width, options.height or console.height
@@ -492,6 +494,8 @@ class Workspace:
             out.append(line)
         if self.post is not None:
             self.post(out, console, W)
+        if self.comets:
+            trace_comets(out, self.comets, W, self.chars, st.bgcolor)
         if self.under is not None:
             self.under(out, W)
         if top is not None:
@@ -539,6 +543,31 @@ def line_chars(name: str, plain: bool) -> frozenset:
     return got
 
 
+def trace_comets(rows: list, comets: list, W: int, chars, plain_bg=None) -> None:
+    """Each comet on what a neighbor draws of its border: the parts and the placed windows share their lines, drawn by
+    one of the two, and the comet goes round the whole border all the same, over its lines and the text on them (a
+    title, a label, a tail) as motion.paint lights a box's own. `comets`: [(rect, painter, shared, covers)]: the boxes
+    a line may be shared with, and the ones in front, which hide it. The part paints the other lines itself; text it
+    lit already stays as it is (motion.LIT). `chars`: the characters that are a line's."""
+    for (x0, y0, w, h), paint, shared, covers in comets:
+        cells, letters = paint(w, h)
+        at: dict = {}   # row -> ({x: line style}, {x: letter})
+        for k, got in enumerate((cells, letters)):
+            for i, st in got.items():
+                dy, dx = motion_fx.cell_at(i, w, h)
+                x, y = x0 + dx, y0 + dy
+                if not (0 <= y < len(rows) and 0 <= x < W) or any(panes.inside(r, x, y) for r in covers) \
+                        or k == 0 and not any(panes.inside(r, x, y) for r in shared):
+                    continue
+                at.setdefault(y, ({}, {}))[k][x] = st
+        for y, (lines, text) in at.items():
+            if lines:   # (a button drawn with a line's character, the ASCII - and +, stays one)
+                for x, (ch, st) in cells_at(rows[y], set(lines)).items():
+                    if ch in "-+" and st is not None and st.meta.get("hit"):
+                        lines[x] = x in text and motion_fx.lit_letter(st, text[x], plain_bg) or st
+            rows[y] = motion_fx.paint_row(rows[y], lines, chars, text, plain_bg)
+
+
 JOINED: dict = {}   # (boxes, box, plain) -> {row: {column: glyph}}: the junctions of a layout, worked out once
 
 
@@ -583,7 +612,7 @@ def recell(row: list, edits: dict, lines: frozenset, plain: bool = False) -> lis
         for j, ch in enumerate(text):
             cw = 1 if len(text) == w else cell_len(ch)
             got = edits.get(pos) if cw == 1 and ch in lines else None
-            if got is not None and ch in "-+" and seg.style and (seg.style.meta.get("hit") or ("",))[0] in ("pmin", "pane"):
+            if got is not None and ch in "-+" and seg.style and (seg.style.meta.get("hit") or ("",))[0] in ("pmin", "pmax", "pane"):
                 got = None
             if got is not None:
                 if j > start:
@@ -922,6 +951,7 @@ class Frame:
         t = JOINTS[name]
         lines = line_chars(name, plain)
         to_left, to_right = side_sets(name)
+        ascii_ = t["vertical"] == "|"   # (only that box's comet is drawn in = and #: anywhere else they are text)
         st = console.get_style(base) + console.get_style(border)
         whole: dict = {}
         for f in paints:
@@ -940,10 +970,14 @@ class Frame:
                 tees += [(x, at) for x, on in ((0, got[2][0]), (W - 1, got[2][1])) if on]
             else:
                 (c0, c1), (c2, c3) = edge_cells(row[:2] if ok else row)[0], edge_cells(row[-2:] if ok else row)[1]
+                # (the comet's head passing there: the same line, drawn heavier, and it stays so)
+                h0, h3 = c0 in HEAVY_LINES and (ascii_ or c0 not in "=#"), c3 in HEAVY_LINES and (ascii_ or c3 not in "=#")
+                c0, c3 = lighter(c0, name) if h0 else c0, lighter(c3, name) if h3 else c3
                 # the window's own cell there says whether a line goes on into the workspace: a corner, a tee or a
                 # line across (its seams already end on its side in a tee); a line down, text or nothing: no
                 left = t["row_left"] if c0 in to_right else t["vertical"]
                 right = t["row_right"] if c3 in to_left else t["vertical"]
+                left, right = motion_fx.HEAVY.get(left, left) if h0 else left, motion_fx.HEAVY.get(right, right) if h3 else right
                 sides = (c0 in to_right, c3 in to_left)   # (kept as sides: the same row ends come at any width)
                 tees += [(x, at) for x, on in ((0, sides[0]), (W - 1, sides[1])) if on]
                 if not ok:
@@ -965,6 +999,14 @@ class Frame:
 
 
 HEAVY_LINES = frozenset(motion_fx.HEAVY.values())   # the comet's head draws a line heavier
+
+
+def lighter(ch: str, name: str) -> str:
+    """The line of the box `name` that the comet's head draws as `ch`."""
+    t = JOINTS[name]   # (the ASCII box's | and + are both drawn as #: a line down, the usual one at a side)
+    return next((c for c in (t["vertical"], t["horizontal"], *t.values()) if motion_fx.HEAVY.get(c) == ch), ch)
+
+
 SIDE_SETS: dict = {}
 SIDE_ROWS: dict = {}   # a row's first two and last two segments with the frame's sides drawn -> (its new head, tail,
                        # (a tee at the left, at the right))

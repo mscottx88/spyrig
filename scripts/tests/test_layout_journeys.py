@@ -113,15 +113,21 @@ class Journeys(unittest.TestCase):
         c.a.key("W", "left", "left", "esc")
         there = c.rect(wid="help")
         self.assertIsNotNone(there)
+        time.sleep(5)                                                          # (at the edge already: said, then gone)
         cp.switch(c, "menu", "review")
-        shown = [re.sub(r"\d+", "#", r) for r in c.a.rows()[:-1]]
+        for _ in range(20):                                                    # (a busy machine: until the menu is gone)
+            if not any("Window mode" in r for r in c.a.rows()):
+                break
+            c.a.pump(.2)
+        c.a.settle()
+        shown = [re.sub("─+", "─", re.sub(r"\d+", "#", r)) for r in c.a.rows()[:-1]]
         st = c.st()
         self.assertEqual(c.rect(st, "help"), there)
         self.assertIsNone(c.rect(st, wid))
         self.assertEqual(c.rect(st, "tree"), tree)
         time.sleep(5)                                                          # (a message would have faded by now)
         c.a.settle()
-        self.assertEqual([re.sub(r"\d+", "#", r) for r in c.a.rows()[:-1]], shown, "a message showed")
+        self.assertEqual([re.sub("─+", "─", re.sub(r"\d+", "#", r)) for r in c.a.rows()[:-1]], shown, "a message showed")
         self.assertNotIn("Traceback", c.a.raw)
 
     def test_a_layout_saved_in_one_session_is_in_every_other(self):

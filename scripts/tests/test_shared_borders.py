@@ -212,7 +212,7 @@ class TitleLine(unittest.TestCase):
                     for name, (a, b) in windows.buttons(0, 160, close=member).items():   # filling: restore
                         self.assertEqual(raw[a:b].strip(), {"min": "-", "max": max_glyph(dash, True)}.get(name,
                                                                                  d.icon("close", icons)))
-                    self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)),     # alone: nothing after it
+                    self.assertEqual(row[row.rindex("-  +") + 4:].strip(lines_str(dash)),    # alone: nothing after it
                                      d.icon("close", icons) if member else "")
                     self.assertEqual(hit_at(lines, 40, dash._ws[0]).get("hit") if dash.mouse_on() else None,
                                      ("wtitle", dash.DOC) if dash.mouse_on() else None)
@@ -409,8 +409,8 @@ class Focus(unittest.TestCase):
 
 class Buttons(unittest.TestCase):
     def test_no_part_has_buttons_and_every_window_has(self):
-        """- + (and ✕) are a window's, on its title line; a part has none: no
-        line inside the session window carries them. A floating dialog keeps its own - + ✕."""
+        """- + (and ✕) are a window's, on its title line, a docked one's (the tree) at its name's right; a part has none:
+        no line inside the session window carries them. A floating dialog keeps its own - + ✕."""
         for theme, icons in ALL_LOOKS:
             for view, make in VIEWS:
                 with self.subTest(theme=theme, icons=icons, view=view):
@@ -423,7 +423,7 @@ class Buttons(unittest.TestCase):
                         got = (row[at["min"][0] + 1], row[at["max"][0] + 1]) if "min" in at else None
                         if y != y0:
                             self.assertNotEqual(got, ("-", "+"), f"{p}: {row}")
-                    self.assertEqual(title_row(dash, lines).count("-  +"), 1)
+                    self.assertEqual(title_row(dash, lines).count("-  +"), 2 if view == "side" else 1)   # (the tree's own)
                     if view != "grid":   # a process window's own ✕ closes it (redesign phase 2); the group's
                         self.assertIn(f"+  {close}", title_row(dash, lines))   # the member with the keys (D6)
                     else:                # the session's alone has none (D1)
@@ -471,8 +471,8 @@ class Docked(unittest.TestCase):
                         if view == "side":   # the forms are the host's: in its span, never in help's
                             self.assertNotIn("cpu", row[hx:], row)
                         row = btn(dash, row)
-                        self.assertEqual(row.count("-  +"), 1)
-                        self.assertGreater(row.index("-  +"), hx)
+                        self.assertEqual(row[hx:].count("-  +"), 1)
+                        row = row[hx:]              # (left of it, the tree's own)
                         self.assertEqual(row[row.index("-  +") + 4:].strip(lines_str(dash)),   # the group's ✕:
                                          d.icon("close", icons))                              # its member's (D6)
                         for k in range(y0 + 1, y0 + hh - 1):

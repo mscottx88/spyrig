@@ -192,7 +192,7 @@ class FrameMixin:
                 t.append(" · ", style=self.th["dim"])
                 t.append(br if len(br) <= room else br[:room - 1] + "…", style=self.th["fg"])
         t.append(" ")   # a gap before the border's line runs on (without it rich pads the title)
-        return t
+        return Text.assemble(t)   # its style as the first span: rich's panel would lay it over the gradient
 
     def title_forms(self) -> list[Text]:
         """The title bar, right (the session's title): the longest that fits beside the project."""
@@ -361,7 +361,10 @@ class FrameMixin:
             lead.append(f"{note} ", style="reverse " + self.th["warn"])
             lead.append(" ", style=self.th["dim"])
         ov = None if self.__dict__.get("winmode") else self.overlay_name()
-        keys = keys_row(self.screen_name(), icons, max(10, width - 4 - lead.cell_len), self.th["dim"], self.mouse_on(),
+        screen = self.screen_name()
+        if screen in ("grid", "grid:tree") and self.no_boxes():
+            screen += ":empty"
+        keys = keys_row(screen, icons, max(10, width - 4 - lead.cell_len), self.th["dim"], self.mouse_on(),
                         self.held_button(), ov is not None and self.docked_dialog(ov))
         bar = self.menu_bar()
         bar.place(2, 1, max(1, width - 4), width, height)

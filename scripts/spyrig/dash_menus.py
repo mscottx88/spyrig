@@ -163,7 +163,9 @@ class MenusMixin:
                 I("&Window mode", name("W"), ("main", "W"), check=lambda: bool(self.__dict__.get("winmode"))), SEP,
                 *[win(label, key, enabled=self.window_enabled(key)) for key, label in self.WINDOW_ITEMS], SEP,
                 win("Dock into the &previous window", "d", enabled=lambda: self.previous_child(self.front_child()) is not None),
-                win("&Undock", "u", enabled=lambda: self.undockable(self.undock_target()) is not None), SEP,
+                win("&Undock", "u", enabled=lambda: self.undockable(self.undock_target()) is not None),
+                I("Put &back in its window", action=lambda: self.flash(self.put_back(self.front_child())),
+                  enabled=lambda: self.front_child() in (self.__dict__.get("_parts") or {})), SEP,
                 I("Dock l&eft", name("Ctrl+←"), lambda: self.take_key("ctrl_left")), I("Dock r&ight", name("Ctrl+→"), lambda: self.take_key("ctrl_right")),
                 I("Dock the window le&ft", f"{name('W')} {name('Ctrl+←', keyset.WINDOWS)}", lambda: self.flash(self.dock_the_window("left")), enabled=self.many),
                 I("Dock the window rig&ht", f"{name('W')} {name('Ctrl+→', keyset.WINDOWS)}", lambda: self.flash(self.dock_the_window("right")), enabled=self.many), SEP,
@@ -203,7 +205,9 @@ class MenusMixin:
                       enabled=shown),
                     # (W w closes the window with the keys, and a box of the session's window with the keys: REQ-26)
                     I("C&lose", keyset.shown("«W» «w@windows:many»"), lambda: self.close_pane(p), enabled=shown),
-                    I("&Undock", keyset.shown("«W» «u@windows:many»"), lambda: self.flash(self.undock(p)), enabled=lambda: self.undockable(p) is not None)]
+                    I("&Undock", keyset.shown("«W» «u@windows:many»"), lambda: self.flash(self.undock(p)), enabled=lambda: self.undockable(p) is not None),
+                    I("Put &back in its window", action=lambda: self.flash(self.put_back(p)),
+                      enabled=lambda: p in (self.__dict__.get("_parts") or {}))]
         rows = []   # (a process window's listing and details under it, as a group's members)
         for w in self.window_rows():
             rows += [w, *(self.proc_part_rows(w["on"]) if self.proc_of(w["on"]) == w["on"] else [])]

@@ -194,6 +194,9 @@ class KeysMixin:
             return True
         if isinstance(k, Mouse) and k.kind == "press":   # a press while a drag is held: its release was lost (let
             self.end_stale_drag()                       # go off the screen); taken back first, whatever it presses
+        if not isinstance(k, Mouse) and (typed or k not in ("esc", "focus_in", "focus_out")) and self.drag_held():
+            self.end_stale_drag()   # a key acts on the windows as they are: what is held goes back first (else the drop
+            #                         would put back a window the key has moved: there twice). Esc only puts it back.
         if (got := self.menu_event(k)) is not None:   # the menu bar: F10, Alt+letter, and every key while it is open
             return got
         if not typed and k in MOD_ARROWS:   # the windows' keys ("With Ctrl+Arrow we could support window
@@ -220,7 +223,7 @@ class KeysMixin:
         if typed and len(k) > 1:   # several letters with no prompt left to take them: text, not keys (a pasted "enter")
             return True
         desk = self.desk()
-        if k == "esc" and (self.button_cancel() or self.bar_cancel() or self.doc_cancel() or desk.cancel()):   # a scroll bar's or a window's drag, the layouts bar or the fill offer
+        if k == "esc" and (self.button_cancel() or self.bar_cancel() or self.doc_cancel() or self.desk_cancel()):   # a scroll bar's or a window's drag, the layouts bar or the fill offer
             self._click = None                    # a press Esc took back was no click: the next one is not its double
             return True
         if is_digit_key(k) and desk.digit(int(k)):
@@ -370,6 +373,13 @@ class KeysMixin:
             return False
         return True
 
+    THERE = "there already, or no room"
+
+    def size_window(self, way: str, w: str) -> None:
+        """Shift+arrow in window mode on the window `w`; one with no border to move that way says so."""
+        if not self.desk().resize(*{"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}[way], w):
+            self.flash("no border to move that way")
+
     def window_arrow(self, k: str) -> bool:
         """Ctrl+arrow on the pane with the keys (plan 4.9 [C19]): ← → dock it at that side of its window, ↑ maximizes
         (or expands) it, ↓ restores or collapses it. On a window of one pane (a dialog, a part window) they act on the
@@ -390,8 +400,10 @@ class KeysMixin:
             if mod == "ctrl":
                 if (self.window_step(way, w) if many else desk.step(way, w)):
                     self.after_desk()
+                else:
+                    self.flash(self.THERE)
             elif self.__dict__.get("winmode") and not (desk.host_of(w) not in (None, w) and self.member_grow(w, way)):
-                desk.resize(*{"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}[way], w)
+                self.size_window(way, w)
             return True
         owner = self.owner_of(p)   # (a process window's part: inside its own window, as the session's parts)
         g, before = self.grid_of(owner) if owner is not None else self.doc_grid(), self.pane_undo(owner=owner)
@@ -403,8 +415,8 @@ class KeysMixin:
                 self.flash("maximized")
             elif way in ("up", "down") and w is not None and desk.maxed(w) != (way == "up"):
                 self.flash(desk.command("x", owner) or "")   # maximized, or restored from filling the workspace
-            elif desk.step(way, owner):
-                pass
+            elif not desk.step(way, owner):
+                self.flash(self.THERE)
             self.after_desk()
             return True
         if mod == "shift":
@@ -412,12 +424,12 @@ class KeysMixin:
             if self.__dict__.get("winmode") and g.grow(p, axis, by):
                 self.panes_changed(before)
             elif self.__dict__.get("winmode"):   # no room in its window that way: the window is sized
-                desk.resize(*{"left": (-2, 0), "right": (2, 0), "up": (0, -1), "down": (0, 1)}[way], self.front_child())
+                self.size_window(way, self.front_child())
         elif way in ("left", "right"):
             if g.dock(p, None, way):
                 self.panes_changed(before)
             elif not self.part_to_edge(p, way, before):
-                self.flash("there already, or no room")
+                self.flash(self.THERE)
         elif way == "up":
             self.flash(self.pane_op("min" if p in g.collapsed else "max", p) if g.max != p else "maximized")
         else:
@@ -511,6 +523,8 @@ class KeysMixin:
             self.focus_step(k == "prev")
         elif self.side_active() and self.side_key(k):
             pass
+        elif k == "enter" and self.no_boxes():   # every box pulled out: back in the session's window
+            self.flash(self.put_back(*self.boxes_out()))
         elif k in ("enter", "z"):   # zoom: the process in a window of its own, maximized (redesign phase 2); the
             self.drill(self.sel, self.box_line(self.sel))   # finished agents' box: their rows are in the process tree;
             # a line clicked in the box (lit): the cursor on it

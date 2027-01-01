@@ -85,7 +85,7 @@ SCENES = [
     ("tree-drill-more", ["next", "down", "enter"], "Tab ↓ ⏎", "Back in the tree, another one opens next to it, side by side (then as tabs), or where you drop its row; a restart brings them back", 2.8),
     ("tree-drill-esc", ["esc"], "Esc", "Esc gives the keys to the tree and closes nothing; ↑↓ there bring an open one forward", 2.6),
     ("tree-drill-back", ["esc", "q", "esc", "q"], "Esc q Esc q", "q closes the one with the keys; the last one closed, the boxes are back, the tree as wide as it was", 2.6),
-    # docked, it shares its group's - □ ✕ and minimizes with it
+    # docked, it has its own - □ ✕ beside its name, and minimizes with its group from the group's corner
     ("tree-window", ["W", "u", "esc"], "W u", "The tree is a window: W u (or a drag of its label) pulls it out, with its own - □ ✕", 2.6),
     ("tree-window-min", ["W", "m", "esc"], "W m", "W m (or its -) minimizes it to the window list", 2.2),
     ("tree-window-back", ["v", "W", "d", "esc"], "v W d", "v brings it back; W d docks it at the session window's left again (a drag onto the window's top: full width)", 2.8),
@@ -148,6 +148,9 @@ SCENES = [
     ("keysets", ["K"], "K", "K: keysets. The keys as they are, Vim's, or one with no Ctrl or Alt in it…", 2.8),
     ("keyset-vim", ["down", "enter"], "↓ ⏎", "…and the next key is already the new one: the line of keys, the menus and help all follow", 3.0),
     ("keyset-back", ["K", "up", "enter"], "K ↑ ⏎", "Default is always there to go back to; the choice is kept for the next start", 2.2),
+    # a box out of the session's window by W u, and home again from the Window menu
+    ("pull-out", ["W", "u", "esc"], "W u", "W u pulls a pane out into a window of its own…", 2.4),
+    ("put-back", ["alt_w", "b"], "Alt+W B", "…and Window > Put back in its window returns it, no other window moved", 2.6),
     # A dialog is a window too: with help floating, W d
     # docks it into the session's window, one border and one title line; Esc leaves window mode, help keeping the keys.
     ("dock-help-open", ["?", "W"], "? W", "A dialog is a window too, with the same commands: cascade, stack, dock…", 2.8),

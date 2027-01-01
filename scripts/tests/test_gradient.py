@@ -282,7 +282,7 @@ class Letters(unittest.TestCase):
                 self.assertTrue(any(trail in r for r in rows), theme)
 
     def test_a_click_on_the_close_mark_still_closes_while_the_comet_lights_it(self):
-        lit_all = lambda P, head, pal, bright: {i: (pal.comet, 1.0, True) if pal else bright for i in range(P)}
+        lit_all = lambda P, head, pal, bright, border=None: {i: (pal.comet, 1.0, True) if pal else bright for i in range(P)}
         for name in OVERLAYS:
             with self.subTest(overlay=name), unittest.mock.patch.object(m, "comet_letters", lit_all):
                 dash = opened(name, "symbols")

@@ -202,7 +202,7 @@ class DeskGroupsMixin:
             bw.free = list(rect)
         bw.members += [m for m in joining if m not in bw.members]
         self.groups[base] = g
-        self.remember(before)
+        self.remember(before, bw)
         self._touch()
         self.raise_(wid)                                             # the group in front, the keys on what docked
         return True
@@ -259,7 +259,9 @@ class DeskGroupsMixin:
             if own is not None:
                 at = list(rect) == list(self.member_rects.get(wid) or ())
                 rect = own if at else [rect[0], rect[1], own[2], own[3]]
-        before = self._snapshot()
+        before, hw = self._snapshot(), self._win(host)
+        if hw is not None and self.floating_dialog(hw):              # (info, its details taken out: its own place too)
+            before = (*before, {host})
         self.fly = self.assist = None
         self._ungroup(wid)
         self._settle()
@@ -412,7 +414,17 @@ class DeskGroupsMixin:
             return None
         base, going, g, names, rect = plan
         names = [base] if base == wid else names                     # the session's window hosts: it is where it goes
-        rects = [r for n, r in g.layout(tuple(rect)).panes.items() if n in names]
+        share, root = self.shares(wid, base) if self.shares is not None else None, g.own()
+        if share and going == wid and root.axis == "row" and root.kids[0].name == wid:   # (the tree: the sidebar's shape)
+            return [rect[0], rect[1], max(self._min(wid)[0], round(rect[2] * share)), rect[3]]
+        lay = g.layout(tuple(rect))
+        for _ in range(4):                                         # (settled as the drop's frame does: `needs`)
+            need = next(((n, m) for n in lay.panes if self.needs is not None and (m := self.needs(n, lay.panes[n], rect)) is not None), None)
+            if need is None or g.panes[need[0]] == panes.least(need[1]):
+                break
+            g.panes[need[0]] = panes.least(need[1])
+            lay = g.layout(tuple(rect))
+        rects = [r for n, r in lay.panes.items() if n in names]
         if not rects:
             return None
         x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)

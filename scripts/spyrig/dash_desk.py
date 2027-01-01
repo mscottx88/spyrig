@@ -116,6 +116,19 @@ class DeskMixin:
         w = self.desk().win_of(self.DOC) if self.__dict__.get("_procs") else None
         return "" if w is None or w.min else self.proc_standing() or ""
 
+    def sel_home(self) -> None:
+        """The session's window has the keys: its selected box is one that is in it, not one pulled out into a window
+        that is minimized or behind (the keys would be on nothing that shows)."""
+        if self.side_active() or self.__dict__.get("_deploys_on") or self.part_window(getattr(self, "sel", "main")) is None:
+            return
+        w = self.desk().win_of(self.DOC)
+        if w is not None and w.min:               # (minimized, another box chosen would page them anew for its return)
+            return
+        pages, at = self.__dict__.get("per_page") or [], getattr(self, "page", 0)
+        g = self.doc_grid()
+        near = [*([g.max] if g is not None and g.max else []), *(pages[at] if at < len(pages) else ()), *self.order]
+        self.sel = next((p for p in near if p in self.order and self.part_window(p) is None), self.sel)
+
     def home_focus(self, wid: str) -> bool:
         """Whether a part window's part is the session window's focus (so the window has the keys); a process window's
         listing pulled out has keys of its own."""
@@ -203,6 +216,8 @@ class DeskMixin:
                                              closes=self.lone_box_x, home=self.part_home,
                                              over=self.stays_over)
             desk.slim = {self.DOC: self.BOX_MIN[0]}   # (in one column of boxes)
+            desk.needs = self.need_in
+            desk.shares = lambda p, host: self.tree_share() if p == self.TREE and host == self.DOC else None   # (tree_joined)
         return desk
 
     def part_home(self, wid) -> str | None:
@@ -282,6 +297,8 @@ class DeskMixin:
         for w in desk.windows():
             if w["on"] != self.DOC:
                 out.append(w)
+            elif rest := [p for p in w["panes"] if p != self.DOC]:   # stacked behind the session's tab: an entry of
+                out.append({**w, "panes": rest, "on": rest[0], "active": False, "members": []})   # their own
             for m in w["members"]:   # (a member's state is its own in the group: collapsed or maximized there)
                 g = desk.groups.get(w["on"])
                 state = "min" if w["state"] == "min" else "auto" if g is None else \
@@ -452,7 +469,8 @@ class DeskMixin:
             if said := self.undock_pane():   # (a part that cannot go said why itself)
                 self.flash(said)
         elif k in self.MOVE_STEPS:            # move: the window with the keys (a box: the session's window, as
-            desk.move(*self.MOVE_STEPS[k], self.front_child())   # Shift+arrows size it); the keys stay where they are
+            if not desk.move(*self.MOVE_STEPS[k], self.front_child()):   # Shift+arrows size it); the keys stay where
+                self.flash("at the edge already")                        # they are
         elif k in ("a", "c", "C", "s", "e", "t", "v", "o"):
             self.flash(desk.command(k, self.front_child()))
             self.after_desk()
@@ -462,6 +480,9 @@ class DeskMixin:
         elif k in ("r", "z"):
             if k == "r":                      # (the windows and the panes, one step; the Default layout)
                 self.reset_layout()
+                top = next((w for w in reversed(desk.wins) if not w.min), None)
+                if top is not None and self.front_child() not in (*top.panes, *top.members):
+                    desk.raise_(self.front_child())   # (a dialog back from minimized is not over the one with the keys)
             else:
                 self.flash(self.arrange_panes(k))
         elif k == "w":                        # the window with the keys closes; the session's never does: its box with
@@ -505,6 +526,7 @@ class DeskMixin:
         for wid in (self.proc_windows() if self.__dict__.get("_procs") else []):
             self._procs[wid].update(docked=None, born_max=False)
             desk.place_free(wid, [0, 0, 1, 1], max_=True)
+            self.focus_pane(wid)                   # (it covers the session's window: the keys are on what shows)
             self._procs_next = bool(self.__dict__.get("sidebar"))
 
     def procs_beside_tree(self) -> bool:
@@ -537,9 +559,12 @@ class DeskMixin:
         onto = self.previous_child(me)
         if onto is None:
             return "nothing to dock into"
+        desk.mins = self.doc_mins(desk.H, now=True)   # (else one its window has no room for goes in, and is not seen)
         with self.one_undo():
             # (the process tree goes back to its own side, the left: the sidebar's shape, SidebarMixin.tree_joined)
             done = desk.dock(me, onto, None, "left" if me == self.TREE and onto == self.DOC else "right")
+            if done and (said := self.dock_home(me)):
+                return said
         if not done:
             return "no room to dock there"
         self.focus_pane(me)

@@ -137,7 +137,7 @@ class TheFrame(unittest.TestCase):
     def test_the_parts_tile_the_workspace_and_only_the_window_carries_buttons(self):
         """Plan 4.3: the session window's minimize and maximize buttons sit on its title line (alone it is never closed:
         no close mark; hosting the tree, its close mark closes the member with the keys, window contract D6); its parts
-        have no - or □ of their own (a box has its ✕, a process window's details their - and ✕: box_close). It opens maximized, so the middle one is restore."""
+        have no - or □ of their own (a box has its ✕, a process window's details their - and ✕, a docked window all three: own_marks). It opens maximized, so the middle one is restore."""
         for theme, icons in LOOKS:
             for make in (dash_in, side_dash, zoom_dash):
                 with self.subTest(theme=theme, icons=icons, view=make.__name__):
@@ -161,12 +161,14 @@ class TheFrame(unittest.TestCase):
                             if pane == host:
                                 self.assertEqual(got, ("pane", name, host), row)
                             elif y:   # (a box's own ✕ at its name's right end, where a window's is; the details' own - too,
-                                # where a window's middle one is: box_close)
+                                # where a window's middle one is: own_marks)
                                 own = {"close": ("pclose", pane), "max": ("pmin", pane) if pane.endswith("/detail") else None}
                                 self.assertIn(got, (None, own.get(name)),
                                               f"{pane}: {name} at row {y}")
-                            else:                                                     # on the title line: the window's
-                                self.assertNotEqual(got and got[2], pane, f"{pane}: {name} at row {y}")
+                            else:   # on the title line: the window's, but for a docked window's own (own_marks)
+                                self.assertNotEqual(got, ("pane", name, pane), f"{pane}: {name} at row {y}")
+                                self.assertTrue(got is None or got[0] == "pane" or got == ({"min": "pmin", "max": "pmax", "close": "pclose"}[name], pane),
+                                                f"{pane}: {name} at row {y}: {got}")
 
     def test_the_session_has_no_border_of_its_own_and_names_the_frame(self):
         dash = dash_in()

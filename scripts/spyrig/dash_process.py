@@ -626,7 +626,8 @@ class ProcessMixin:
         if k in ("q", "Q"):
             self.close_part(det) if det is not None else self.close_proc(wid)
             return True
-        if self.text_search_key(z, k):                    # a kept search's Esc clears it; a kept find's Enter goes on
+        if self.text_search_key(z, k):   # a kept search's Esc clears it; a kept find's Enter goes on
+            z.pop("held", None)          # (the view shows the cursor's line among the matches)
             return True
         sk = scroll_key(k)
         detail = det is not None or z["focus"] == "detail" and f"{wid}/detail" not in rec["grid"].closed
@@ -658,6 +659,7 @@ class ProcessMixin:
         elif sk == "home":
             rows = z.get("idx")
             z.update(follow=False, cursor=rows[0] if rows else 0, top=0, dscroll=0)
+            z.pop("held", None)
         elif sk == "end":                    # the newest line: following new lines again
             z.update(follow=True, dscroll=0)
         return True
@@ -734,7 +736,8 @@ class ProcessMixin:
             return 80
         x, y, ww, _h = rects[wid]
         room = ww - 4 - (11 if y == w.rect[1] and x + ww == w.rect[0] + w.rect[2] else 0)
-        return room - 4 if self.mouse_on() and (y != w.rect[1] or self.proc_x(wid, room)) else room
+        n = len(self.own_marks(f"{wid}/list", ww, y == w.rect[1], x + ww == w.rect[0] + w.rect[2])[1]) if self.mouse_on() else 0
+        return room - 1 - 3 * n if n else room
 
     def details_keys(self) -> str | None:
         """The details with the keys while they share a window: beside their listing, or docked into another window."""
@@ -791,6 +794,8 @@ class ProcessMixin:
             shift = n.base - z.get("base", n.base)
             z["cursor"] -= shift
             z["top"] = max(0, z["top"] - shift)
+            if z.get("held"):
+                z["held"] = (z["held"][0] - shift, z["held"][1])
         z["node"], z["base"] = n.id, n.base
         # the lines listed: every line, or those the / search leaves (z["idx"]: their indexes; z["top"] then counts
         # listed lines, not all of them); the cursor is always a listed line's index
@@ -829,7 +834,10 @@ class ProcessMixin:
         at = rows.index(cur) if cur in rows else 0
         if z["follow"]:
             z["top"] = max(0, listed - room)
-        z["top"] = follow_view(z["top"], at, at, room, listed)   # the view follows the cursor, a line to spare
+        if z.get("held") and (z["follow"] or z["held"][0] != cur):
+            z.pop("held")                         # (the cursor moved since the wheel)
+        z["top"] = max(0, min(z["top"], listed - room)) if z.get("held") else \
+            follow_view(z["top"], at, at, room, listed)   # the view follows the cursor, a line to spare
         shown: list[Text] = []
         for i in rows[z["top"]:z["top"] + room]:
             line = self.mark(body[i], search) if search is not None and search.kept else body[i]   # matched letters
@@ -945,6 +953,7 @@ class ProcessMixin:
     def line_step(self, z: dict, step: int) -> None:
         """Move a listing's cursor `step` lines through the lines listed (every line, or those the / search leaves); on
         the last one it follows new lines again."""
+        z.pop("held", None)                       # (the view goes with the cursor again)
         rows = z.get("idx")
         if rows is None:
             last = max(0, z.get("total", 1) - 1)
@@ -957,6 +966,25 @@ class ProcessMixin:
         p = len(rows) - 1 if z["follow"] or z["cursor"] not in rows else rows.index(z["cursor"])
         p = max(0, min(len(rows) - 1, p + step))
         z["cursor"], z["follow"], z["dscroll"] = rows[p], p == len(rows) - 1, 0
+
+    def list_wheel(self, z: dict, step: int) -> None:
+        """The wheel over a listing: the view alone scrolls, as a box's does; the cursor (and the details, which show its
+        line) stays on its line, out of view too, until a key or a click moves it: the view is back with it then (`held`:
+        the cursor's line, and whether the listing followed new lines). One that followed them stops while it is scrolled
+        back, and follows again at the newest line."""
+        rows, total = z.get("idx"), z.get("total", 0)
+        listed = total if rows is None else len(rows)
+        last = max(0, listed - z.get("room", 15))
+        top = max(0, min(last, z["top"] + step))
+        if top == z["top"] or not listed:
+            return
+        held = z.get("held") or (z["cursor"], z["follow"])
+        z["top"] = top
+        if top == last and held[1]:
+            z.update(follow=True)
+            z.pop("held", None)
+        else:
+            z.update(follow=False, held=held)
 
     def find_kept(self, z: dict) -> bool:
         """In the details state `z`: the full-text pane has the focus and a find kept."""

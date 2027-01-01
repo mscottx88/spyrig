@@ -329,7 +329,7 @@ class Fallback(unittest.TestCase):
         bright = Style(bold=True)
         cells = m.comet_cells(100, 10, None, None, bright)
         self.assertEqual(set(cells), {10, 9, 8})
-        self.assertEqual(set(cells.values()), {(bright, True)})          # drawn heavy: visible without colour
+        self.assertEqual(set(cells.values()), {(bright + m.LIT, True)})  # drawn heavy: visible without colour
 
     def test_the_comet_is_a_lit_line_never_a_filled_block(self):
         """the filled-block head ("this blocky thing") was terrible. No comet cell has a background;

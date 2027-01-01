@@ -213,7 +213,6 @@ GAPS: set[str] = {   # the first run: the scenes still to build (Phase B of the 
     "node:dead", "node:done", "node:idle",
     # screens
     "screen:info:details",
-    "screen:part",   # (a part window's own keys row; the film shows highlights)
     # / search or find on
     "search:help", "search:info", "search:info:details", "search:overview", "search:sessions", "search:settings",
     "search:layouts", "search:keysets", "search:timeline", "search:viewer", "search:waits", "search:process",

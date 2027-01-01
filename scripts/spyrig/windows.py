@@ -64,6 +64,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         self.closes = closes   # (pane) -> whether a `keep` window has an X all the same (its caller says what it closes)
         self.home = home       # (pane) -> the dialog a member is a part of (it opens docked into it), else None
         self.over = over       # (pane) -> the pane whose window it stays over (raised, that one takes it along), else None
+        self.needs = None      # (pane, its rect, its group's) -> the least size it asks for there, None: its own (mins)
+        self.shares = None     # (pane, host) -> the share of the host's room it docks with at its left, None: any's
         self.fixed = FIXED | frozenset(fixed)
         self.transient = transient if callable(transient) else frozenset(transient)
         self._transient, self._kept, self._hosts = _test(transient), _test(keep), _test(hosts)
@@ -123,7 +125,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
             if (r := rects.get(w.tabs[0])) is not None:
                 w.rect, w.base = list(r), list(r)
                 back.append(w)
-        self.view = back + [w for w in self._shown() if not w.flows or w.max]
+        rest = [w for w in self._shown() if not w.flows or w.max]
+        self.view = [w for w in rest if w.back and w.max] + back + [w for w in rest if not (w.back and w.max)]
         self._seam()
         return self.view
 
@@ -132,7 +135,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         held, known = self._held(), self._lone
         # (a Win made only for a pane that has none: this runs three times a frame)
         lone = [known[p] if p in known else known.setdefault(p, Win([p])) for p in self.panes if p not in held]
-        return lone + [w for w in self.wins if w.tabs and not w.min]
+        shown = lone + [w for w in self.wins if w.tabs and not w.min]
+        if any(w.back and w.max for w in shown):   # (a stable sort: the rest as they were)
+            shown.sort(key=lambda w: not (w.back and w.max))
+        return shown
 
     def _held(self) -> set:
         """The panes the stored windows hold: their tabs and their members."""
@@ -164,18 +170,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         flows = any(w.flows and not w.max for w in shown)
         key = (self.W, self.H, flows, tuple(w.dock for w in docks))
         if key != self._free_key:
-            self._free_key, self._strip, self._base = key, None, (0, 0, self.W, self.H)
-            free = None
-            if docks and flows:
-                free = largest_free(self.W, self.H, [self.place(w.dock) for w in docks])
-                if free is None:           # no room beside the docks: they make some, so a new pane is never hidden
-                    sw, sh = self.W // 4, self.H // 4
-                    if sw >= MIN_W:
-                        self._strip, free = (0, 0, self.W - sw, self.H), [self.W - sw, 0, sw, self.H]
-                    elif sh >= MIN_H:
-                        self._strip, free = (0, 0, self.W, self.H - sh), [0, self.H - sh, self.W, sh]
-            self._free = free or [0, 0, self.W, self.H]
-            self._base = self._strip or self._base
+            self._free_key = key
+            self._share_out([w.dock for w in docks], flows)
         for w in shown:
             if w.max:
                 w.rect = [0, 0, self.W, self.H]
@@ -196,12 +192,41 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         if self.fly and not any(w is self.fly["win"] for w in shown):
             self.fly = None
 
+    def _share_out(self, docks: list, flows: bool) -> None:
+        """The part of the area these docks divide (_base) and what they leave the view's own layout (_free)."""
+        self._strip, self._base, free = None, (0, 0, self.W, self.H), None
+        if docks and flows:
+            free = largest_free(self.W, self.H, [self.place(dock) for dock in docks])
+            if free is None:               # no room beside the docks: they make some, so a new pane is never hidden
+                sw, sh = self.W // 4, self.H // 4
+                if sw >= MIN_W:
+                    self._strip, free = (0, 0, self.W - sw, self.H), [self.W - sw, 0, sw, self.H]
+                elif sh >= MIN_H:
+                    self._strip, free = (0, 0, self.W, self.H - sh), [0, self.H - sh, self.W, sh]
+        self._free = free or [0, 0, self.W, self.H]
+        self._base = self._strip or self._base
+
+    def place_with(self, w: "Win", dock) -> list:
+        """Where `w` would be docked at `dock`: beside the windows docked now, which may all have to make room for the
+        view's own layout (_share_out)."""
+        was = self._strip, self._base, self._free
+        rest = [v for v in self._shown() if v is not w]
+        self._share_out([*(v.dock for v in rest if v.dock), dock], any(v.flows and not v.max for v in rest))
+        got = self.place(dock)
+        self._strip, self._base, self._free = was
+        return got
+
+    def room_key(self) -> tuple:
+        """What the room of the view's own layout depends on: another one now, and arrange is due."""
+        return self._free_key
+
     def _touch(self) -> None:
         """After a change: rects and the drawing order, without the view's layout (the next arrange has it)."""
         self._lay()
         shown, known = self._shown(), {id(w) for w in self.view}
-        self.view = [w for w in shown if w.flows and not w.max and (id(w) in known or w in self.wins)] + \
-                    [w for w in shown if not w.flows or w.max]
+        under = [w for w in shown if w.back and w.max]
+        self.view = under + [w for w in shown if w.flows and not w.max and (id(w) in known or w in self.wins)] + \
+                    [w for w in shown if (not w.flows or w.max) and w not in under]
         self._seam()
 
     def _seam(self) -> None:
@@ -434,7 +459,10 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         move. A move by the keys passes no `of`: every window's is undone (move)."""
         if of is not None and self.floating_dialog(of) and not self._placed_in(of.panes[0], before):
             return
-        self.undo = self.undo[-(UNDO - 1):] + [before if before is not None else self._snapshot()]
+        before = before if before is not None else self._snapshot()
+        if of is not None and len(before) == 3:                    # (a floating dialog it docked or stacked: back there)
+            before = (*before, {v.panes[0] for v in before[0] if v.panes[0] in (*of.panes, *of.members) and self.floating_dialog(v)})
+        self.undo = self.undo[-(UNDO - 1):] + [before]
         self.dirty = True
         if self.on_change is not None:
             self.on_change()
@@ -498,12 +526,17 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
 
     def raise_(self, what) -> None:
         """Bring a window (a Win or a pane id) to the front and make it the active one (a docked member: that member);
-        an auto one stays behind the others, which its place keeps clear of. A floating dialog goes behind it too: the
+        an auto one stays behind the others, which its place keeps clear of, but for the maximized ones, which would cover
+        it: they go behind it (Win.back) until they are raised. A floating dialog goes behind it too: the
         window raised covers it, as any window covers another (window contract D2); but the windows that stay over it
         (`over`) come along, unless maximized: they would hide it."""
         w = what if isinstance(what, Win) else self.win_of(what)
         if w is None:
             return
+        w.back = False
+        if w.flows and not w.max:
+            for v in self.wins:
+                v.back = v.back or v.max
         if w in self.wins:
             was = self.wins
             on = [v for v in was if v is not w and not v.max and self.over(v.on) in (*w.panes, *w.docked)] if self.over else []
@@ -631,12 +664,21 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         rows = [(0, ys), (ys, 1)] if name[0] == "T" else [(ys, 1), (0, ys)]
         return [(a, c, b, d) for a, b in sides for c, d in rows]
 
+    def leave_group(self, wid) -> None:
+        """A window that is not there now out of the group that kept its place, for one that comes back elsewhere: else
+        it would be there twice, docked and as a window of its own. Not remembered (the caller's step has it)."""
+        if self.host_of(wid) not in (None, wid):
+            self._ungroup(wid)
+            self._settle()
+            self._touch()
+
     def add(self, wid, rect) -> Win:
         """A window the caller opens now (a part torn off its window), floating at `rect`, in front and active, and there
         at once, before the next arrange; the caller names it in arrange's panes from then on."""
         if wid not in self.all:
             self.all.append(wid)
         self.closed.pop(wid, None)
+        self.leave_group(wid)
         w = self._win(wid) or Win([wid])
         w.free, w.dock, w.max, w.min = self.fit(list(rect)), None, False, False
         self._keep(w)
@@ -675,6 +717,8 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
             p = pane if pane in w.docked else self.active if pane is None and self.active in w.docked else w.on
             return "closed" if self.close(p) else "no window"
         before, said = self._snapshot(), names[k]
+        if k not in ("m", "x"):                                    # (undone, the dialogs that floated are back too: _undo)
+            before = (*before, {v.panes[0] for v in before[0] if self.floating_dialog(v)})
         if k == "M":
             if wins:
                 for v in wins:
@@ -698,8 +742,6 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
             self._cascade(wins, w)
         elif k == "C":                                             # every group and stack apart first, then as c
             me = member or w.on
-            # (undone, the dialogs that floated are back too: _undo)
-            before = (*before, {v.panes[0] for v in before[0] if self.floating_dialog(v)})
             wins = self.take_apart(wins)
             w = self.win_of(me)
             self._cascade(wins, w)
@@ -771,20 +813,22 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
     def _undo(self, snap: tuple) -> None:
         """Back to an undo step: the windows, the closed panes and the groups (docked and undocked dialogs too). A
         dialog floating now stays where it is, unless the step had it placed; one the step had floating, or that is
-        closed since, is not brought back from it (a dialog undocked by an undo floats at its default place), but for
-        the ones a move by the keys or a cascade of all took the step for (the step's fourth item: move, command C; a
-        fifth: place_layout's). A stand-in that came since stays among the others (stand_again)."""
+        closed since, is not brought back from it, but for the ones the step itself took from where they floated (its
+        fourth item: the keys moved, sized or arranged them, or it docked or stacked them; a fifth: place_layout's). A stand-in that came since stays among the others (stand_again)."""
         wins, closed, groups = snap[:3]
         crew = self.stands
-        moved = {p for p in (snap[3] if len(snap) > 3 else ()) if any(v.panes == [p] for v in self.wins)   # (open)
-                 or (len(snap) > 4 and p in self.all)}               # (a layout chosen may have docked or stacked it)
+        moved = {p for p in (snap[3] if len(snap) > 3 else ()) if p in self.all}   # (open: it may be docked or stacked now)
         back = [v for v in wins if not self.floating_dialog(v) or v.panes[0] in moved]
         placed = {p for v in back for p in (*v.panes, *v.members)}
         now = [v for v in self.wins if self.floating_dialog(v) and v.panes[0] not in placed]
+        homes = {v.panes[0] for v in now}                          # (a part of one of them goes with it, not alone)
+        now = [v for v in now if self._part_of(v.panes[0]) not in homes]
         for v in now:   # (one hosting a part of its own, `home`: its members as the step's group has them)
+            g = groups.get(v.panes[0])
             if v.members:
-                g = groups.get(v.panes[0])
                 v.members = [m for m in v.members if g is not None and m in g.panes and m not in placed]
+            if g is not None:                                      # (its own part pulled out since is back in it)
+                v.members += [m for m in g.panes if m not in (*v.members, *v.panes, *placed) and self._part_of(m) == v.panes[0]]
         self._restore((back + now, closed, groups))
         self.dirty = True
         self._touch()
@@ -809,6 +853,40 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
             self.remember(before)
             self._touch()
         return did
+
+    def can_step(self, pane) -> bool:
+        """Whether a docked window collapses and maximizes alone in its group: a member does; its host too, but for the
+        session's window, and one with nothing beside it but its own parts (`home`: they are one window)."""
+        host = self.host_of(pane)
+        return host is not None and (pane != host or not self.is_host(host) and self._other_host(host) is not None)
+
+    def _other_host(self, host) -> str | None:
+        """Who takes a group over while its host collapses: the first member shown there that is no part of the host's."""
+        g = self.groups[host]
+        return next((n for n in g.tree().names() if n != host and n in g.open_panes() and n not in g.collapsed
+                     and self._part_of(n) != host), None)
+
+    def member_step(self, m, arrow: str) -> bool:
+        """Ctrl+↑ ↓ on one docked window, the group's host too: one that collapses hands the group on first (the host has
+        the title line)."""
+        host = self.host_of(m)
+        if self.drag or host is None:
+            return False
+        if m != host or arrow != "down" or self.groups[host].max == m:
+            return self._step_member(m, arrow)
+        new = self._other_host(host) if self.can_step(m) else None
+        if new is None:
+            return False
+        self.cancel()
+        before = self._snapshot()
+        self._rehost(host, new, keep=True)
+        if not self.groups[new].collapse(m):
+            self._restore(before)
+            return False
+        self.active = m
+        self._touch()
+        self.remember(before)
+        return True
 
     def restore_all(self) -> bool:
         """Every minimized window back; whether there was one."""
@@ -885,7 +963,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         if w is None or self.drag or w.max:
             return False
         self.cancel()
-        before, did = self._snapshot(), False
+        before, did, was = self._snapshot(), False, [(id(v), tuple(v.base)) for v in self.view]
         for delta, axis, near, far in ((dx, 0, "L", "R"), (dy, 1, "T", "B")):
             if not delta:
                 continue
@@ -905,8 +983,12 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
                           max(MIN_H, min(self.H - t, hh + (d if axis else 0)))]
                 self._touch()
             did = True
-        if did:
-            self.remember(before, w)
+        if did and [(id(v), tuple(v.base)) for v in self.view] == was:   # (as small, or as large, as it goes)
+            self._restore(before)
+            self._touch()
+            return False
+        if did:                                                    # (a floating dialog's too, as move)
+            self.remember((*before, {w.panes[0]}) if self.floating_dialog(w) else before)
         return did
 
     def move(self, dx: int, dy: int, pane: str | None = None) -> bool:

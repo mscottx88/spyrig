@@ -164,9 +164,9 @@ class MouseMixin:
             self.after_desk()
             return True
         if back:
-            self.raise_keys(w.on)
+            self.raise_keys(self.shows(w))
         else:
-            self.focus_pane(w.on)
+            self.focus_pane(self.shows(w))
         if did == "grab" and self.double(("wtitle", w.on)) and at[1] == w.rect[1]:
             desk.drag = None                       # a double-click on its title: maximize or restore
             self.flash(desk.command("x", w.on) or "")
@@ -187,7 +187,7 @@ class MouseMixin:
         """The button at an event: ("quit",), ("key", key) a hint, ("frame", "min" | "max"), ("win", pane) of the window
         list, ("winmore",) its +N, or ("pane", "min" | "max" | "close", pane) of a window, a dialog or a pane."""
         target = (ev.hit or {}).get("hit")
-        if target and target[0] in ("quit", "key", "frame", "win", "winmore", "pclose", "pmin"):   # (a box's X, details' -: box_close)
+        if target and target[0] in ("quit", "key", "frame", "win", "winmore", "pclose", "pmin", "pmax"):   # (a part's own: own_marks)
             return tuple(target)
         at, desk = self.on_desk(ev), self.desk()
         over = desk.hit(*at) if at is not None and not desk.fly and not desk.assist else None
@@ -224,8 +224,8 @@ class MouseMixin:
             self.all_windows()
         elif kind == "pclose":                     # a box's X on its label's line: the box closes
             self.close_pane(arg[0])
-        elif kind == "pmin":                       # details' - or +: only they collapse, or show again
-            self.flash(self.entry_op("min", arg[0]))
+        elif kind in ("pmin", "pmax"):             # a docked window's - (+) and □ (❐), details' -: it alone, in its group
+            self.flash(self.member_op(kind[1:], arg[0]))
         elif arg[0] == "close":                    # a window's X: a dialog closes, a part window sends its part home,
             #                                            a group's closes its member with the keys (close_pane)
             self.close_pane(arg[1])
@@ -274,6 +274,10 @@ class MouseMixin:
             if double:
                 self._click = None
                 self.open_details(wid)
+            return True
+        if kind == "nobox":                        # the session's window with no box: a double-click puts them back
+            if double and self.no_boxes():
+                self.flash(self.put_back(*self.boxes_out()))
             return True
         if kind == "fold":                         # a tree node's ▾/▸ mark: folds or unfolds it
             self._click = None
@@ -375,7 +379,7 @@ class MouseMixin:
             if not pulled:
                 return False
             if desk.drag is not None:
-                self.focus_pane(desk.drag["win"].on)
+                self.focus_pane(self.shows(desk.drag["win"]))
                 self._click = None
             return True
         if ev.button not in (0, 3):   # 3: a terminal that does not say which button
@@ -388,8 +392,14 @@ class MouseMixin:
                 desk.drop()
                 self.joint_drop()
             self.after_desk()
-        elif desk.drop() != "click":   # (a press has acted already)
-            self.after_desk()
+        else:
+            on = desk.drag["win"].on
+            with self.one_undo():
+                did = desk.drop()
+                home = did == "docked" and self.dock_home(on)
+            self.lift_dropped()
+            if did != "click" and not home:   # (a press has acted already)
+                self.after_desk()
         return True
 
     def let_go(self) -> None:
@@ -399,7 +409,7 @@ class MouseMixin:
         self.doc_cancel()
         desk = self.desk()
         if desk.drag or desk._gdrag is not None:
-            desk.cancel()
+            self.desk_cancel()                    # (what the drag took out of its window goes home too)
 
     def end_stale_drag(self) -> bool:
         """A press while a drag is still held: its release was lost (let go outside the terminal, or never reported),
@@ -704,7 +714,7 @@ class MouseMixin:
             if (hit.get("hit") or ("",))[0] == "zdetail":
                 z["dscroll"] = max(0, z["dscroll"] + step * WHEEL_LINES)
             else:
-                self.line_step(z, step * WHEEL_LINES)
+                self.list_wheel(z, step * WHEEL_LINES)
         elif (tgt := hit.get("hit") or ("",))[0] == "trow" or (hit.get("region") or ("",))[0] == "side":   # over the sidebar: its selection, whoever has the keys
             self.side_step(step)
             self.proc_follow()                     # (its window comes forward when it is open)

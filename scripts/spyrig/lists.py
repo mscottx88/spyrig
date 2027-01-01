@@ -345,8 +345,12 @@ DOCKED_HINTS = {("", "Esc", "close"): ("", "Esc", "back")}
 def screen_key_hints(screen: str, icons: str = "symbols", width: int | None = None,
                      docked: bool = False) -> list[list[tuple[str, str | None]]]:
     """The keys row's hints for a screen (KEY_SCREENS) as hint_pieces, fitted to `width` cells by dropping hints from
-    the end (the first and the last always stay). `docked`: a docked dialog's (DOCKED_HINTS)."""
+    the end (the first and the last always stay). `docked`: a docked dialog's (DOCKED_HINTS). A screen with ":empty"
+    after its name: the session's window with every box pulled out, where Enter puts them back."""
+    empty, screen = screen.endswith(":empty"), screen.removesuffix(":empty")
     rows = KEY_SCREENS.get(screen, KEY_SCREENS["grid"])
+    if empty:
+        rows = [(h[0], h[1], "put back") if h[1] == "@enter" else h for h in rows]
     hints = [hint_pieces(*(DOCKED_HINTS.get(h, h) if docked else h), icons, screen if screen in KEY_SCREENS else "grid") for h in rows]
     text = lambda h: "".join(t for t, _ in h)
     out, last = hints[:1], hints[-1]

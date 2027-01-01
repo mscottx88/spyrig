@@ -241,6 +241,17 @@ class Cell:
         e = self.entry(st)
         return bool(e) and e["state"] not in ("closed", "min") and e.get("rect") is not None
 
+    def still_open(self, st=None) -> bool:
+        """Open, on screen or wholly behind another window (a box chosen comes in front of a maximized one)."""
+        st = st or self.st()
+        return self.shown(st) or self.covered(st)
+
+    def covered(self, st=None) -> bool:
+        """Maximized, and behind the window with the keys, which fills the workspace: nothing of it to press."""
+        st, wid = st or self.st(), self.k.wid.rsplit("/", 1)[0] if self.k.wid.startswith(PROC) else self.k.wid
+        w = next((w for w in st["windows"] if wid in (w["on"], *w["panes"])), None)
+        return w is not None and w["state"] == "max" and st["front"] == "" and self.k.role != "session"
+
     def keys_on(self, st=None) -> bool:
         st = st or self.st()
         wid = (self.entry(st) or {}).get("pane", self.k.wid)
@@ -329,10 +340,18 @@ def drop(a, at):
     def changed(b):
         return sum(new(x, y) for y in range(b[1], b[1] + b[3]) for x in range(b[0], b[0] + b[2])) / (b[2] * b[3])
 
+    # (an item clicked: not a part of the menu it is in, whose marks alone changed or which was still being drawn; its
+    # submenu comes a frame later)
+    side = next((x for x in range(at[0], -1, -1) if {"N", "S"} <= set(a.arms(x, at[1]))), None) if at[1] > 1 else None
+
+    def there(b):
+        return b[0] == side
+
     def opened():
         return [b for y in range(2, a.h - 1) for x in range(a.w - 1)
                 if (new(x, y + 1) or any(new(k, y) for k in range(x, min(a.w, x + 8)))) and (b := menu(x, y))
-                and changed(b) > .05]
+                and changed(b) > .05
+                and not there(b)]
     got = opened()
     for _ in range(5):   # (a frame already under way when the click came ends the wait for it early: the next one has it)
         if got:
@@ -370,7 +389,12 @@ def menu_item(a, what, last=False, box=None):
             break
         a.click(a.column(down[0][1], down[0][0]), down[0][1])
         found = look()
-    yes(found, f"no menu item {what}")
+    for _ in range(10):   # (a busy machine: the menu's items may come with a later frame than its border)
+        if found:
+            break
+        a.pump(.2)
+        found = look()
+    yes(found, f"no menu item {what} in {(bx, by, bw, bh)}:\n" + ("" if found else "\n".join(a.rows())))
     return found[-1] if last else found[0]
 
 
@@ -465,7 +489,7 @@ def away(c):
         a.click(*window_list(c, A2))
     st = c.st()
     yes(not c.keys_on(st), f"the keys stayed on {c.k.label}")
-    yes(c.shown(st), f"{c.k.label} closed when the keys went to another window")
+    yes(c.still_open(st), f"{c.k.label} closed when the keys went to another window")
     return st
 
 
@@ -543,7 +567,7 @@ def c1(c, way):
         away(c)
         c.mark()
     if way == "mouse":
-        a.click(*c.spot())
+        a.click(*(window_list(c) if c.covered() else c.spot()))
     elif way == "keys":
         for _ in range(10):
             if c.keys_on():

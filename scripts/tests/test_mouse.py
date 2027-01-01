@@ -677,14 +677,36 @@ class Zoom(unittest.TestCase):
     def test_the_wheel_scrolls_the_pane_under_it_and_a_click_focuses_the_detail(self):
         dash, lines = self.zoomed()
         at = text_at(lines, "line 55")
-        press(dash, lines, at[0], at[1], "wheel_up")
-        self.assertEqual((proc_z(dash)["cursor"], proc_z(dash)["follow"]), (59 - d.WHEEL_LINES, False))
+        top = proc_z(dash)["top"]
+        press(dash, lines, at[0], at[1], "wheel_up"); draw(dash)
+        z = proc_z(dash)
+        self.assertEqual((z["cursor"], z["top"], z["follow"]), (59, top - d.WHEEL_LINES, False))   # the view, not the cursor
         det = find(lines, lambda m: (m.get("hit") or ("",))[0] == "zdetail")
         press(dash, lines, *det, "wheel_down"); press(dash, lines, *det, "wheel_down")
         self.assertEqual(proc_z(dash)["dscroll"], 2 * d.WHEEL_LINES)
         self.assertEqual(proc_z(dash)["focus"], "list")                         # the wheel never moves the focus
         press(dash, lines, *det)
         self.assertEqual(proc_z(dash)["focus"], "detail")
+
+    def test_the_wheel_scrolls_a_listing_as_a_box_and_a_key_brings_the_view_back(self):
+        """The cursor stays on its line, out of view too, as new lines come; at the newest line it follows again."""
+        dash, lines = self.zoomed()
+        at, z = text_at(lines, "line 55"), proc_z(dash)
+        end = z["top"]
+        turn = lambda k, times=1: [(press(dash, lines, *at, "wheel_" + k), draw(dash)) for _ in range(times)]
+        turn("down")
+        self.assertEqual((z["top"], z["follow"]), (end, True))                  # at the newest already: nothing
+        turn("up", 12)
+        self.assertEqual((z["top"], z["cursor"], z["follow"]), (max(0, end - 12 * d.WHEEL_LINES), 59, False))
+        self.assertFalse(z["top"] <= z["cursor"] < z["top"] + z["room"])        # out of view, and the view stays
+        turn("down", 12)
+        self.assertEqual((z["top"], z["follow"]), (end, True))                  # back at the newest: it follows again
+        turn("up", 12)
+        dash.key("up"); draw(dash)
+        self.assertEqual(z["cursor"], 58)                                       # a key: from the cursor's line, in view
+        self.assertTrue(z["top"] <= 58 < z["top"] + z["room"])
+        turn("up", 12); turn("down", 12)
+        self.assertEqual((z["cursor"], z["follow"]), (58, False))               # it did not follow: it stays put
 
 
 # ---------- overlays ----------

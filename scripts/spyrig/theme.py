@@ -218,7 +218,7 @@ XTERM_WIDTH = {
     **dict.fromkeys("🏃⏳✅❌💀🔒❓🧪💲💾🔔🔕🔀🔍📊🎨👋🧠👀💤", 2),
     **dict.fromkeys("⚙ℹ🗜⏲🖥🗄", 1),
     **dict.fromkeys("●◌✓✗✕○◆◇◈■□❐◷⊘⟲⇆≈⏸↻↑↓←→⏎▶▸▾‹›»•█▓░", 1),
-    **dict.fromkeys("━┃┏┓┗┛┣┫┳┻", 1),   # heavy box drawing: the comet's head (spyrig.motion.HEAVY)
+    **dict.fromkeys("━┃┏┓┗┛┣┫┳┻╋", 1),   # heavy box drawing: the comet's head (spyrig.motion.HEAVY)
     **dict.fromkeys("─│├└", 1),         # the tree's branches and the scroll bars' tracks (symbols, emoji)
     **dict.fromkeys("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣾⣷⣯⣟⡿⢿⣻⣽", 1),   # spinner frames (spyrig.motion.SPINNERS): braille, East Asian Width N
     # the other spinner styles (spyrig.motion.SPINNER_STYLES): one cell, and the emoji ones (Emoji_Presentation=Yes) two

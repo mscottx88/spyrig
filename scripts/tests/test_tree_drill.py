@@ -581,7 +581,7 @@ class Beside(unittest.TestCase):
         for y, l in enumerate(lines):
             for x in range(sum(s.cell_length for s in l)):
                 hit = (d.hit_at(lines, x, y) or {}).get("hit") or ("",)
-                if hit[0] == "pclose":
+                if hit[0] == "pclose" and hit[1] != dash.TREE:   # (the tree beside them has its own too)
                     got[hit[1]] = (x, y)
         return got, lines
 

@@ -207,7 +207,9 @@ class Palette:
             self.comet = mix(self.title, away, 0.35 + 0.065 * k)
         self.ok = green if not mono else self.title
         self.bad = c("fail")
-        self.warn_low = mix(self.bg, self.warn, 0.45)
+        # the low of a wait's breath: its text, in the background's color, keeps 3:1 on it
+        self.warn_low = next((c for c in (mix(self.bg, self.warn, 0.45 + 0.05 * k) for k in range(12))
+                              if contrast(c, self.bg) >= NON_TEXT_CONTRAST), self.warn)
         self.away = away
         # gradient accents, in order of preference: the first far enough from a border's own colour is used
         self.accents = (self.title, c("main"), c("agent"), c("cmd"))
@@ -340,7 +342,7 @@ COMET_HEAVY = 4   # the head and the first tail cells drawn with heavy box-drawi
 
 # light (and rounded) box drawing -> heavy: one cell wide in rich and in VS Code's xterm.js (XTERM_WIDTH)
 HEAVY = {"─": "━", "│": "┃", "┌": "┏", "┐": "┓", "└": "┗", "┘": "┛", "╭": "┏", "╮": "┓", "╰": "┗", "╯": "┛",
-         "├": "┣", "┤": "┫", "┬": "┳", "┴": "┻",
+         "├": "┣", "┤": "┫", "┬": "┳", "┴": "┻", "┼": "╋",
          # the ASCII box (mono) has no heavy lines: its comet is a trail of = and # (ASCII, so mono stays plain)
          "-": "=", "|": "#", "+": "#"}
 
@@ -358,6 +360,7 @@ def _lab(c):
     return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
 
 
+@lru_cache(maxsize=4096)
 def delta_e(a, b) -> float:
     """CIE76 colour difference: about 2 is just noticeable, 50+ is a different colour."""
     la, lb = _lab(a), _lab(b)
@@ -384,7 +387,7 @@ def comet_cells(P: int, head: float, pal: Palette | None, border, bright: Style,
         return {}
     h = int(head) % P
     if pal is None or border is None:
-        return {(h - k) % P: (bright, True) for k in range(3)}
+        return {(h - k) % P: (bright + LIT, True) for k in range(3)}   # (LIT: mono's # and = are no letters to light)
     return dict((_comet_cells if cached else _comet_cells.__wrapped__)(P, h, pal, tuple(border), bright, under))
 
 
@@ -402,16 +405,19 @@ def _comet_cells(P: int, h: int, pal: Palette, border: tuple, bright: Style, und
     return out
 
 
-def comet_letters(P: int, head: float, pal: Palette | None, bright: Style) -> dict:
+def comet_letters(P: int, head: float, pal: Palette | None, bright: Style, border: tuple | None = None) -> dict:
     """What the comet does to text on the border (titles, badges, the gauge, the close mark): each character under
-    it is lit, never filled: (colour, how far toward it, bold) with truecolor, else `bright` on the 3-cell head."""
+    it is lit, never filled: (colour, how far toward it, bold, the palette) with truecolor, else `bright` on the
+    3-cell head. The colour is the line's, on a border of colour `border`; text near that colour already takes the
+    one that stands out most from its own (_lit), so the light is seen on any text."""
     if P <= 0:
         return {}
     h = int(head) % P
     if pal is None:
         return {(h - k) % P: bright for k in range(3)}
     n = comet_tail(P)
-    return {(h - k) % P: (pal.comet, (1 - k / n) ** 1.6, k < 3) for k in range(n)}
+    lit = comet_colour(pal, tuple(border)) if border is not None else pal.comet
+    return {(h - k) % P: (lit, (1 - k / n) ** 1.6, k < 3, pal) for k in range(n)}
 
 
 def _hue(s) -> str | None:
@@ -474,6 +480,7 @@ def sweep_letters(P: int, t: float, colour, pal: Palette | None, solid: Style) -
         return {}
     cells, fade = _sweep(P, t)
     if pal is None or colour is None:
+        solid += Style(meta={"sweep": 1})
         return {i: solid for i, _ in cells}
     return {i: (mix(colour, WHITE, 0.5) if edge else colour, 1 - fade, True) for i, edge in cells}
 
@@ -526,21 +533,40 @@ def paint(lines: list[list[Segment]], w: int, cells: dict[int, Style], chars: se
     return lines
 
 
+LIT = Style(meta={"lit": 1})   # on every letter lit: the box, its window's title line and the lines it shares with a
+                               # neighbor may each pass over it, and it is lit once
+PLAIN_COLOR = Style(color="default")
+
+
 def _lit(style: Style | None, lit, plain_bg) -> Style | None:
     """A border letter's style under the comet: None to leave it (reverse, its own background, or nothing to do)."""
-    if style is not None and (style.reverse or style.bgcolor != plain_bg):
+    if style is not None and (style.reverse or style.bgcolor is not None and style.bgcolor != plain_bg
+                              or style.meta and style.meta.get("lit")):
         return None
     if isinstance(lit, Style):
-        return (style + lit) if style else lit
-    colour, f, bold = lit
+        got = (style + lit) if style else lit
+        if got == style and not lit.meta.get("sweep"):   # (text in the comet's very color already still changes; a
+            got += PLAIN_COLOR                           # sweep's color says how it ended, so it stays)
+        return got + LIT
+    colour, f, bold, *pal = lit
     own = None
     if style is not None and style.color is not None and not style.color.is_default:
         t = style.color.get_truecolor()
         own = (t.red, t.green, t.blue)
     if own is None and f < 0.5:
         return None
+    if own and pal and delta_e(own, colour) < 40:   # (as far as the line's colour is from its border)
+        colour = comet_colour(pal[0], own)
     add = _style(hexs(mix(own, colour, f) if own else colour), bold=bold)
-    return (style + add) if style else add
+    return ((style + add) if style else add) + LIT
+
+
+lit_letter = _lit
+
+
+def paint_row(line: list[Segment], cols: dict, chars, lcols: dict, plain_bg=None) -> list[Segment]:
+    """One row's border cells and text lit, as paint does a whole box."""
+    return _paint_line(line, cols, chars, lcols, plain_bg)
 
 
 def paint_letters(line: list[Segment], lcols: dict, chars: set, plain_bg=None) -> list[Segment]:
@@ -588,6 +614,8 @@ def _paint_line(line: list[Segment], cols: dict[int, Style], chars: set, lcols: 
                             line_run = all(c in chars or c == " " for c in text)
                         if line_run:
                             ch = HEAVY.get(ch, ch)
+                        elif lcols.get(x) is not None:   # (a hyphen in a title, in the ASCII box's line character)
+                            st, new = None, _lit(style, lcols[x], plain_bg)
                 if st is not None:
                     new = (style + st) if style else st
             elif lcols and not ch.isspace():

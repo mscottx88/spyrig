@@ -303,10 +303,11 @@ class MotionMixin:
         def paint(w, h):
             P = motion_fx.perimeter(w, h)
             head = an.comet_head(key, P, rate_of)
-            letters = motion_fx.comet_letters(P, head, pal, letter)
+            letters = motion_fx.comet_letters(P, head, pal, letter, border)
             paint.lit = (w, h, letters)   # (kept: a window's title line drawn over this top line lights them too)
             return (motion_fx.comet_cells(P, head, pal, border, bright, self.under(grad, P), cached=FRAME_CACHE_ON),
                     letters)
+        self.__dict__.setdefault("_comets", {})[key] = paint   # (this frame's: comets_round)
         return paint
 
     def active_window(self) -> str:
@@ -371,6 +372,7 @@ class MotionMixin:
                 P = motion_fx.perimeter(w, h)
                 return (motion_fx.sweep_cells(P, t, colour, pal, border, solid, self.under(grad, P)),
                         motion_fx.sweep_letters(P, t, colour, pal, solid))
+            self.__dict__.setdefault("_comets", {})[n.id] = sweep   # (round the lines it shares too: comets_round)
             return [sweep]
         # the comet is a focus indicator:
         # it runs round the selected box whatever its state; more output only makes it faster. An overlay, the sidebar

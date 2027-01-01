@@ -2,6 +2,8 @@
 seams, frost and marks."""
 from __future__ import annotations
 
+import copy
+
 from rich.console import Group
 from rich.segment import Segment
 from rich.style import Style
@@ -75,7 +77,7 @@ class ComposeMixin:
         if not got:
             return None, None
         top, label, tails = got[0], None, None
-        top.buttons = (None if on_title else self.box_close(p)) if part else self.window_buttons(p, w)
+        top.buttons = (None if on_title else self.box_close(p, w)) if part else self.window_buttons(p, w)
         if part and joint is not None and not on_title and top.buttons is not None:
             lim = w - 3 - (top.buttons.cell_len + 1) - joint - 2   # (from the line cell after the junction)
             if top.gauge_at == "top":
@@ -109,34 +111,63 @@ class ComposeMixin:
             x.box = dashed_box(x.box, self.icon_set() == "ascii")
         return label, tails
 
-    def box_close(self, p: str) -> Text | None:
-        """A box's X at the right end of its label's line, while the mouse is on: it closes the box (the window list
-        brings it back), as W w does while it has the keys; a window docked into a group has one there too (a member
-        on its group's title line: the group's X closes it). A process window's details have a - and an X
-        of their own wherever they are, in it or docked elsewhere (own_buttons): only they collapse (+ shows them again)
-        or close; its listing's X closes the process, in a window docked into a group (alone, the window has its own). The box on the session's title line has the window's (lone_box)."""
+    def own_marks(self, p: str, w: int, title: bool = False, corner: bool = False) -> tuple:
+        """The buttons a part has of its own at the right end of its label's line, w cells wide: (whose they are, their
+        names, whether it is collapsed, whether it is maximized in its group). A box has an X. A window docked into a
+        group has - □ X, for it alone (member_op): - collapses it to its name or a strip (+ shows it again), □ maximizes it in
+        the group (❐ restores it); a narrow one drops - first, then □, so its name keeps its room. A process window's
+        details have a - and an X wherever they are (own_buttons), a □ too when docked elsewhere. On the group's title line
+        (`title`) the one in the corner (`corner`) has the group's buttons beside its name: none of its own there, but for
+        an X with other process windows beside it (proc_x), and all of them while it is maximized in the group, or
+        nothing would show its ❐. The session's window has none: its boxes do. No names: none."""
+        desk, part = self.desk(), self.proc_part(p)
+        room, none = w - 4 - (11 if corner else 0), (p, (), False, False)
+        if part is not None and self.own_buttons(p) and self.part_window(p) != p:   # details at home
+            g = self.grid_of(self.proc_of(p))
+            return (p, ("pmin", "pclose"), g is not None and p in g.collapsed, False) if not title or room - 7 >= 8 else none
+        if part is None and (p in (self.__dict__.get("_boxes") or {}) or p == "deploys"):
+            return (p, ("pclose",), False, False) if not title or not corner and room - 4 >= 8 else none
+        q = p if part is None or self.part_window(p) == p else self.proc_of(p)
+        host = desk.host_of(q)
+        g = desk.groups.get(host)
+        if g is None or q == host and not desk.can_step(q):
+            return none
+        shut, big = q in g.collapsed and g.max != q, g.max == q
+        if title and corner and not big:
+            if self.own_buttons(p):
+                return (q, ("pmin", "pclose"), shut, big) if room - 7 >= 8 else none
+            return (q, ("pclose",), shut, big) if part is not None and self.proc_x(self.proc_of(p), room) else none
+        names = ("pmin", "pclose") if shut else ("pmin", "pmax", "pclose")
+        tabs = part is not None and bool(self.proc_tabbed(self.proc_of(p)))
+        keep = 2 + (12 if tabs else min(12, cell_len(self.pane_mark(q) + self.pane_name(q))))   # (its pad and a line cell)
+        while len(names) > 1 and room - 1 - 3 * len(names) < keep:
+            names = names[1:]
+        if title and len(names) == 1 and room - 4 < (12 if tabs else 8):
+            return none
+        return q, names, shut, big
+
+    def box_close(self, p: str, w: int, title: bool = False, corner: bool = False) -> Text | None:
+        """A part's own buttons (own_marks), while the mouse is on. X closes a box (the window list brings it back), as
+        W w does while it has the keys, or that window; a process window's listing's closes the process."""
         if not self.mouse_on():
             return None
-        if (part := self.proc_part(p)) is not None:
-            wid = self.proc_of(p)
-            if not self.own_buttons(p):          # (its listing, or details alone in it: the process's)
-                if self.desk().host_of(wid) is None:
-                    return None
-                p = wid
-        elif p not in (self.__dict__.get("_boxes") or {}) and p != "deploys" and self.desk().host_of(p) in (None, p):
+        q, names, shut, big = self.own_marks(p, w, title, corner)
+        if not names:
             return None
-        held, mark = self.held_button(), self.min_mark(p) if self.own_buttons(p) else ""
-        key = ("pclose", p, self.theme, self.icon_set(), held if held in (("pclose", p), ("pmin", p)) else None, mark)
+        held = self.held_button()
+        held = held[0] if held is not None and len(held) == 2 and held[0] in names and held[1] == q else None
+        key = (q, names, self.theme, self.icon_set(), held, shut, big)
         cache = self.__dict__.setdefault("_box_close", {})
         got = cache.get(key)
         if got is None:
             if len(cache) >= 256:
                 cache.clear()
-            got = Text(f" {mark}  {self.ic('close')}" if mark else f" {self.ic('close')}", style=self.th["title"])
-            for what, at in (("pmin", 1), ("pclose", 4)) if mark else (("pclose", 1),):   # (as window_buttons)
-                got.stylize(Style(meta={"hit": (what, p)}), at, at + 1)
-                if key[4] == (what, p):
-                    got.stylize(Style(reverse=True), at, at + 1)
+            marks = {"pmin": "+" if shut else "-", "pmax": self.ic("restore" if big else "maximize"), "pclose": self.ic("close")}
+            got = Text(" " + "  ".join(marks[n] for n in names), style=self.th["title"])
+            for i, what in enumerate(names):   # (as window_buttons)
+                got.stylize(Style(meta={"hit": (what, q)}), 1 + 3 * i, 2 + 3 * i)
+                if held == what:
+                    got.stylize(Style(reverse=True), 1 + 3 * i, 2 + 3 * i)
             got.no_wrap, got.end = True, ""
             cache[key] = got
         return got
@@ -155,20 +186,6 @@ class ComposeMixin:
         if self.proc_part(p) != "detail":
             return False
         return self.part_window(p) == p or not self.proc_alone(self.proc_of(p))
-
-    def min_mark(self, p: str) -> str:
-        """The mark of its -: + while it is collapsed (a click shows it again)."""
-        g = self.desk().groups.get(self.desk().host_of(p)) if self.part_window(p) == p else self.grid_of(self.proc_of(p))
-        return "+" if g is not None and p in g.collapsed else "-"
-
-    def title_close(self, p: str, w: int, corner: bool) -> bool:
-        """Whether a process window's part on a title line has an X of its own there (box_close's), w cells wide, the
-        window's buttons in them too at its right end (`corner`): its details always, its listing when other process
-        windows are beside it (alone, the window's X says it), and each while its name keeps its room."""
-        room = w - 4 - (11 if corner else 0)
-        if self.own_buttons(p):
-            return room - 7 >= 8
-        return self.proc_x(self.proc_of(p), room)
 
     def label_tag(self, p: str) -> Style:
         """The mouse's tag on a part's label (made once: a Style's meta is pickled when it is made)."""
@@ -251,11 +268,12 @@ class ComposeMixin:
         if p == self.TREE:   # the process tree: a window, by default docked at the session's window's left
             return self.tagged(self.tree_panel(w, h), region=("side",))
         if p not in self._boxes:   # (NO_BOX)
-            t = Text(" every box the filter shows is in a window of its own" if not self.shut() else
+            t = Text(" every box is in a window of its own: Enter or a double-click here puts them back"
+                     if self.no_boxes() else
                      " no box: each is closed or in a window of its own (the window list brings one back)",
                      style=self.th["dim"])
-            return GaugePanel(t, border_style=self.frame(self.th["dim"]), box=getattr(box, self.th["box"]),
-                              style=self.base)   # (no area: that names a dialog, whose keys a wheel over it would get)
+            return self.tagged(GaugePanel(t, border_style=self.frame(self.th["dim"]), box=getattr(box, self.th["box"]),
+                                          style=self.base), hit=("nobox",))   # (no area: that names a dialog, whose keys a wheel over it would get)
         return self.tagged(self.panel(ns, self._boxes[p], h, self.box_scroll(p)), hit=("node", p), region=("box", p))
 
     def workspace(self, ns: dict[str, Node], W: int, H: int, fresh: bool = False) -> "Workspace":
@@ -311,24 +329,53 @@ class ComposeMixin:
         # every frame, so - would never stick, and the order would reshuffle)
         was = self.__dict__.get("_was_open", [])
         self._was_open = [*open_, *(self.__dict__.get("_parts") or ()), *procs, *tree]
-        self.front_window()   # (_recent: the dialogs opened since are in it)
+        front = self.front_window()   # (_recent: the dialogs opened since are in it)
         show = [n for n in self.__dict__["_recent"] if n and n not in was] + self.__dict__.pop("_show", [])
+        if not front and not show:
+            self.sel_home()
+        room = desk.room_key()
         for n in dict.fromkeys(show):   # opened, or asked for: shown and in front
             desk.activate(n)
         if desk.drag is None:   # the window with the keys in front (a docked member: its group, the member active)
             front = self.front_child()
             w = desk.win_of(front)
+            if w is not None and not w.min and front in w.tabs and w.on != front:   # (behind another tab of its stack: it shows)
+                w.on, desk.dirty = front, True
             on = front if w is not None and front in w.docked else w.on if w is not None else None
             if w is not None and w in desk.view and desk.active != on:
                 desk.raise_(on if on in w.docked else w)
         for n in self.__dict__.pop("_surface", []):   # a waiting box's window: over the one with the keys, without them
             desk.surface(n)
+        if desk.room_key() != room:   # (a docked one is back from minimized: the session's window makes room at once)
+            desk.arrange(names, W, H, fill, floats, mins=self.doc_mins(H))
+        front = self.front_child()
+        w = desk.win_of(front) if desk.drag is None else None
+        if w is not None and w in desk.view and front in w.docked and front not in desk.member_rects:
+            self.focus_pane(w.on)   # (docked, and its window too small for it now: the keys are on one that shows)
+            if w.on == self.DOC:
+                self.sel_home()
+            if front in show:
+                self.flash(self.NO_ROOM)
+        elif w is not None and w in desk.view and front == w.on == self.DOC and self.shows(w) != front:
+            self.focus_pane(self.shows(w))   # (its boxes are under the member maximized in its group: that one has them)
         # the session's window: alone, or the host of the windows docked into it (its member rect then)
-        dw = next((w for w in desk.view if w.on == self.DOC or self.DOC in w.docked), None)
-        home = (desk.member_rects.get(self.DOC) if dw is not None and dw.docked else None) or \
-            (tuple(dw.rect) if dw is not None else (0, 0, W, H))
-        self._doc_home = home   # (W u: a pane under this row has a label, so it can go)
-        lay = self.doc_layout(ns, home, dw.rect[1] if dw is not None else None)
+        for _ in range(5):                   # (once, but for a new division of its group: need_key)
+            dw = next((w for w in desk.view if w.on == self.DOC or self.DOC in w.docked), None)
+            home = (desk.member_rects.get(self.DOC) if dw is not None and dw.docked else None) or \
+                (tuple(dw.rect) if dw is not None else (0, 0, W, H))
+            if dw is None and self.__dict__.get("_doc_home_in") == (W, H):   # minimized: its boxes stay as they are, or what
+                home = self._doc_home                                       # is docked beside them would come back narrower
+            self._doc_home_in = W, H
+            self._doc_home = home   # (W u: a pane under this row has a label, so it can go)
+            lay = self.doc_layout(ns, home, dw.rect[1] if dw is not None else None)
+            if dw is None or not dw.docked or desk.drag is not None or desk._gdrag is not None or self.need_key() in self.doc_needs():
+                break
+            mins = self.doc_mins(H)
+            if mins is None or mins == desk.mins:
+                break
+            desk.arrange(names, W, H, fill, floats, mins=mins)
+        if dw is not None and dw.docked and desk.drag is None and desk._gdrag is None:
+            self.need_settled()
         # (a window docked into it and maximized there, or one standing in for it, hides its panes: none drawn, none to click)
         shown = lay.panes if dw is not None and not (dw.docked and self.group_hides(dw, self.DOC)) else {}
         self._rects = {**shown, **{w.on: tuple(w.rect) for w in desk.view if w.on != self.DOC},
@@ -337,6 +384,7 @@ class ComposeMixin:
         moving = set() if d is None or not d["moved"] or d.get("level") == "member" and d["split"] else \
             d.get("sides", set()) if d["split"] else {d["pane"]}
         dashed, wins, sets, jb = desk.dashed(), [], [], []
+        self._comets = {}   # (the ones of the parts drawn below: comet_painter)
         view = list(desk.drawn())
         for i, w in enumerate(view):
             rect = tuple(w.rect)
@@ -356,7 +404,7 @@ class ComposeMixin:
                 sets.append((i, boxes))
         snap = d.get("rect") if d is not None and d["moved"] else None
         if snap is None and desk.drag is not None and desk.drag["moved"]:
-            snap = desk.preview()   # where a drop would put the window dragged: an edge, a layout, into a window
+            snap = self.drop_rect()   # where a drop would put the window dragged: an edge, a layout, into a window
         loose = d is not None and d["moved"] and (d.get("hover") or ("",))[0] == "float"
 
         def over(out, w):
@@ -372,10 +420,35 @@ class ComposeMixin:
             alone = wins[0][1]          # the session's window alone, filling the workspace: its parts are the workspace's
             alone.over = over           # (one composition, not one inside another, on every frame)
             alone.joints, alone.focus = joints, focus
+            alone.comets, alone.chars = self.comets_round(view, dw), line_chars(self.th["box"], self.icon_set() == "ascii")
             return alone
         got = Workspace(wins, self.base, None, over, post=self.seam_join(view, sets))
         got.joints, got.focus = joints, focus
+        got.comets, got.chars = self.comets_round(view, dw), line_chars(self.th["box"], self.icon_set() == "ascii")
         return got
+
+    def comets_round(self, view: list, dw) -> list:
+        """This frame's comets (and finish sweeps) for render.trace_comets: [(the part's rect, its painter, the boxes it may share a line
+        with, the boxes in front of it)]. Two placed windows share the line between them; any other window in front
+        covers what is under it."""
+        out, rects = [], self._rects
+        placed = lambda w: not w.max and bool(w.dock or w.flows)
+        for key, paint in (self.__dict__.get("_comets") or {}).items():
+            p = key.removeprefix("@")
+            p = p if p in rects else self.part_window(p)
+            w = None if p not in rects else dw if p in self.doc_panes() else self.desk().win_of(self.proc_of(p) or p)
+            if w is None or w not in view:
+                continue
+            i, me = view.index(w), tuple(rects[p])
+            covers = []
+            for v in view[i + 1:]:
+                x, y, ww, hh = v.rect
+                covers.append((x + 1, y + 1, ww - 2, hh - 2) if placed(v) and placed(w) else (x, y, ww, hh))
+            shared = [tuple(r) for q, r in rects.items() if q != p and tuple(r) != me]
+            shared += [tuple(v.rect) for v in view if v is not w]
+            shared.append((*w.rect[:3], 1))                  # (its window's title line is drawn over its parts)
+            out.append((me, paint, shared, covers))
+        return out
 
     JOINT_POINTS: dict = {}
 
@@ -402,17 +475,72 @@ class ComposeMixin:
             got = self.JOINT_POINTS[key] = frozenset(pts)
         return got
 
-    def doc_mins(self, H: int) -> dict | None:
+    # What the session's window asks for in its group depends on how many boxes its page holds, and that on the room it
+    # gets: fewer boxes ask for less, less room holds fewer. A new division is settled within its frame, then kept while the
+    # same windows stand in the same room (`_doc_needs`), so it never goes on dividing itself frame after frame, and a
+    # layout that comes back (undone, or restored) is divided as it was.
+    NEEDS_KEPT = 16
+
+    def doc_needs(self) -> dict:
+        return self.__dict__.setdefault("_doc_needs", {})
+
+    def need_key(self) -> tuple | None:
+        """The windows in the session window's group, their room, and the boxes: what its need was settled for."""
+        desk = self.desk()
+        w = desk.win_of(self.DOC)
+        host = desk.group_host(w) if w is not None and w.docked and not w.min else None
+        g = desk.groups.get(host)
+        return None if g is None else (host, tuple(sorted(g.panes)), frozenset(g.closed), frozenset(g.collapsed), g.max,
+                                       tuple(w.rect[2:]), tuple(self.order), self.__dict__.get("_grid_rev", 0))
+
+    def need_in(self, p: str, rect: tuple, group: tuple) -> tuple | None:
+        """What the session's window would ask for in its group if it had `rect` in the group's: the page its boxes would
+        stand on in that room, tried and taken back (Desk.needs: a preview shows the division as the drop settles it)."""
+        desk = self.desk()
+        if p != self.DOC or desk.stands.get(self.DOC) or not self.__dict__.get("box_grids"):
+            return None
+        key = (tuple(rect[2:]), rect[1] == group[1], self.__dict__.get("_pages_key"), getattr(self, "sel", None))
+        if (got := self.__dict__.get("_need_in")) is None or got[0] != key:
+            names = ("box_grids", "per_page", "page", "cols", "_pages_key", "_pages_stood", "_layout_pages", "_box_rect",
+                     "_grid_alone", "_doc_hang", "_strip")
+            was = {n: self.__dict__[n] for n in names if n in self.__dict__}
+            self.box_grids, self._pages_stood = copy.deepcopy(was["box_grids"]), dict(was.get("_pages_stood") or {})
+            self.__dict__.pop("_layout_pages", None)
+            try:
+                self.doc_layout(self.__dict__.get("_ns") or {}, tuple(rect), group[1])
+                need = self.box_grids[self.page].need()
+            finally:
+                for n in names:
+                    self.__dict__.pop(n, None)
+                self.__dict__.update(was)
+            got = self._need_in = key, need
+        w, h = got[1]
+        return w, min(h + 1, max(windows.MIN_H, min(desk.H, group[3])))   # (as doc_mins)
+
+    def need_settled(self) -> None:
+        """Keep what the session's window asks for now, for these windows in this room."""
+        key, g = self.need_key(), self.doc_grid()
+        if key is not None and g is not None and key not in (needs := self.doc_needs()):
+            needs[key] = self._doc_need = g.need()
+            while len(needs) > self.NEEDS_KEPT:
+                del needs[next(iter(needs))]
+
+    def doc_mins(self, H: int, now: bool = False) -> dict | None:
         """Docked into a group, the session's window needs what its boxes' grid needs (and the strip over the boxes),
         the process tree its SIDE_MIN: {DOC: (w, h), "tree": (w, h)}, worked out only while a group is there or may be
-        made (not on every animation frame); None: keep the last. The session's height is at most the workspace's H,
+        made (not on every animation frame; `now`: a key is about to make one); None: keep the last. The session's height is at most the workspace's H,
         and its window's: on a screen, or in a window, shorter than its boxes need they squeeze, so it frees no room
         for a member BESIDE it to give way (the tree hides below 47 columns only); one stacked under it still does."""
         desk = self.desk()
-        if not (desk.groups or desk.drag is not None or self.__dict__.get("doc_drag")):
+        if not (now or desk.groups or desk.drag is not None or self.__dict__.get("doc_drag")):
             return None
         g = self.doc_grid()
         w, h = g.need() if g is not None else self.BOX_MIN   # (the first frame: no boxes laid out yet)
+        dw = desk.win_of(self.DOC)
+        if not now and (held := self.doc_needs().get(self.need_key())) is not None:
+            w, h = held                       # (settled for these windows in this room: settle_need)
+        elif not now and dw is not None and dw.min and self.__dict__.get("_doc_need"):
+            w, h = self._doc_need             # (minimized: as it was)
         crew = desk.stands.get(self.DOC, ())   # (the process windows beside the tree: each as a box, at least)
         if (dw := desk.win_of(self.DOC)) is not None and not dw.max:
             H = max(windows.MIN_H, min(H, dw.rect[3] or H))
@@ -436,6 +564,13 @@ class ComposeMixin:
                     out[y] = recell(out[y], {x: (g, None) for x, g in row.items() if x < W}, lines,
                                     self.icon_set() == "ascii")
         return post
+
+    def shows(self, w) -> str:
+        """The part of the window `w` that a press on its title or border gives the keys: the member maximized in its
+        group, which hides the others, else the one in front."""
+        desk = self.desk()
+        g = desk.groups.get(desk.group_host(w)) if w.docked else None
+        return g.max if g is not None and g.max in w.docked else w.on
 
     def group_hides(self, w, m: str) -> bool:
         """Whether member `m` of the group `w` hosts is hidden: by another member maximized there (W Ctrl+↑, a window
@@ -496,7 +631,7 @@ class ComposeMixin:
         # panel draws the X, rich's pad, a line cell and the corner at its right end)
         line = lambda it: not it[7] or it[2] > panes.RAIL and self.own_buttons(it[1])   # (collapsed, only its own - and X)
         xs = {it[0]: it[2] - 4 - x.cell_len for it in plan if not it[6] and line(it)
-              for x in [self.box_close(it[1])] if x is not None}
+              for x in [self.box_close(it[1], it[2])] if x is not None}
         if strip is not None:
             drawn[0] = self.strip_line(strip)
         for k, p, ww, hh, doc, cb, on_title, collapsed, maxed, lx, to in plan:
@@ -520,8 +655,8 @@ class ComposeMixin:
             if tail is not None and to is not None:   # in the part that draws the end of its span on that line
                 end = min(to[3], xs[to[0]]) if to[0] in xs and to[1] == 0 else to[3]
                 put.setdefault(to[0], []).append((to[1], to[2], end, *tail))
-        ends = [(it[9], it[2], x) for it in plan if it[6] and line(it) and self.proc_part(it[1]) is not None
-                and self.title_close(it[1], it[2], X + it[9] + it[2] == X + WW) and (x := self.box_close(it[1])) is not None]
+        ends = [(it[9], it[2], x) for it in plan if it[6] and line(it)
+                and (x := self.box_close(it[1], it[2], True, it[9] + it[2] == WW)) is not None]
         crops, fcrop = [], None
         for k in order:   # the part with the keys first: the others take its line styles
             rect, cr, cb, memo, has_keys, at = cells[k]
@@ -595,7 +730,9 @@ class ComposeMixin:
         fd = next((dr for dr in drawn if dr[0] == focus), None) if at is not None else None
         joins, marks = self.part_lines(rel, tuple(dr[1] for dr in drawn), at if fd is not None and (fd[2] or fd[3]) else None)
         b = getattr(box, name)
-        lines, flat = line_chars(name, plain), frozenset(b.top + b.bottom + "╌╍" + (".-" if plain or b.ascii else ""))
+        flat = b.top + b.bottom + "╌╍" + (".-" if plain or b.ascii else "")
+        # (the comet's head draws the line heavier: a tail stands on it all the same, or it would go as the comet passes)
+        lines, flat = line_chars(name, plain), frozenset(flat + "".join(motion_fx.HEAVY.get(ch, "") for ch in flat))
         order = sorted(range(len(drawn)), key=lambda k: drawn[k][0] != focus)
         tail_rows: dict = {}
         for it in plan:
@@ -666,8 +803,8 @@ class ComposeMixin:
         question or a permission), or None. `start` and `span`: where the window's own (its host's) span begins and
         ends, its title in it. `comet`: (x, panel) of the part with the keys on the title line: the letters its comet
         lit on its own top line are lit on the title line too (its title, labels and buttons there are the line's
-        text now), `chars` the line characters it leaves to the part's own painting. `ends`: (x, width, its X) of each
-        part on the title line with an X of its own there (title_close), at its right end, before the window's buttons."""
+        text now), `chars` the line characters it leaves to the part's own painting. `ends`: (x, width, them) of each
+        part on the title line with buttons of its own there (own_marks), at its right end, before the window's buttons."""
         th = self.th
         tag = Style(meta={"hit": ("wtitle", wid)}) if self.mouse_on() else None
         base = self.frame(th["title"])
@@ -863,7 +1000,7 @@ class ComposeMixin:
             out.no_wrap, out.overflow = True, "crop"
             return out
         t = Text(b.top_left + b.top, style=line)
-        own = self.box_close(p) if self.own_buttons(p) else None   # (its + and X, at the right end as when it is open)
+        own = self.box_close(p, w) if self.own_buttons(p) else None   # (its + and X, at the right end as when it is open)
         room = own.cell_len + 2 if own is not None else 0
         t.append(f" {mark}{one_line(name, max(1, w - 8 - room))} ", style=st + self.label_tag(p) if self.mouse_on() else st)
         t.append(b.top * max(0, w - t.cell_len - 1 - room), style=line)

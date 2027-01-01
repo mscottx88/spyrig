@@ -117,15 +117,17 @@ class Sides(unittest.TestCase):
         # a_collapsed_strip_opens, 120x40 mono ascii)
         for theme, icons in LOOKS:
             with self.subTest(theme=theme, icons=icons):
-                dash = dash_in(theme=theme, icons=icons)
-                draw(dash, 120, 40)
-                dash.focus_pane("b2")
-                dash.key("ctrl_left"); draw(dash, 120, 40)                      # docked at the left side
-                dash.key("ctrl_down")
-                lines = draw(dash, 120, 40)
-                x, y, w, h = dash._rects["b2"]
-                self.assertLessEqual(h, 2)                                       # a strip, beside the frame's side
-                check_sides(self, dash, lines, 120, 40, "collapsed strip")
+                for docked in (False, True):                                     # a strip across, a strip down the side
+                    dash = dash_in(theme=theme, icons=icons)
+                    draw(dash, 120, 40)
+                    dash.focus_pane("b2")
+                    if docked:
+                        dash.key("ctrl_left"); draw(dash, 120, 40)               # a column of its own at the left side
+                    dash.key("ctrl_down")
+                    lines = draw(dash, 120, 40)
+                    x, y, w, h = dash._rects["b2"]
+                    self.assertLessEqual(w if docked else h, 3 if docked else 2)
+                    check_sides(self, dash, lines, 120, 40, "collapsed strip")
 
     def test_a_seam_held_mid_drag_keeps_the_sides_plain(self):
         # (the parts being moved draw dashed lines; the dashed vertical at the side was taken for a line coming in:

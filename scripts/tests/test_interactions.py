@@ -1243,13 +1243,18 @@ def zoom_click_line_moves_the_cursor(a):
 
 @check(keys=("enter",))
 def zoom_wheel_and_keys(a):
-    was = a.line(a.frame("details")[1])
+    on = lambda: re.search(r"line \d+", a.line(a.frame("details")[1])).group()   # (the wheel pauses "following" there)
+    was, (x, y, _w, _h) = on(), a.frame(MAIN)
+    row = a.line(y + 2)
     a.wheel(*inside(a, MAIN), down=False, n=2)
-    yes(a.line(a.frame("details")[1]) != was, "the wheel")
+    yes(a.line(y + 2) != row, "the wheel scrolls the lines")
+    same(on(), was, "the cursor stays on its line")
+    a.key("up")
+    yes(on() != was, "a key moves it")
     a.key("end")
-    same(a.line(a.frame("details")[1]), was, "End")
+    same(on(), was, "End")
     a.key("pgup")
-    yes(a.line(a.frame("details")[1]) != was, "PgUp")
+    yes(on() != was, "PgUp")
 
 
 @check(keys=("enter",))

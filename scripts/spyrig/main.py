@@ -113,9 +113,10 @@ writes only its saved settings (~/.claude/agent-dashboard/prefs.json), and besid
 (eta-history.json: each command's last run durations), never with --fresh or --once, and the recordings you ask for.
 Panes: they always fill the session's window, with no gaps and none behind another, two neighbors sharing one line.
 Drag the line between two to resize both (where lines meet, of panes or windows, both ways); a double-click on it makes
-the two sides equal. A pane has no - or □ (they are the windows'): its name sits on its top line, a box's with a ✕ at its
-right that closes it (W w too; the last box as well: the session's window then says so), as has a window docked below
-a group's title line (info's details) and each of several process windows side by side, while its name has room. A process
+the two sides equal. A pane has no - or □ (they are the windows', docked ones too): its name sits on its top line, a box's with a ✕ at its
+right that closes it (W w too; the last box as well: the session's window then says so). A window docked into a group
+(info's details, each of several process windows side by side) has its own - □ ✕ there, for it alone, while its name has
+room: - collapses it to its name or a strip (+ shows it again), □ maximizes it in the group, ❐ restores it. A process
 window's details have a - and a ✕ of their own wherever they are, docked or not: only they collapse to their name or a
 strip (+ shows them again, or a click on the strip or in the window list) or close (W m and W w too while they have the keys; q closes the process). Drag the name onto the edge of another pane to move it there, onto another window's edge or the frame's edge to
 dock it there, or anywhere else to undock it as a window of its own (a process window's listing or details too, while the other shows: closing
@@ -148,8 +149,10 @@ reset; c cascades docked windows as one, C takes them apart first; r goes back t
 the window with the keys, the session's alone too, or on the part a click chose (a box, the listing or details, info's details:
 x, d, u, w, Shift+arrows and Ctrl+arrows act on it until Tab, Shift+Tab or a press on the window's title line), W x on a
 window docked into a group maximizing or restoring it there, windows docked together being one (one - □ ✕ in the group's corner:
-minimizing one minimizes them all; its ✕ and W w close the member with the keys, never the session's window, which
-has no ✕ of its own but while its one box is on its title line, the box's) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane),
+its - (W m) minimizes them all, a docked window's own - only it; its ✕ and W w close the member with the keys, never the session's window, which
+has no ✕ of its own but while its one box is on its title line, the box's) (Window > Arrange panes tiles the panes; View > Panes collapses, maximizes, closes or undocks any pane;
+Put back in its window, there and in the Window menu, returns a pane pulled out; with every box pulled out, Enter or a double-click on
+the session's empty window puts them all back, and one docked into it goes back too),
 d docks the window with the keys into the one that had them before, u undocks the pane or window with the keys (a process window's listing or details too, while the other shows), Tab the
 next pane or window, the arrows move the window with the keys 2 columns or a row a press (docked or maximized, it comes
 off first; a box: the session's window), each press its own undo (a floating dialog's too); Ctrl+arrows dock it and

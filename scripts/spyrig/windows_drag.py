@@ -246,9 +246,15 @@ class DeskDragMixin:
             w.tabs = [p for p in w.tabs if p != pane]
             if w.on == pane:
                 w.on = next(iter(w.tabs or w.panes))
-            w = Win([pane], free=list(size))
+            w = Win([pane], free=list(size), members=self._parts_off(w, pane))
             self._settle()
         return w
+
+    def _parts_off(self, w: Win, tab) -> list:
+        """The members of a stack that are parts of `tab` (info's details), which leave it with that tab."""
+        off = [m for m in w.members if self._part_of(m) == tab]
+        w.members = [m for m in w.members if m not in off]
+        return off
 
     def _least_out(self, pane) -> tuple:
         """The size a window with no rect of its own floats at (a member hidden in its group)."""
@@ -268,7 +274,7 @@ class DeskDragMixin:
                 w.panes.remove(d["tab"])
                 if w.on == d["tab"]:
                     w.on = next(p for p in w.tabs if p != d["tab"])
-                d["win"] = w = Win([d["tab"]], free=[max(0, d["x"] - 4), y, ww, hh])
+                d["win"] = w = Win([d["tab"]], free=[max(0, d["x"] - 4), y, ww, hh], members=self._parts_off(w, d["tab"]))
                 self._settle()
             else:
                 self._come_off(w, d["x"], d["y"])
@@ -378,7 +384,7 @@ a top band; the frame's side edges and corners still count."""
         self.hover = self.bar_zone(w, x, y) if inside and y > 0 else onto if onto is not None and not side else zone
         if self.hover is None and not inside:                      # another window's edge band: docks into it
             dz = self.dock_zone(x, y, exclude=w)
-            if dz is not None and not (band and dz[2] == "top") and self.preview_dock(w.on, *dz) is not None:
+            if dz is not None and not (band and dz[2] == "top") and self._preview_into(w, dz) is not None:
                 self.hover = ("dock", *dz)
 
     def _shift(self, d: dict, dx: int, dy: int) -> None:
@@ -408,13 +414,64 @@ a top band; the frame's side edges and corners still count."""
         if w is None or self.hover is None or isinstance(self.hover, Win):
             return None
         if self.hover[0] == "dock":
-            return self.preview_dock(w.on, *self.hover[1:])
+            return self._preview_into(w, self.hover[1:])
         if self.hover == "max":
             return [0, 0, self.W, self.H]
         if isinstance(self.hover, str):
-            return self.place(self.edge(self.hover, w)[0])
+            return self.place_with(w, self.edge(self.hover, w)[0])
         lay = self._zones(w, *self.hover[1:])
         return self.place(lay[0][self.hover[2]]) if lay else None
+
+    def _go_home(self, d: dict) -> None:
+        """The window dragged back at its place from before the drag, for a dock it hosts."""
+        w = d["win"]
+        was = next((v for v in d["before"][0] if v.panes == w.panes), None)
+        w.dock, w.free, w.max = (was.dock, was.free, was.max) if was is not None else (None, None, False)
+        self._settle()
+        self._touch()
+        if w is d["win0"] and w.flows and not w.max:               # back in the view's layout, which the next arrange
+            w.base, w.rect = (list(r) for r in d["home"])          # has: the room it had there, not the drag's
+
+    def home_rect(self, gone: Win) -> list:
+        """Where the window dragged was before the drag, once `gone` is no more (its panes are in it: dock_home)."""
+        d = self.drag
+        was = next((v for v in d["before"][0] if v.panes == d["win"].panes), None)
+        if was is not None and was.max:
+            return [0, 0, self.W, self.H]
+        if was is not None and (was.free or was.dock):
+            return self.place(was.dock) if was.dock else list(was.free)
+        return self._room_without(gone)
+
+    def _room_without(self, w: Win) -> list:
+        """The room of the view's own layout once `w` is docked no more."""
+        was = self._strip, self._base, self._free
+        self._share_out([v.dock for v in self._shown() if v.dock and v is not w], True)
+        got = list(self._free)
+        self._strip, self._base, self._free = was
+        return got
+
+    def _preview_into(self, w: Win, at: tuple) -> list | None:
+        """The rect a drop into another window gives the window dragged (None: refused): one that would host the group
+        does so at its place from before the drag (_go_home), so the frost shows it there."""
+        d, onto = self.drag, self.host_of(at[0]) or at[0]
+        if not d or d["win"] is not w or not self.is_host(w.on) or self.is_host(onto):
+            return self.preview_dock(w.on, *at)
+        live, view = self._snapshot(), list(self.view)
+        lone, places = dict(self._lone), {id(v): (v, list(v.base), list(v.rect), v.dock, v.free, v.max) for v in (*self.wins, *self.view)}
+        wins, member_rects = list(self.wins), dict(self.member_rects)
+        try:
+            self._go_home(d)
+            inside = self.win_of(onto)
+            if w.flows and not w.max and inside is not None and inside.dock and not any(v.flows for v in self._shown() if v is not w):
+                w.base = self._room_without(inside)              # (what goes in leaves its dock: the host has that room)
+                w.rect = list(w.base)
+            return self.preview_dock(w.on, *at)
+        finally:
+            self.wins, self._lone, self.groups = wins, lone, live[2]
+            for v, base, rect, dock, free, mx in places.values():
+                v.base, v.rect, v.dock, v.free, v.max = base, rect, dock, free, mx
+            self._lay()
+            self.view, self.member_rects = view, member_rects
 
     def drop(self) -> str:
         """The button went up: "" (no drag), "click" (it never moved), "moved", "resized", "docked" or "stacked"."""
@@ -431,12 +488,7 @@ a top band; the frame's side edges and corners still count."""
             return "click"
         w, what = d["win"], "moved" if d["grip"] == "move" else "resized"
         if isinstance(hover, tuple) and hover[0] == "dock":       # into another window: one border, one title line
-            was = next((v for v in d["before"][0] if v.panes == w.panes), None)   # its place before the drag, kept
-            w.dock, w.free, w.max = (was.dock, was.free, was.max) if was is not None else (None, None, False)
-            self._settle()                                         # (when it hosts: the session's window stays put)
-            self._touch()
-            if w is d["win0"] and w.flows and not w.max:           # back in the view's layout, which the next arrange
-                w.base, w.rect = (list(r) for r in d["home"])      # has: the room it had there, not the drag's
+            self._go_home(d)                                       # (when it hosts: the session's window stays put)
             if self.dock(w.on, *hover[1:], before=d["before"]):
                 return "docked"
             self._restore(d["before"])                             # refused after all: everything as it was

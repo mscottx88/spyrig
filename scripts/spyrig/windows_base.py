@@ -114,6 +114,7 @@ class Win:
     def __init__(self, panes, dock=None, free=None, on=None, default=False, members=None):
         self.panes, self.on, self.dock, self.free, self.default = list(panes), on or panes[0], dock, free, default
         self.max = self.min = False
+        self.back = False   # maximized, but behind the windows of the view's layout (Desk.raise_)
         self.rect, self.tabs = [0, 0, MIN_W, MIN_H], list(panes)
         self.base = list(self.rect)
         self.members, self.docked = list(members or []), []
@@ -130,7 +131,7 @@ class Win:
     def copy(self) -> "Win":
         w = Win(self.panes, self.dock, list(self.free) if self.free else None, self.on, self.default, self.members)
         w.max, w.min, w.rect, w.tabs = self.max, self.min, list(self.rect), list(self.tabs)
-        w.base, w.docked = list(self.base), list(self.docked)
+        w.base, w.docked, w.back = list(self.base), list(self.docked), self.back
         return w
 
     def __repr__(self) -> str:

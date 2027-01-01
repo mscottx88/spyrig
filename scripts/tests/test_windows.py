@@ -717,8 +717,8 @@ class Dialogs(unittest.TestCase):
         p.desk.command("z"); p.draw()
         self.assertEqual(p.desk.win_of("help").dock, cw.LEFT)      # the undo puts it back at the edge
         p.desk.command("z"); p.draw()
-        self.assertEqual((p.desk.win_of("help").state, p.win("help").rect), ("float", [10, 5, 60, 12]))
-        p.desk.step("left", "help"); p.draw()                      # undocked by an undo: at its default place
+        self.assertEqual((p.desk.win_of("help").state, p.win("help").rect), ("float", moved))   # where it floated
+        p.desk.step("left", "help"); p.draw()
         p.names.remove("help"); p.desk.forget("help"); p.draw()
         p.names.append("help"); p.draw()
         self.assertEqual((p.win("help").rect, p.win("help").state), ([10, 5, 60, 12], "float"))   # closed: forgotten
@@ -1033,7 +1033,7 @@ class Groups(unittest.TestCase):
         d.dock("d", "a", "c", "right"); p.draw()
         p.names.remove("c"); d.forget("c"); p.draw()
         self.assertEqual((list(d.groups), p.win("a").members), (["a"], ["d"]))
-        for wins, closed, groups in d.undo:                        # gone from every undo step too
+        for wins, closed, groups, *_ in d.undo:                      # gone from every undo step too
             self.assertFalse(any("c" in v.panes or "c" in v.members for v in wins))
             self.assertFalse(any("c" in g.panes for g in groups.values()))
             self.assertNotIn("c", closed)

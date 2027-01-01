@@ -12,6 +12,14 @@ from spyrig.theme import state_icon
 from spyrig.keyboard import DOUBLE_CLICK
 
 
+class Page(dict):
+    """A page's layout as the undo list keeps it (Grid.to_json), with every page's of that moment (`pages`)."""
+
+    def __init__(self, layout: dict, pages: list):
+        super().__init__(layout)
+        self.pages = pages
+
+
 class PanesMixin:
     """Part of Dashboard (spyrig/main.py): methods and class attributes only; the state is the Dashboard's own
     (SessionMixin.__init__)."""
@@ -169,7 +177,7 @@ class PanesMixin:
     def open_saved_group(self, ns: dict | None = None) -> dict | None:
         """At the first frame: each dialog saved docked opened (open_dialog; the viewer on its file, when it is still
         there), each box pulled out torn off again while it is listed, each process window opened again while its
-        process is listed in this session; the session's window keeping the keys. What to place them by once the first
+        process is listed in this session; the session's window keeping the keys, unless one was maximized. What to place them by once the first
         layout has them ({"members", "panes", "edge", "session", "places"}), None: nothing to do (nothing saved,
         --once, not the lead, or not the first frame)."""
         if "_group_loaded" in self.__dict__:
@@ -199,6 +207,10 @@ class PanesMixin:
         rec_[:] = [*opened, *(n for n in rec_ if n not in opened)]
         if "" not in rec_:
             rec_.append("")
+        if (big := [w for w, st in places.items() if st.get("max") and not st.get("min")]):
+            # (a maximized one fills the workspace: it has the keys, else the listing or details pulled out of it, over it)
+            led = next((p for p in places if p != big[-1] and self.proc_of(p) == big[-1]), big[-1])
+            rec_[:] = [*(n for n in rec_ if n not in (big[-1], led)), *dict.fromkeys((big[-1], led))]
         self._was_open = [*self.__dict__.get("_was_open", []), *opened]   # (not brought to the front as just opened)
         return {"members": members, "panes": rec.get("panes"), "edge": edge, "session": sess, "places": places}
 
@@ -358,9 +370,14 @@ class PanesMixin:
         cols = max(1, min(3, W // 70))
         grids = self.__dict__.setdefault("box_grids", [])
         key = (tuple(ids), W, H, self.__dict__.get("_grid_rev", 0))   # the size: paging does not move with the window
-        if key != self.__dict__.get("_pages_key"):
+        if key != (was := self.__dict__.get("_pages_key")):
             self.per_page, at = [], 0
+            stood = self.__dict__.setdefault("_pages_stood", {})
+            if was is not None and was[:3] == key[:3]:       # the boxes were moved: how they stood before is over
+                stood.clear()
             put = self.__dict__.pop("_layout_pages", None)   # a layout chosen: each page as it has it
+            chosen = put is not None
+            put = stood.get(key[:3]) if put is None else put
             while at < len(ids):
                 k, rest = len(self.per_page), {i: self.BOX_MIN for i in ids[at:]}
                 if k == len(grids):
@@ -369,17 +386,35 @@ class PanesMixin:
                         grids[0].tile(rest, rect)
                         grids[0].from_json(saved)
                 grids[k].columns = cols
-                n = self.page_put(grids[k], put[k] if k < len(put) else None, rest, rect) if put is not None else 0
+                n = self.page_put(grids[k], put[k] if k < len(put) else None, rest, rect) if put is not None else \
+                    self.page_kept(grids[k], list(rest), rect)
                 n = n or max(1, grids[k].tile(rest, rect))
                 self.per_page.append(ids[at:at + n])
                 at += n
             self._pages_key = key
-            if put is not None:
+            stood.pop(key[:3], None)
+            stood[key[:3]] = [g.to_json() for g in grids[:len(self.per_page)]]
+            while len(stood) > self.PAGES_STOOD:
+                del stood[next(iter(stood))]
+            if chosen:                        # (as they stood before is saved already, if it was ever the user's)
                 self.save_panes()
         at = "deploys" if self.__dict__.get("_deploys_on") else self.sel
         self.page = next((k for k, pg in enumerate(self.per_page) if at in pg), min(getattr(self, "page", 0), len(self.per_page) - 1))
         self.cols = cols
         return grids[self.page]
+
+    # {(the boxes, the room's size): each page's layout}, the latest last: the same boxes in the same room again (one closed
+    # and reopened, or pulled out and put back; a window beside them minimized and restored) stand as they did, until
+    # the user moves one.
+    PAGES_STOOD = 16
+
+    def page_kept(self, g: "panes.Grid", ids: list, rect: tuple) -> int:
+        """How many boxes a page keeps: those it has, while they are the next ones and its room is the same (a box moved
+        on it lands where the preview showed, and none comes from the next page to share its place). 0: tile it anew."""
+        n = len(g.panes)
+        if set(ids[:n]) != set(g.panes) or not g.moved() or g.area is None or tuple(g.area[2:]) != tuple(rect[2:]):
+            return 0
+        return 0 if set(g.layout(rect).hidden) - g.closed else n
 
     def page_put(self, g: "panes.Grid", js: dict | None, rest: dict, rect: tuple) -> int:
         """A page of boxes as a layout has it (None: tiled, as nobody moved it), of the boxes `rest` still to place: how
@@ -418,7 +453,8 @@ class PanesMixin:
             return owner, 0, g.to_json() if g is not None else None, None
         if snap is None:
             g = self.doc_grid()
-            return "grid", getattr(self, "page", 0), g.to_json() if g is not None else None, dict(self.shut())
+            pages = [pg.to_json() for pg in (self.__dict__.get("box_grids") or [])[:len(self.__dict__.get("per_page") or [])]]
+            return "grid", getattr(self, "page", 0), Page(g.to_json(), pages) if g is not None else None, dict(self.shut())
         self.__dict__.setdefault("_pane_undos", []).append(snap)
         del self._pane_undos[:-windows.UNDO]
         self.undo_step("panes")
@@ -456,6 +492,10 @@ class PanesMixin:
             self._undo_batch = None
             desk, undos = self.desk(), self.__dict__.get("_pane_undos") or []
             if batch["desk"] > 1:
+                steps = desk.undo[len(desk.undo) - batch["desk"]:]   # (the dialogs any of them took: Desk._undo)
+                if took := {p for step in steps if len(step) > 3 for p in step[3]}:
+                    first = steps[0]
+                    desk.undo[-batch["desk"]] = (*first[:3], took | set(first[3] if len(first) > 3 else ()), *first[4:])
                 del desk.undo[len(desk.undo) - batch["desk"] + 1:]
             if batch["panes"] > 1:
                 del undos[len(undos) - batch["panes"] + 1:]
@@ -465,13 +505,14 @@ class PanesMixin:
     def undo(self) -> str:
         """W z: the last change of the windows or the panes taken back, one step (both, when it changed both)."""
         kinds = self.__dict__.get("_undo_kinds") or []
-        desk, did = self.desk(), False
+        desk, did, fronts = self.desk(), False, {}
         while kinds and not did:   # (a step its list no longer has, past either list's length, is skipped)
             kind = kinds.pop()
             if kind == "both" and self.__dict__.get("_pane_undos") and len(step := self._pane_undos[-1]) > 4:
                 back = [*step[4][0], *([self.TREE] if len(step) > 6 and step[6]["tree"] else [])]
                 desk.all = [*desk.all, *(w for w in back if w not in desk.all)]   # (there again, before their places are)
             if kind in ("desk", "both") and desk.undo:
+                fronts = {tuple(w.panes): w.on for w in desk.undo[-1][0] if len(w.panes) > 1}
                 desk.command("z")
                 did = True
             if kind in ("panes", "both") and self.__dict__.get("_pane_undos"):
@@ -479,7 +520,16 @@ class PanesMixin:
                 did = True
         if not did:
             return "nothing to undo"
+        for w in desk.wins:   # (a stack's tab that was away until now is in front again, as it was)
+            if (on := fronts.get(tuple(w.panes))) is not None and on in desk.all:
+                w.on = desk.active = on
+        front = self.front_child()
         self.after_desk()
+        top = next((w for w in reversed(desk.wins) if not w.min), None)
+        if top is not None and top.max and not top.back and self.front_child() not in (*top.panes, *top.members):
+            self.focus_pane(top.on)               # (back maximized, it covers the one with the keys: it has them)
+        elif self.front_child() == front:
+            desk.active = None                    # (any other: the one with the keys is in front at the next frame)
         return "undone"
 
     def pane_back(self, step: tuple) -> None:
@@ -500,6 +550,8 @@ class PanesMixin:
         g = pages[page] if page < len(pages) else None
         if g is not None:
             g.from_json(data)
+            if len(both) < 3 and getattr(data, "pages", None):
+                self._layout_pages = data.pages   # (every page as it was, with the boxes that have left it since)
         if len(both) > 2:                     # a layout chosen: what it opened, the tree, every page
             self.layout_back(both[2])
         self.panes_changed()
@@ -507,6 +559,9 @@ class PanesMixin:
     def panes_changed(self, before: tuple | None = None, owner: str | None = None) -> None:
         self._grid_rev = self.__dict__.get("_grid_rev", 0) + 1
         if before is not None:
+            pages, g = self.__dict__.get("_layout_pages"), self.doc_grid()
+            if pages and g is not None and (at := getattr(self, "page", 0)) < len(pages):   # (an undo or a layout not
+                self._layout_pages = [*pages[:at], g.to_json(), *pages[at + 1:]]            # drawn yet: this goes on top)
             self.pane_undo(before)
             owner = owner or (before[0] if self.proc_of(before[0]) is not None else None)
         self.save_panes(owner)
@@ -559,11 +614,13 @@ class PanesMixin:
         if g is None:
             return "no pane"
         before = self.pane_undo()
+        self._pages_stood = {}   # (arranged anew: how the boxes stood in another room before is over)
         if k == "r":
             procs = {wid: r["grid"] for wid, r in (self.__dict__.get("_procs") or {}).items()}
             # the part windows and the process windows' parts as they were: one undo step with the boxes
             before = (*before, self.parts_now(), {wid: pg.to_json() for wid, pg in procs.items()})
-            g.reset()
+            for pg in {id(g): g, **{id(pg): pg for pg in self.__dict__.get("box_grids") or []}}.values():
+                pg.reset()                 # (every page: the boxes may stand on others in the room they get back)
             for wid, pg in procs.items():   # each process window's parts as a new one has them (the split saved for
                 pg.reset(all=True)           # the next one too)
                 self.save_panes(wid)
@@ -613,12 +670,18 @@ class PanesMixin:
         for k, page in enumerate(self.__dict__.get("per_page") or []):
             ids, at = [i for i in page if i in self.order], {}
             if rect is not None and k < len(grids):
-                g, area = grids[k], grids[k].area
+                g, area, mx = grids[k], grids[k].area, grids[k].max
+                g.max = None                      # (the order is the same while one is maximized)
                 at = g.layout(rect).panes
-                g.area = area                     # (laying a page out for its order must not move it)
+                g.area, g.max = area, mx          # (laying a page out for its order must not move it)
             ids.sort(key=lambda i: (at[i][1], at[i][0]) if i in at else (10 ** 6, 0))
             out += ids
         return out + [i for i in self.order if i not in out]
+
+    def part_shows(self, wid: str, p: str) -> bool:
+        """Whether a process window shows its listing or details `p`: not closed, nor under the other one maximized."""
+        g = self._procs[wid]["grid"]
+        return p not in g.closed and g.max in (None, p)
 
     def focus_ring(self) -> list[str]:
         """Every stop of Tab, in order: "tree" (the process tree, when it is on screen), then screen_boxes(); while
@@ -627,8 +690,11 @@ class PanesMixin:
         tree = ["tree"] if self.side_shown() else []
         if stands := [w for w in self.proc_stands() if not self.desk().behind(w)]:
             return [*tree, *(p for wid in stands for p in (f"{wid}/list", f"{wid}/detail")
-                             if p not in self._procs[wid]["grid"].closed)]
-        return [*tree, *self.screen_boxes()]
+                             if self.part_shows(wid, p))]
+        w = self.desk().win_of(self.DOC)
+        if w is not None and w.min:   # (minimized: its boxes are not on screen)
+            return tree
+        return [*tree, *(p for p in self.screen_boxes() if self.part_window(p) is None)]   # (pulled out: tab_ring's)
 
     def focus_stop(self) -> str:
         """The stop the keys are at: "tree" while the process tree has them, the part with the keys of a process window
@@ -660,7 +726,7 @@ class PanesMixin:
                     g = self.grid_of(n)
                     drawn = g.tree().names() if g else []   # (as drawn: the listing over its details, or where moved)
                     ring += [p for p in sorted(g.panes, key=lambda p: drawn.index(p) if p in drawn else len(drawn))
-                             if p not in g.closed and self.part_window(p) is None] if g else [n]
+                             if self.part_shows(n, p) and self.part_window(p) is None] if g else [n]
                 elif self.proc_of(n) is not None and self.part_window(n) != n:
                     continue
                 else:
@@ -807,12 +873,12 @@ class PanesMixin:
         host = desk.host_of(p)
         if host not in (None, p) and host in desk.groups and p in desk.groups[host].collapsed:
             desk.step("up", p)                    # a member collapsed in its group: expanded
+        if p not in self.OVERLAYS and (w := desk.win_of(self.DOC)) is not None and w.min:
+            desk.activate(self.DOC)               # (first: a dialog stacked with it, back too, would take the keys)
         self.focus_pane(p)
         if p in self.OVERLAYS:
             self.__dict__.setdefault("_show", []).append(p)
             return
-        if (w := self.desk().win_of(self.DOC)) is not None and w.min:
-            self.desk().activate(self.DOC)
         g, state = self.doc_grid(), self.pane_state(p)
         if state == "closed":
             before = self.pane_undo()
@@ -826,6 +892,8 @@ class PanesMixin:
     # The window list's entries (plan 4.11; the prototype's chip rule): a click shows one and gives it the keys; a click
     # on the one that has them collapses that pane (a docked window: in its group) or minimizes that window; a
     # double-click maximizes or restores it. It never closes anything: View > Panes, W w and q do.
+    NO_ROOM = "no room for it in its window: make the window larger"
+
     def list_click(self, p: str) -> None:
         """A click on the window list's entry `p` (a pane of the session's window, or another window's id)."""
         now, last = time.time(), self.__dict__.get("_list_click")
@@ -849,6 +917,8 @@ class PanesMixin:
             self.flash(self.entry_op("min", p))
         else:
             self.show_pane(p)
+            if p == self.TREE and was not in ("closed", "min") and p not in self.__dict__.get("_rects", {}):
+                self.flash(self.NO_ROOM)
         done = self.__dict__.get("_undo_n")
         self._list_click = (p, now, done if done != n else None, was)
 
@@ -882,6 +952,29 @@ class PanesMixin:
         said = desk.command("m" if op == "min" else "x", p)
         self.after_desk()
         return said or ""
+
+    def member_op(self, op: str, p: str) -> str:
+        """A docked window's own - and □ (own_marks): min collapses it in its group (a maximized one too: it does not take
+        two presses), or shows a collapsed one again; max maximizes it there or restores it. The others stay, and - leaves
+        the keys where they are unless they were on it. Process details at home in their window: as entry_op."""
+        desk = self.desk()
+        g = desk.groups.get(desk.host_of(p))
+        if g is None or self.proc_part(p) is not None and self.part_window(p) is None:
+            return self.entry_op(op, p)
+        if op == "max" or p in g.collapsed:
+            did = desk.member_step(p, "down" if g.max == p else "up")
+            self.after_desk()
+            return ("maximized" if g.max == p else "restored") if did else "no room"
+        me = self.active_pane()
+        with self.one_undo():
+            if g.max == p:
+                desk.member_step(p, "down")
+            did = desk.member_step(p, "down")
+        if me != p and self.proc_of(me) != p and me in self.__dict__.get("_rects", {}):
+            self.focus_pane(me)
+        else:
+            self.after_desk()
+        return "collapsed" if did else "the last one stays"
 
     def close_pane(self, p: str | None) -> None:
         """A window's X (or window mode's w): a dialog closes, a process window closes; any other pane is only hidden

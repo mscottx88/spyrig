@@ -127,7 +127,10 @@ HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Panes", [
                     "closed); a click shows it, on the one with the keys collapses or minimizes it, a double-click "
                     "maximizes or restores it; +N at its end counts those with no room: a click opens the Window menu on all "
                     "of them. A closed box only hides, the last one too: the list, View > Panes (also "
-                    "collapse, maximize, close, undock), «W» then «r@windows:many», or a question on it bring it back (one closed in a window of its own: there, where it was)"),
+                    "collapse, maximize, close, undock), «W» then «r@windows:many», or a question on it bring it back (one closed in a window of its own: there, where it was). "
+                    "A pane pulled out goes back with Put back in its window (Window menu, View > Panes); with every box "
+                    "pulled out, Enter or a double-click on the session's empty window puts them all back, and one docked "
+                    "into it goes back too"),
     # (superseding the earlier never docked); "only a
     # docked one is saved in the layout"
     ("dialogs", "settings, help, info, the lists, the viewer open floating, centered, windows like any other: a "
@@ -144,11 +147,12 @@ HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Mouse (the Mouse setting; --no-mouse fo
     ("-  □  ✕", "on every window's title line: minimize, maximize, close; □ is ❐ while the window is maximized and "
                 "restores it (ASCII + and =; the session's has no ✕ of its own (while its one box is on its title line, the "
                 "✕ there closes that box), and its ❐ restores it from filling the "
-                "workspace to a window of its own); docked windows share one (- minimizes them all, ✕ closes the "
+                "workspace to a window of its own); docked windows share one in the group's corner (- minimizes them all, ✕ closes the "
                 "member with the keys, never the session's window: «q» quits); a box "
-                "and a window docked below a group's title line (info's details too) have only ✕, at the right of "
-                "their name, closing them; each of several process windows side by side "
-                "has one while its name has room; a process window's details have - and ✕ wherever they are, for them alone (+ "
+                "has only ✕, at the right of its name, closing it; a docked window (info's details too, each of several process windows "
+                "side by side) has its own - □ ✕ there, for it alone: - collapses it to its name or a strip (+, or a click on the strip, "
+                "shows it again; Ctrl+↓ too), □ maximizes it in the group (❐ restores it); - gives way to its name, then □, in a narrow one, and the one in the "
+                "corner has the group's; a process window's details have - and ✕ wherever they are, for them alone (+ "
                 "shows them again; in a very narrow one, «W» «m@windows:many» and «W» «w@windows:many»); other panes have none (- and □: double-click the name, Ctrl+arrows, View "
                 "> Panes); a process window's ❐ makes it a normal "
                 "window (Esc, «z» or ✕ then); the title bar's: minimize all, restore all, quit"),
@@ -158,7 +162,7 @@ HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Mouse (the Mouse setting; --no-mouse fo
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
     ("wheel", "moves a selection one row (settings, info's tasks, the lists, history, the process tree's rows); scrolls text (a box's lines, "
-              "a process window's panes, info's details, this help, the viewer); sideways, or with Shift: an unwrapped pane sideways"),
+              "a process window's panes, where the cursor stays on its line, info's details, this help, the viewer); sideways, or with Shift: an unwrapped pane sideways"),
     ("Shift+drag", "select text while the mouse is on (the terminal's own selection)")]))
 HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Waiting on you", [("«w»", "list everything waiting on you, in every live session, with its age; ⏎ jumps to it; «/» searches it"),
                                 ("«!»", "jump to the next thing waiting on you (cycles; switches session if needed)"),
@@ -348,7 +352,7 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 # - Ctrl+arrows and, in window mode, Shift+arrows are the windows' ("Arrows will conflict with trees
 #   and other motion in Dash. With Ctrl+Arrow we could support window "controls"."); plain arrows are the content's,
 #   but in window mode, where they move the window with the keys (window contract D7).
-#   Esc first takes back a drag under way, then steps back as below.
+#   Esc first takes back a drag under way, then steps back as below; any other key takes it back too, then acts.
 # - Esc steps back one level: it clears a kept / search first, then leaves a focused second pane (a process window's
 #   details, info's details; the process tree gives the keys to the boxes, or to a process window beside it), then closes
 #   the screen. A process window (redesign phase 2; "zoom: back to the view it came from" until then): one
@@ -365,7 +369,8 @@ _TAIL = [("", "[ ]", "switch"), ("", "space", "pause"), ("", "{/}", "refresh"), 
 #   cursor with one line to spare, never recentering and never jumping a heading to the top; a cursor already in view leaves the view alone.
 # - The wheel moves a selection one row where there is one (lists, history, settings, the tree, info's tasks) and scrolls text
 #   WHEEL_LINES a notch where there is not (help, the viewer, a process window's panes, info's details, a
-#   process box).
+#   process box). A process window's listing scrolls as a box does: its cursor stays on its line, out of view too, until
+#   a key or a click moves it (list_wheel).
 # - A scroll bar's thumb drags the view, a list's selection kept in it, and its track pages.
 # Plain lists (the session list s, the overview m, the waiting list w, history H, the tree's rows, a process window's lines,
 # info's tasks):

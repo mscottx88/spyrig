@@ -775,6 +775,8 @@ class Grid:
         shut = {n for n in names if n in self.closed or self.gone.get(n, ((), False))[1]}   # they take no room
         mins = [panes[n] for n in names if n not in shut]
         room = max(1, self._columns(mins) * (self.area[3] // max(h for _w, h in mins))) if mins else 1
+        if mins and self.area[2] + bool(self.shared) < max(w for w, _h in mins):
+            room = 1                                  # (narrower than one of them: only one is ever drawn, none hidden)
         k = 0
         while k < len(names) and (room or names[k] in shut):
             room -= names[k] not in shut
