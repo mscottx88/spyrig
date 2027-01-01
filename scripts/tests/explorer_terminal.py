@@ -98,7 +98,28 @@ class TermPlay(Play):
         r = self.places().get(p) or (self.session_rect() if p == DOC else None)
         return None if r is None else (r[0], r[1] + self.st["ws"][0], r[2], r[3])
 
+    def tab_cell(self, p):
+        """The cell of the name of `p`, stacked behind another window, on that window's title line, after a bar."""
+        name, top = NAMES.get(p, "prompt of session 0" if p == DOC else None), self.st["ws"][0]
+        for w in self.st["windows"] if name else ():
+            if p in w["panes"] and w["on"] != p and w.get("rect"):
+                x, y, ww, _h = w["rect"]
+                for n in range(len(name), 3, -1):    # (cut, or partly covered, it is still there to take)
+                    at = self.a.find("\u2502 " + name[:n], top + y, top + y + 1)
+                    if at and x < at[0] < x + ww:
+                        return at[0] + 3, top + y
+        return None
+
+    def session_window(self):
+        w = next(w for w in self.st["windows"] if DOC in w["panes"])
+        return w["state"] == "min", w["members"]
+
+    def tab_shown(self, p):
+        return any(w["on"] == p for w in self.st["windows"]) and (p == DOC or self.keys_on() == p)
+
     def grab(self, p):
+        if (at := self.tab_cell(p)) is not None:
+            return at
         r = self.spot(p)
         if r is None:
             return None

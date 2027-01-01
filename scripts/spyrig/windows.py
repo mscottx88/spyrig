@@ -74,8 +74,7 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         self.member_rects: dict[str, tuple] = {}
         self.mins: dict[str, tuple] = {}   # a member's least size in a group when not MIN_W x MIN_H (arrange's `mins`)
         self.slim: dict[str, int] = {}     # a host's least width of all, when `mins` asks for its layout as it is now
-        self.tabs_drawn = True             # False: a stack's title line has only the name of the tab in front, so only it
-        #                                    is a tab for the mouse: dragged it leaves the stack, the rest of the line moves all
+        self.tabs_drawn = True             # False: the caller draws a stack's names, and says which one a press is on (press)
         self._gdrag: tuple | None = None   # a line between members held: (host, the snapshot before)
         self.wins: list[Win] = []          # the stored windows, back to front
         self.all: list[str] = []           # the panes there are, closed ones too
@@ -460,8 +459,9 @@ class Desk(DeskDragMixin, DeskGroupsMixin, DeskStandsMixin):
         """A change (of window `of`, when it is one's): to undo, and to save. A floating dialog moved about by the mouse
         is neither; one that was placed before the change (`before`) and floats now is both, since the windows beside it
         move. A move by the keys passes no `of`: every window's is undone (move)."""
-        if of is not None and self.floating_dialog(of) and not self._placed_in(of.panes[0], before):
-            return
+        if of is not None and self.floating_dialog(of) and not self._placed_in(of.panes[0], before) and not any(
+                m in v.panes and not self.floating_dialog(v) for v in (before or [()])[0] for m in of.members):
+            return                                                 # (nor one of its parts, in it now, placed elsewhere)
         before = before if before is not None else self._snapshot()
         if of is not None and len(before) == 3:                    # (a floating dialog it docked or stacked: back there)
             before = (*before, {v.panes[0] for v in before[0] if v.panes[0] in (*of.panes, *of.members) and self.floating_dialog(v)})

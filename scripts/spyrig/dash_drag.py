@@ -224,10 +224,12 @@ class DragMixin:
         window goes home."""
         desk = self.desk()
         lifted, self._lifted = self.__dict__.get("_lifted") if desk.drag is not None else None, None
-        dragged = desk.drag is not None and desk.drag["moved"]
+        dragged, tab = desk.drag is not None and desk.drag["moved"], (desk.drag or {}).get("tab")
         did = desk.cancel()
         if dragged:
             desk.active = None   # (the window with the keys is in front again at the next frame)
+            if tab is not None and (w := desk.win_of(tab)) is not None and w.on != tab:
+                self.focus_pane(w.on)   # (pulled from behind another in its stack: that one is in front again)
         if lifted is not None:
             self.undo()
         return did

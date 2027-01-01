@@ -177,7 +177,9 @@ Mouse (settings row, --no-mouse for one run; xterm SGR reporting: clicks, the wh
 held, so a still or hovering mouse costs nothing): a click on a window without the keys brings it to the front, nothing
 else; in the one with the keys a click selects a box, a line in it (lit: Enter zooms to it), a row of the process tree (an open process
 comes forward with the keys, a double-click opens one that is not; dragged off the tree, its process's
-window, a new one or the one open, goes where it is let go, as a window dragged by its title; on the tree again, nothing), a session or a settings row, and a double-click does what Enter does
+window, a new one or the one open, goes where it is let go, as a window dragged by its title; on the tree again, nothing), a session or a settings row;
+a window dropped on another's title is stacked with it, and the title line names every window in the stack (a count, +2, when there is no room):
+a click on a name shows that window, a drag takes it out, a drag of the rest of the line moves them all; and a double-click does what Enter does
 (on a line in a box: its process window, the cursor on that line, beside the tree when it is on screen; on a line in a process window: its details, out), a key hint acts as its
 key, a window's - □ ✕ minimize, maximize (❐ restore while maximized) and close it (a process window's ❐ makes it a normal window); a button
 and a key hint act when let go, and dragged off or with Esc they do nothing. The

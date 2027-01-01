@@ -112,11 +112,75 @@ FIXED = {
     "esc-to-minimized": ("the session's window minimized, Esc in a docked dialog: the keys go to what is not on screen", KEYS,
            (120, 36), [("win", "m"), ("open", "keysets"), ("drag", "keysets", ("edge", "BR")), ("key", "esc")],
            [("win", "m"), ("open", "keysets"), ("drag", "keysets", ("edge", "BR")), ("key", "esc")]),
+    "keys-behind-tree": ("the undocked tree over a box, the session's window minimized: the keys go to a box nobody sees", KEYS,
+           (160, 45),
+           [("drag", "a3", ("edge", "L")), ("resize", "finished", "bottom", -20), ("win", "s"), ("drag_key", "b2",
+            ("band", "b3", "left"), ("v",)), ("click", "finished"), ("law", "minimize")], None),
+    "keys-after-close": ("a docked dialog closed while the session's window is minimized: the keys go to a box that is not on screen", KEYS,
+           (120, 36),
+           [("open", "timeline"), ("drag_key", "session", ("band", "main", "bottom"), ("v",)), ("drag", "tree",
+            ("edge", "BL")), ("law", "edge", "timeline", "BR"), ("drag", "session", ("edge", "R")), ("win", "m"),
+            ("button", "timeline", "close")], None),
+    "drop-from-docked": ("a docked box pulled out of a docked window: it lands where it was, not where the frost showed", LANDS,
+           (78, 24),
+           [("win", "u"), ("key", "ctrl_left"), ("law", "edge", "session", "L"), ("open", "waits"), ("win",
+            "ctrl_right"), ("law", "undo", ("drag", "session/a1", ("mid",)))], None),
+    "undo-dock-over-tree": ("a dialog docked while the tree is on, W z: the windows come back at other widths", UNDO,
+           (160, 45),
+           [("open", "overview"), ("win", "C"), ("drag", "overview", ("band", "a1", "left")), ("drag_key", "b2",
+            ("edge", "BL"), ("enter",)), ("key", "v"), ("law", "undo", ("win", "ctrl_right"))], None),
+    "close-session-docked": ("the selected box closed in a docked session window: the keys stay on it", KEYS,
+           (160, 45),
+           [("key", "v"), ("drag", "b3", ("edge", "L")), ("drag", "session", ("edge", "TR")), ("button", "main",
+            "close")], None),
+    "close-box-with-tree": ("the selected box closed with the tree open: the keys stay on it", KEYS,
+           (78, 24),
+           [("key", "v"), ("drag", "session", ("edge", "TL")), ("show", "a2"), ("button", "a2", "close")], None),
+    "close-dialog-minimized": ("a dialog closed while the session's window is minimized: the keys go to a box that is not on screen", KEYS,
+           (120, 36),
+           [("win", "u"), ("open", "overview"), ("resize", "a3", "right", -9), ("win", "m"), ("button", "overview",
+            "close")], None),
+    "undo-stack-of-docked": ("a docked box stacked, W z, then a key: the keys are on a box that is not on screen", KEYS,
+           (160, 45),
+           [("open", "layouts"), ("drag", "main", ("edge", "TL")), ("win", "s"), ("drag", "session/main", ("edge",
+            "TL")), ("law", "undo", ("win", "s")), ("win", "ctrl_left")], None),
+    "undo-dock-details": ("info's details docked by W d, W z: the boxes come back at another width", UNDO,
+           (120, 36),
+           [("open", "info"), ("click", "info:details"), ("win", "ctrl_right"), ("law", "undo", ("win", "d"))], None),
 }
 DEFECTS: dict = {}
 
+# A stack names every window in it on its title line: a click on a name shows that window, a drag takes it out
+STACKS = {
+    "click": ((120, 36), [("open", "help"), ("win", "s"), ("open", "settings"), ("win", "s"), ("tab", "help"), ("tab", "settings"),
+                          ("tab", "session")]),
+    "click, narrow": ((78, 24), [("open", "help"), ("win", "s"), ("tab", "session"), ("tab", "help")]),
+    "drag out": ((120, 36), [("open", "help"), ("win", "s"), ("open", "settings"), ("win", "s"), ("drag", "help", ("edge", "R")),
+                             ("drag", "session", ("mid",))]),
+    "drag out, Esc": ((120, 36), [("open", "help"), ("win", "s"), ("drag_esc", "session", ("edge", "R"))]),
+    "drag out, W z": ((120, 36), [("open", "help"), ("win", "s"), ("law", "undo", ("drag", "session", ("edge", "R")))]),
+    "drag out of a maximized one, W z": ((78, 24), [("open", "overview"), ("win", "s"), ("button", "overview", "max"), ("key", "esc"),
+                                                    ("open", "timeline"), ("tab", "overview"),
+                                                    ("law", "undo", ("drag", "session", ("mid",)))]),
+    "after the keys left": ((78, 24), [("open", "help"), ("win", "s"), ("tab", "session"), ("drag_key", "a2", ("mid",), ("v",)),
+                                       ("drag", "session", ("edge", "BR"))]),
+    "a stacked box": ((78, 24), [("key", "ctrl_down"), ("drag", "a2", ("mid",)), ("resize", "a3", "right", -9), ("win", "s"),
+                                 ("drag", "session/a2", ("title", "a4"))]),
+    "no room for the front name": ((78, 24), [("key", "enter"), ("drag", "proc:abcdefgh-x:a1", ("edge", "TL")), ("key", "prev"),
+                                              ("drag", "session", ("title", "proc:abcdefgh-x:a1"))]),
+}
+
 # What random play may still break while DEFECTS is open: these depend on the order of play
 OPEN: set = set()
+
+
+def every_step(size, acts, make=None):
+    """Play `acts`, a broken rule raising: the steps that were not possible (explorer.play passes over them)."""
+    s = explorer.start(size, make)
+    try:
+        return [act for act in acts if not explorer.step(s, act)]
+    finally:
+        s.end()
 
 
 class Explorer(unittest.TestCase):
@@ -141,6 +205,11 @@ class Explorer(unittest.TestCase):
         for name, (what, _rule, size, acts, _t) in FIXED.items():
             with self.subTest(name):
                 self.assertIsNone(explorer.play(size, acts), what)
+
+    def test_a_stack_names_its_windows_and_each_name_works(self):
+        for name, (size, acts) in STACKS.items():
+            with self.subTest(name):
+                self.assertEqual(every_step(size, acts), [])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "needs a pseudo-terminal and /proc")
@@ -169,6 +238,14 @@ class InTheTerminal(unittest.TestCase):
         for name, (b, _cast) in self.replays(cases).items():
             with self.subTest(name):
                 self.assertIsNone(b, cases[name][0])
+
+    def test_a_stack_names_its_windows_and_each_name_works(self):
+        from explorer_terminal import TermPlay
+        names = ("click", "drag out")
+        with ThreadPoolExecutor(2) as pool:
+            for name, skipped in zip(names, pool.map(lambda n: every_step(*STACKS[n], TermPlay), names)):
+                with self.subTest(name):
+                    self.assertEqual(skipped, [])
 
     def test_a_plain_play_breaks_nothing(self):
         acts = [("law", "edge", A, "L"), ("law", "dialog", "help"), ("law", "undo", ("win", "u")), ("law", "reset")]

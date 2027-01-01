@@ -139,12 +139,13 @@ class DeskDragMixin:
         return self.fly is not None
 
     # ---------- the mouse ----------
-    def press(self, x: int, y: int, name: bool = True) -> str:
+    def press(self, x: int, y: int, name: bool = True, tab: str | None = None) -> str:
         """A left press: "done" (the layouts bar, the fill offer, - or + took it), "close" (an X: `last_closed` is the
         pane), "grab" (a title or border: a drag may follow; nothing has changed yet, and drop() says "click" if none
         did) or "" (not the desk's: content, or nothing). A press elsewhere closes the bar and the offer; on an open bar
         that is all it does. `name`: the cell is on the window's name (the caller drew it): on a line shared with the window
-        above, only the name moves the window; the rest of the line is the border between the two (_start)."""
+        above, only the name moves the window; the rest of the line is the border between the two (_start). `tab`: the name there
+        is this one's, behind the one in front (tabs_drawn off)."""
         self.drag = self.hover = None                              # a lost release: start over
         fly, assist, self.fly, self.assist = self.fly, self.assist, None, None
         if fly:
@@ -170,9 +171,9 @@ class DeskDragMixin:
         if g in ("min", "max"):
             self.command("m" if g == "min" else "x", w.on)
             return "done"
-        tab = self.tab_at(w, x) if g == "tab" else None
-        if not self.tabs_drawn and len(w.tabs) > 1:                # (only the name of the tab in front is on the screen)
-            tab = w.on if name and g in ("move", "tab") else None
+        tab_, tab = tab, self.tab_at(w, x) if g == "tab" else None
+        if not self.tabs_drawn and len(w.tabs) > 1:                # (a name takes its own window out, the line all of them)
+            tab = (tab_ if tab_ in w.tabs else w.on if name else None) if g in ("move", "tab") else None
         self.drag = {"win": w, "grip": "move" if g == "tab" else g, "x": x, "y": y, "rect": list(w.base), "tab": tab,
                      "moved": False, "name": name, "before": self._snapshot(), "win0": w, "home": (list(w.base), list(w.rect))}
         if w.free is not None and not (w.dock or w.max):           # floating: the top rows' edge waits (TOP_ROWS)
@@ -277,6 +278,7 @@ class DeskDragMixin:
                 w.panes.remove(d["tab"])
                 if w.on == d["tab"]:
                     w.on = next(p for p in w.tabs if p != d["tab"])
+                w.tabs = [p for p in w.tabs if p != d["tab"]]
                 d["win"] = w = Win([d["tab"]], free=[max(0, d["x"] - 4), y, ww, hh], members=self._parts_off(w, d["tab"]))
                 self._settle()
             else:
@@ -496,7 +498,8 @@ a top band; the frame's side edges and corners still count."""
         if isinstance(hover, tuple) and hover[0] == "dock":       # into another window: one border, one title line
             onto = self.host_of(hover[1]) or hover[1]
             hosts = self.is_host(w.on) and not self.is_host(onto)
-            self._go_home(d, onto if hosts else None)              # (when it hosts: the session's window stays put)
+            if hosts:                                              # (the session's window stays put; any other leaves
+                self._go_home(d, onto)                             # its dock, as the frost had it)
             if self.dock(w.on, *hover[1:], before=d["before"]):
                 return "docked"
             self._restore(d["before"])                             # refused after all: everything as it was

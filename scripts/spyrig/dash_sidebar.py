@@ -163,7 +163,8 @@ class SidebarMixin:
             return not tw.min
         w = desk.win_of(self.DOC) if host is None else desk.win_of(host)
         if w is not None and w.min:
-            return False                           # (minimized with the window it is docked into)
+            return host is None and tw is not None and tw in desk.view   # (minimized with the window it is docked into;
+            #                                        never docked, it floats there)
         rect = tuple(int(v) for v in w.rect) if w is not None and w.rect else None
         if not rect or not rect[2]:
             return True

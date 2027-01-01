@@ -247,6 +247,19 @@ class Places(unittest.TestCase):
             p.desk.pull(70, 30)
             self.assertEqual(p.desk.drag["win"].panes, [front] if gone else tabs)
 
+    def test_the_name_of_a_window_behind_takes_that_window_out(self):
+        p = Play(); p.desk.tabs_drawn = False
+        p.desk.activate("tasks"); p.desk.command("s"); p.draw()
+        w = p.desk.top()
+        front, behind = w.on, next(q for q in w.tabs if q != w.on)
+        p.desk.press(w.rect[0] + 20, w.rect[1], tab=behind)
+        p.desk.pull(70, 30)
+        self.assertEqual(p.desk.drag["win"].panes, [behind])
+        p.desk.drop(); p.draw()
+        self.assertTrue(p.whole())
+        self.assertEqual((p.desk.win_of(behind).tabs, p.desk.win_of(front).on), ([behind], front))
+        self.assertNotIn(behind, p.desk.win_of(front).tabs)
+
     def test_a_tab_at_the_very_top_stacks_beside_it_maximizes(self):
         p = Play(); p.desk.command("v"); p.draw()
         w, t = p.win("history"), p.win("main")

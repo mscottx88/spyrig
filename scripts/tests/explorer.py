@@ -114,6 +114,8 @@ class Play:
     def grab(self, p):
         """A cell a hand would drag `p` by: its name, or its window's title line; None: covered, or not on screen."""
         dash, desk, top = self.dash, self.desk, self.dash._ws[0]
+        if (at := self.tab_cell(p)) is not None:     # (behind another in its stack: its name on that one's title line)
+            return at
         r = dash._rects.get(p) or (desk.member_rects.get(p) if p == DOC else None)
         w = desk.win_of(p)
         if r is None and p == DOC and w is not None and w in desk.view:
@@ -127,6 +129,8 @@ class Play:
             if over is None or dash.button_at(ev) is not None:
                 continue
             hit = ev.hit or {}
+            if "tab" in hit:                         # (another window's name)
+                continue
             if hit.get("label") == p:
                 return x + 1 if (self.probe(x + 1, top + r[1]).hit or {}).get("label") == p else x, top + r[1]
             if "label" not in hit and w is not None and over[0] is w and w.on == p and r[1] == w.rect[1] and \
@@ -135,6 +139,25 @@ class Play:
                     return x, top + r[1]             # window above, resizes both: contract C2)
                 found = found or (x, top + r[1])
         return found
+
+    def tab_cell(self, p):
+        """The cell of the name of `p`, stacked behind another window, on the title line; None: it has none there."""
+        w = self.desk.win_of(p)
+        if w is None or w not in self.desk.view or p not in w.tabs or w.on == p:
+            return None
+        y = w.rect[1]
+        return next(((x, self.top() + y) for x in range(w.rect[0] + 1, w.rect[0] + w.rect[2] - 1)
+                     if (over := self.desk.hit(x, y)) is not None and over[0] is w
+                     and (self.probe(x, self.top() + y).hit or {}).get("tab") == p), None)
+
+    def session_window(self):
+        """(whether the session's window is minimized, what is docked in it)."""
+        w = self.desk.win_of(DOC)
+        return w.min, list(w.members)
+
+    def tab_shown(self, p):
+        on = self.desk.win_of(p).on
+        return on == p and (p == DOC or self.dash.front_child() == p)
 
     def button(self, p, what, own=True):
         """The cell of `p`'s - □ or ✕: its window's, else (`own`) the one a docked window or a pane has of its own."""
@@ -305,16 +328,25 @@ class Play:
             if a[0] not in self.listed() or a[0] in (self.keys_on(), self.process_with_keys()):   # (on the one
                 #                                                       with the keys: collapses or minimizes it)
                 return False
+            away = self.session_window()[0] and a[0] in self.boxes()
             self.choose(a[0])
+            small, members = self.session_window()    # (minimized: its group comes back whole, a process in the boxes' place)
+            whole = away and not small and any(m.startswith("proc:") for m in members)
             here = self.keys_on() if self.dash_proc(a[0]) else a[0]
             said = self.said()                        # (the app may say why it cannot)
-            self.rule(self.visible(here) or self.under_dialog(here) or "no room" in said, "a window chosen in the window list shows", f"{a[0]} chosen: not on screen")
+            self.rule(whole or self.visible(here) or self.under_dialog(here) or "no room" in said, "a window chosen in the window list shows", f"{a[0]} chosen: not on screen")
         elif what == "click":
             r = self.places().get(a[0])
             if r is None:
                 return False
             x, y = r[0] + r[2] // 2, r[1] + r[3] // 2
             self.click((x, self.top() + y))
+        elif what == "tab":                           # the name of a window stacked behind another clicked
+            at = self.tab_cell(a[0])
+            if at is None:
+                return False
+            self.click(at)
+            self.rule(self.tab_shown(a[0]), "a click on a stack's name shows that window", f"{a[0]} clicked: {self.keys_on()} has the keys")
         elif what == "size":
             self.W, self.H = a
             self.frame()
@@ -409,6 +441,14 @@ class Play:
             x, y, ww, hh = w.rect
             self.rule(x >= 0 and y >= 0 and x + ww <= desk.W and y + hh <= desk.H and ww > 0 and hh > 0,
                       "every window is inside the workspace", f"{w.on} at {w.rect} in {desk.W}x{desk.H}")
+        for i, w in enumerate(desk.view):
+            x, y, ww, _h = w.rect
+            if len(w.tabs) < 2 or any(a < x + ww and x < a + c and b <= y < b + e for a, b, c, e in (v.rect for v in desk.view[i + 1:])):
+                continue
+            names = {t for cx in range(x, x + ww) if (t := (self.probe(cx, self.top() + y).hit or {}).get("tab"))}
+            line = "".join(s.text for s in self.lines[self.top() + y] if not s.control)
+            self.rule(names == {*w.tabs} - {w.on} or len(names) == 1 and f"+{len(w.tabs) - 1}" in line,
+                      "a stack's title line names every window in it", f"{w.tabs}, {w.on} in front: {sorted(names)} in {line}")
         rects = [(p, r) for p, r in desk.member_rects.items() if desk.host_of(p) == desk.host_of(DOC)]
         for i, (p, a) in enumerate(rects):
             for q, b in rects[i + 1:]:
@@ -544,7 +584,9 @@ def pick(s, r):
             return ("mid",)
         return ("band", r.choice(shown or [DOC]), r.choice(("left", "right", "top", "bottom"))) if k < .85 else ("title", r.choice(shown or [DOC]))
     drag = lambda: ("drag", grabbable, target())
-    make = [(18, drag), (5, lambda: ("drag_esc", grabbable, target())),
+    hidden = [q for w in s.desk.view for q in w.tabs if q != w.on] if s.previews else []
+    tabs = [(8, lambda: ("tab", r.choice(hidden))), (8, lambda: ("drag", r.choice(hidden), target()))] if hidden else []
+    make = [*tabs, (18, drag), (5, lambda: ("drag_esc", grabbable, target())),
             (3, lambda: ("drag_key", grabbable, target(), r.choice((("v",), ("enter",), ("W", "d"), ("W", "u"), ("W", "z"), ("W", "m"))))), (14, lambda: ("win", r.choice(ARRANGE))),
             (9, lambda: ("open", r.choice(list(DIALOGS)))), (6, lambda: ("key", r.choice(("v", "enter", "next", "prev", "esc", "down", "right", "ctrl_up", "ctrl_down", "ctrl_left", "ctrl_right")))),
             (6, lambda: ("button", p, r.choice(("min", "max", "close")))), (5, lambda: ("resize", p, r.choice(("left", "right", "bottom")), r.choice((-20, -9, 9, 20)))),

@@ -526,9 +526,11 @@ class PanesMixin:
         for w in desk.wins:   # (a stack's tab that was away until now is in front again, as it was)
             if (on := fronts.get(tuple(w.panes))) is not None and on in desk.all:
                 w.on = on
-                if not w.min:                 # (minimized, it stays away)
+                top = next((v for v in reversed(desk.wins) if not v.min), None)
+                if w is top or not w.min and desk.active in w.tabs:   # (minimized or behind, it stays so)
                     desk.active = on
         front = self.front_child()
+        self._tree_host = desk.host_of(self.TREE)   # (docked again as it was, its width too: no dock of now, tree_joined)
         self.after_desk()
         top = next((w for w in reversed(desk.wins) if not w.min), None)
         if top is not None and top.max and not top.back and self.front_child() not in (*top.panes, *top.members):
@@ -595,6 +597,8 @@ class PanesMixin:
             if owner == self.DOC:   # the last box too: the session's window then says it has none (NO_BOX)
                 self.part_place_gone(p)
                 self.shut()[p] = None
+                if self.__dict__.get("sidebar") and p == getattr(self, "sel", None) and (rest := [b for b in self.order if b != p and b not in self.shut()]):
+                    self.sel = rest[0]   # (the tree open, where a process with no box may stay selected: grid_boxes)
             else:
                 did = g.close(p)
         if not did:

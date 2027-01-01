@@ -140,7 +140,7 @@ HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Panes", [
                 "help does not use give the keys back; it is saved and opens there again, closed or at the next start")]))
 HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Mouse (the Mouse setting; --no-mouse for one run)", [
     ("click", "a window without the keys (its scroll bar too): to the front, nothing else; in the one with them, select: a line in a box, a row of the process tree (an open process comes forward with the keys; a double-click opens one that is not), a session, a box's name, a settings row, "
-              "a waiting item, an info task, a history event; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
+              "a waiting item, an info task, a history event; a name on a stack's title line (+2 when there is no room for them): shows that window; a menu: opens it; a settings value's ‹ or ›: step it; a group's heading or a tree "
               "node's ▾ / ▸: fold / unfold it; a key hint or a button (- □ ✕) acts when let go over it"),
     ("double-click", "what Enter does there: zoom (a box's line: the cursor on it), open a process window's line (its details), switch, jump to it, change the setting; a pane's name maximizes or restores it "
                      "(a box's too; alone in its window, the window); a window's title maximizes or restores it"),
@@ -158,7 +158,7 @@ HELP_KEYED.insert(len(HELP_KEYED) - 1, ("Mouse (the Mouse setting; --no-mouse fo
                 "window (Esc, «z» or ✕ then); the title bar's: minimize all, restore all, quit"),
     ("drag", "a line between panes resizes both (where lines meet, of panes or windows, both ways; a double-click evens them; the process tree's line: a double-click goes back to a quarter of the window); a pane's or a docked window's name: onto "
              "a pane's edge moves it, onto a window's or the frame's edge docks it, elsewhere undocks it; a window's "
-             "title (or a tree row) moves it, onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past its ends: maximized; a title on the top rows drags sideways there, the top edge counting once it has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
+             "title (or a tree row) moves it, onto another window's title stacks the two (the line names every window in the stack; a name dragged off it takes that window out, the rest of the line moves them all), onto an edge docks it (a frost shows where; the top edge opens the layouts bar: halves side by side or top over bottom, thirds, quarters; past its ends: maximized; a title on the top rows drags sideways there, the top edge counting once it has left them), its border resizes it; the line two docked windows share resizes both (off the lower one's name); a scroll bar's "
              "thumb scrolls (above or below it: a page); Esc takes it back. After a release the terminal lost (let go "
              "over another panel), a press picks it up, it follows the pointer, and the next click drops it"),
     ("wheel", "moves a selection one row (settings, info's tasks, the lists, history, the process tree's rows); scrolls text (a box's lines, "

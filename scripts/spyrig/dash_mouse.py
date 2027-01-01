@@ -80,14 +80,16 @@ class MouseMixin:
         if over is None:
             return self.bar_press(ev, *hit["bar"]) if "bar" in hit else self.click(ev)
         w, grip = over
-        if ("name" in hit or "label" in hit) and self.at_joint(at):   # a name over a joint: the joint's cell
-            hit = ev.hit = {k: v for k, v in hit.items() if k not in ("name", "label")}
+        if ("name" in hit or "label" in hit or "tab" in hit) and self.at_joint(at):   # a name over a joint: the joint's cell
+            hit = ev.hit = {k: v for k, v in hit.items() if k not in ("name", "label", "tab")}
         session = w.on == self.DOC or self.DOC in w.docked
         back = w is not self.keys_win()            # a window without the keys (a docked group is one window)
         if "bar" in hit:                           # a scroll bar, before moving or resizing its window
             if back:
                 return self.back_press(at, w)      # (a first click only focuses: nothing scrolled)
             return self.bar_press(ev, *hit["bar"])
+        if "tab" in hit and at[1] == w.rect[1]:    # the name of a window stacked behind this one: shown, or dragged out
+            return self.window_press(ev, at, w, back)
         if "label" in hit and not (hit["label"] == w.on and self.grid_of(w.on) is None):   # (a host's own name on
             return self.label_press(ev, at, hit["label"], back)                            # its title line: the title)
         if at[1] == w.rect[1] and grip in ("move", "tab", "TL", "TR"):   # its title line (the window chosen again,
@@ -156,7 +158,7 @@ class MouseMixin:
         """A press the Desk takes: a window's title (a drag moves it), a tab, an edge (a drag resizes it), or its
         content (its keys, then click(); `back`: the window had not the keys, so only them)."""
         desk, hit = self.desk(), ev.hit or {}
-        did = desk.press(*at, name="name" in hit or hit.get("label") == w.on)   # (its label on its title line is its name)
+        did = desk.press(*at, name="name" in hit or hit.get("label") == w.on, tab=hit.get("tab"))   # (its label on its title line is its name)
         if did == "close":                         # (the fill offer or the layouts bar was open: button_at)
             self.close_pane(desk.last_closed)
             return True
@@ -394,11 +396,12 @@ class MouseMixin:
             self.after_desk()
         else:
             on = desk.drag["win"].on
+            tab = desk.drag["tab"] not in (None, on)          # (pressed on a name behind the one in front)
             with self.one_undo():
                 did = desk.drop()
                 home = did == "docked" and self.dock_home(on)
             self.lift_dropped()
-            if did != "click" and not home:   # (a press has acted already)
+            if (did != "click" or tab) and not home:   # (a press has acted already, but for a tab's: shown now)
                 self.after_desk()
         return True
 

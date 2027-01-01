@@ -107,9 +107,54 @@ class ComposeMixin:
         if not part and self.mouse_on() and isinstance(top.title, Text) and top.title.plain.strip():
             top.title = top.title.copy()
             top.title.stylize(self.NAME_TAG)
+        if not part and isinstance(top.title, Text) and (both := self.stack_title(p, w, top.title)) is not None:
+            top.title = both
         for x in got if dashed else ():
             x.box = dashed_box(x.box, self.icon_set() == "ascii")
         return label, tails
+
+    def stack_title(self, p: str, w: int, own: Text) -> Text | None:
+        """The title line's text of a stack, w cells wide: the name of the window in front, `own`, cut where the names of
+        those behind it need the room (stack_names). None: no stack."""
+        room = max(4, w - 4 - 11)
+        behind = self.stack_names(p, room, min(own.cell_len, max(room // 2, 12)))
+        if behind is None:
+            return None
+        own = own.copy()
+        own.truncate(max(4, room - behind.cell_len), overflow="ellipsis")
+        return Text.assemble(own, behind)
+
+    def stack_names(self, p: str, room: int, used: int) -> Text | None:
+        """The names of the windows stacked behind `p`, after its own (`used` cells) on the title line of its window,
+        `room` cells for both, as a process window's label has those behind it in its tile (proc_label): a click on one shows it, a
+        drag takes it out. In less room they are cut, then their count stands for them (+2), for the first of them, which
+        goes to the front; those after it come round. None: no stack."""
+        desk = self.desk()
+        win = desk.win_of(p)
+        if win is None or len(win.tabs) < 2 or win.on != p:
+            return None
+        i = win.tabs.index(p)
+        rest = [*win.tabs[i + 1:], *win.tabs[:i]]
+        room, bar = room - used, "| " if self.icon_set() == "ascii" or self.th["box"] == "ASCII" else "│ "
+        said = lambda q: (self.session_title(80) or "main session") if q == self.DOC else self.pane_name(q)
+        for cells in (self.LABEL_CELLS, 12, 8):
+            names = [(one_line(said(q), cells), q) for q in rest]
+            if sum(cell_len(n) + 3 for n, _q in names) <= room:
+                break
+        else:
+            names = [(f"+{len(rest)}", rest[0])]
+        key = (tuple(names), bar, self.theme, self.mouse_on())
+        cache = self.__dict__.setdefault("_stack_names", {})
+        if (got := cache.get(key)) is None:
+            if len(cache) >= 64:
+                cache.clear()
+            got = Text()
+            for n, q in names:
+                got.append(bar, style=self.th["dim"])
+                got.append(n, style=Style.parse(self.th["dim"]) + Style(meta={"tab": q}) if self.mouse_on() else self.th["dim"])
+                got.append(" ")
+            cache[key] = got
+        return got
 
     def own_marks(self, p: str, w: int, title: bool = False, corner: bool = False) -> tuple:
         """The buttons a part has of its own at the right end of its label's line, w cells wide: (whose they are, their
@@ -668,6 +713,15 @@ class ComposeMixin:
                 fcrop = c
             crops.append((rect, c))
         title, forms, lit = self.window_title(host, ns)
+        if len(w.tabs) > 1 and (title is not None or labels):   # a stack: the others' names after its own
+            own = title if title is not None else min(labels, key=lambda v: v[0])[1]
+            beside = [x for x, lb, _ww, _p in labels if x > 0 and lb is not own]   # (up to the next part's label)
+            if (both := self.stack_title(w.on, min([WW, *(x + 12 for x in beside)]), own)) is not None:
+                if title is not None:
+                    title = both                         # (a label in the title's own span gives way to the names)
+                    labels = [v for v in labels if v[0] > 0 or both.cell_len + v[1].cell_len + 16 <= WW]
+                else:
+                    labels = [(x, both if lb is own else lb, ww, p) for x, lb, ww, p in labels]
         # the listing's label in its own window ("listing", the grip that pulls it out) gives way to the process's name
         # on a short line: the title never gives up cells for it (docked into another window, its label is that name)
         labels = [(x, lb, ww) for x, lb, ww, p in labels if title is None or self.proc_part(p) != "list"
